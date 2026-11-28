@@ -44,7 +44,7 @@ from agent.tools import (
 load_dotenv(override=True)
 
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
-DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash"
+DEFAULT_MODEL = "openrouter/free"  # "deepseek/deepseek-v4.1-flash"
 MODEL_TIMEOUT = 120
 MAX_MODEL_CALLS = 40
 RETRIES = 2

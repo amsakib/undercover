@@ -127,7 +127,7 @@ def test_model_name(monkeypatch):
     monkeypatch.delenv("MODEL_NAME", raising=False)
     monkeypatch.delenv("MODEL_REQUESTS_PER_MINUTE", raising=False)
     default = harness.model()
-    assert default.model_name == "deepseek/deepseek-v4.1-flash"
+    assert default.model_name == "openrouter/free"  # "deepseek/deepseek-v4.1-flash"
     assert default.reasoning_effort == "low"
     assert default.rate_limiter is None
     monkeypatch.setenv("MODEL_NAME", "openrouter/free")
