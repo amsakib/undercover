@@ -1,3 +1,4 @@
+import httpx
 import pytest
 from langchain.tools import ToolRuntime
 
@@ -48,6 +49,17 @@ def test_get_section_records_the_read():
 def test_a_refusal_is_raised():
     with pytest.raises(api.Refused, match=r"Refused \(404\)"):
         invoke(tools.get_policy, policy_id="POL-0000")
+
+
+def test_an_error_without_json_keeps_its_status_and_text(monkeypatch):
+    transport = httpx.MockTransport(
+        lambda _: httpx.Response(502, text="Bad gateway from a proxy")
+    )
+    monkeypatch.setattr(
+        api, "client", httpx.Client(transport=transport, base_url="http://testserver")
+    )
+    with pytest.raises(api.Refused, match=r"Refused \(502\): Bad gateway"):
+        api.claims()
 
 
 def run_context(limit, work=lambda claim_id: f"{claim_id} worked"):

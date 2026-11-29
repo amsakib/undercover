@@ -19,7 +19,11 @@ def request(method: str, path: str, **kwargs: Any) -> Any:
     """Send one request and return its JSON, or raise Refused with the reason."""
     response = client.request(method, path, **kwargs)
     if response.is_error:
-        raise Refused(f"Refused ({response.status_code}): {response.json()['detail']}")
+        try:
+            reason = response.json()["detail"]
+        except (ValueError, KeyError, TypeError):
+            reason = response.text or response.reason_phrase
+        raise Refused(f"Refused ({response.status_code}): {reason}")
     return response.json()
 
 
