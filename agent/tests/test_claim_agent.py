@@ -3,9 +3,11 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.exceptions import ModelAPIError, ModelRateLimitError
 from langchain_core.messages import AIMessage
 from langchain_core.rate_limiters import InMemoryRateLimiter
+from langchain_core.runnables import RunnableLambda
 
 from agent import harness
 from agent.tests.stubs import StubModel, call, claim, decision, declines, steps, stub
@@ -297,3 +299,21 @@ def test_new_thread_is_named_after_the_claim():
     first, second = harness.new_thread("CLM-1001"), harness.new_thread("CLM-1001")
     assert first.startswith("CLM-1001-")
     assert first != second
+
+
+def test_a_claim_is_a_trace_of_its_own_inside_the_queue_agent():
+    class Recorder(BaseCallbackHandler):
+        names: list[str] = []
+
+        def on_chain_start(self, serialized, inputs, **kwargs):
+            self.names.append(kwargs.get("name") or "")
+
+    def in_a_tool(_):
+        return harness.work_claim("CLM-1001", declines())
+
+    recorder = Recorder()
+    RunnableLambda(in_a_tool, name="work_claim_tool").invoke(
+        None, {"callbacks": [recorder]}
+    )
+    assert recorder.names == ["work_claim_tool"]
+    assert claim("CLM-1001")["status"] == "decided"
