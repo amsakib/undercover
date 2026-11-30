@@ -1,5 +1,6 @@
 import itertools
 from pathlib import Path
+from typing import Any
 
 import pytest
 from langchain_core.exceptions import ModelAPIError, ModelRateLimitError
@@ -127,7 +128,7 @@ def test_model_name(monkeypatch):
     monkeypatch.delenv("MODEL_NAME", raising=False)
     monkeypatch.delenv("MODEL_REQUESTS_PER_MINUTE", raising=False)
     default = harness.model()
-    assert default.model_name == "openrouter/free"  # "deepseek/deepseek-v4.1-flash"
+    assert default.model_name == "deepseek/deepseek-v4.1-flash"
     assert default.reasoning_effort == "low"
     assert default.rate_limiter is None
     monkeypatch.setenv("MODEL_NAME", "openrouter/free")
@@ -254,3 +255,50 @@ def test_a_failure_before_the_claim_starts(monkeypatch):
         line == "CLM-1001 failed before it started (KeyError: 'OPENROUTER_API_KEY'), "
         "still waiting"
     )
+
+
+def test_payout_tool_returns_the_backends_calculation():
+    lines = [
+        {
+            "description": "Hotel",
+            "amount": 120,
+            "quantity": 1,
+            "kind": "expense",
+            "nights": 0,
+            "hours": 0,
+        }
+    ]
+    harness.run_claim_agent(
+        "CLM-1001",
+        stub(
+            call(
+                "work_out_payout",
+                {"benefit": "trip_delay", "lines": lines, "paid_by_others": 0},
+            ),
+            decision("approve", 120),
+            AIMessage(content="Approved, $120.00."),
+        ),
+    )
+    result = [t for t in kinds("CLM-1001", "tool_result") if "work_out_payout" in t]
+    assert '"payout": 120.0' in result[0]
+    assert '"needs_sign_off": false' in result[0]
+
+
+def test_no_tracing_without_langfuse_keys(monkeypatch):
+    monkeypatch.delenv("LANGFUSE_PUBLIC_KEY", raising=False)
+    assert harness.traced("CLM-1001-abc") == {}
+
+
+def test_tracing_in_one_session_per_thread(monkeypatch):
+    monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "pk-lf-test")
+    monkeypatch.setenv("LANGFUSE_SECRET_KEY", "sk-lf-test")
+    monkeypatch.setenv("LANGFUSE_BASE_URL", "http://127.0.0.1:9")
+    config: Any = harness.traced("CLM-1001-abc")
+    assert config["metadata"] == {"langfuse_session_id": "CLM-1001-abc"}
+    assert isinstance(config["callbacks"][0], harness.CallbackHandler)
+
+
+def test_new_thread_is_named_after_the_claim():
+    first, second = harness.new_thread("CLM-1001"), harness.new_thread("CLM-1001")
+    assert first.startswith("CLM-1001-")
+    assert first != second

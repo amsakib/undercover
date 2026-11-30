@@ -1,6 +1,6 @@
 # Status
 
-The claims pilot from `docs/SPEC.md` is built, to the plan in `docs/PLAN.md`. The agent's harness from `docs/HARNESS.md` is built on top of it, to the plan in `docs/PLAN_HARNESS.md`.
+The claims pilot from `docs/SPEC.md` is built, to the plan in `docs/PLAN.md`. The agent's harness from `docs/HARNESS.md` is built on top of it, to the plan in `docs/PLAN_HARNESS.md`. Durable state from `docs/DURABLE.md` is being built to the plan in `docs/PLAN_DURABLE.md`: phase 1 (the payout rules in the backend with the claim agent's `work_out_payout` tool, and tracing in Langfuse) is done.
 
 ## Built
 

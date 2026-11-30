@@ -13,7 +13,6 @@ from functools import cache
 from typing import Any
 from uuid import uuid4
 
-from dotenv import load_dotenv
 from langchain.agents import create_agent
 from langchain.agents.middleware import (
     AgentMiddleware,
@@ -28,6 +27,7 @@ from langchain_core.messages import AIMessage, BaseMessage, ToolMessage
 from langchain_core.rate_limiters import InMemoryRateLimiter
 from langchain_core.runnables import RunnableConfig
 from langchain_openai import ChatOpenAI
+from langfuse.langchain import CallbackHandler
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command
 from pydantic import SecretStr
@@ -41,10 +41,8 @@ from agent.tools import (
     missed_claims,
 )
 
-load_dotenv(override=True)
-
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
-DEFAULT_MODEL = "openrouter/free"  # "deepseek/deepseek-v4.1-flash"
+DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash"
 MODEL_TIMEOUT = 120
 MAX_MODEL_CALLS = 40
 RETRIES = 2
@@ -82,6 +80,21 @@ def model() -> ChatOpenAI:
         max_retries=0,
         rate_limiter=rate_limiter(float(per_minute)) if per_minute else None,
     )
+
+
+def traced(session_id: str) -> RunnableConfig:
+    """Trace a run in Langfuse under one session, when Langfuse's keys are set."""
+    if not os.getenv("LANGFUSE_PUBLIC_KEY"):
+        return {}
+    return {
+        "callbacks": [CallbackHandler()],
+        "metadata": {"langfuse_session_id": session_id},
+    }
+
+
+def new_thread(claim_id: str) -> str:
+    """Name a new thread for a claim, such as CLM-1001-3f2a9c1b."""
+    return f"{claim_id}-{uuid4().hex[:8]}"
 
 
 def rate_limited(error: Exception) -> bool:
@@ -165,10 +178,11 @@ def run_claim_agent(claim_id: str, llm: BaseChatModel | None = None) -> str:
         context_schema=ClaimContext,
     )
     api.start_claim(claim_id)
+    thread_id = new_thread(claim_id)
     reply = ""
     for update in agent.stream(
         {"messages": [{"role": "user", "content": f"Please decide {claim_id}."}]},
-        {"configurable": {"thread_id": str(uuid4())}},
+        {**traced(thread_id), "configurable": {"thread_id": thread_id}},
         context=ClaimContext(claim_id),
         stream_mode="updates",
     ):
@@ -269,7 +283,11 @@ def supervise(llm: BaseChatModel | None, run: RunContext) -> str | None:
         context_schema=RunContext,
         checkpointer=InMemorySaver(),
     )
-    config: RunnableConfig = {"configurable": {"thread_id": f"run-{run.run_id}"}}
+    thread_id = f"run-{run.run_id}"
+    config: RunnableConfig = {
+        **traced(thread_id),
+        "configurable": {"thread_id": thread_id},
+    }
     message = (
         f"Please work the queue. This run may start up to {run.claim_limit} claims."
     )

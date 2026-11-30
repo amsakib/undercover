@@ -7,6 +7,8 @@ at five claims, and `uv run -m agent CLM-1001` works one claim.
 import argparse
 import sys
 
+from dotenv import load_dotenv
+
 from agent import api, harness
 
 
@@ -39,4 +41,5 @@ def cli(argv: list[str]) -> None:
 
 
 if __name__ == "__main__":
+    load_dotenv(override=True)
     cli(sys.argv[1:])

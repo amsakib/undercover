@@ -12,3 +12,8 @@ def fresh_db(tmp_path, monkeypatch):
 @pytest.fixture
 def client():
     return TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def no_outside_services(monkeypatch):
+    monkeypatch.delenv("DATABASE_URL", raising=False)
