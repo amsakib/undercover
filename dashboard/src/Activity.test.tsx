@@ -108,7 +108,7 @@ it("polls while the claim is in progress and stops after", async () => {
   expect(fetchMock.mock.calls).toHaveLength(calls);
 });
 
-it("lets a handler sign off a payout over the limit", async () => {
+it("lets a handler sign off a payout over the limit for the agent to pay", async () => {
   const fetchMock = mockApi({
     "GET /api/claims/CLM-1001": OVER_LIMIT,
     "GET /api/policies/POL-2001": POLICY,
@@ -116,12 +116,11 @@ it("lets a handler sign off a payout over the limit", async () => {
     "GET /api/handlers": HANDLERS,
     "POST /api/claims/CLM-1001/sign-off": {
       ...OVER_LIMIT,
-      status: "decided",
-      decision: { ...OVER_LIMIT.decision, signed_off_by: "HND-02" },
-      payment: {
-        amount: 1250,
-        paid_by: "HND-02",
-        paid_at: "2026-11-26T10:05:00+00:00",
+      status: "in_progress",
+      decision: {
+        ...OVER_LIMIT.decision,
+        signed_off_by: "HND-02",
+        signed_off_at: "2026-11-26T12:05:00+00:00",
       },
     },
   });
@@ -133,10 +132,10 @@ it("lets a handler sign off a payout over the limit", async () => {
   fireEvent.change(screen.getByRole("combobox"), {
     target: { value: "HND-02" },
   });
-  fireEvent.click(
-    screen.getByRole("button", { name: "Sign off and pay $1,250.00" }),
-  );
-  expect(await screen.findByText("Paid $1,250.00 by HND-02")).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "Sign off $1,250.00" }));
+  expect(await screen.findByText(/^Signed off by HND-02 on/)).toBeDefined();
+  expect(screen.getAllByText("In progress").length).toBeGreaterThan(0);
+  expect(screen.getByText("Not paid yet")).toBeDefined();
   expect(screen.queryByText("Sign-off needed")).toBeNull();
   const post = fetchMock.mock.calls.find(([, init]) => init?.method === "POST");
   expect(post?.[1]?.body).toBe(JSON.stringify({ handler_id: "HND-02" }));
@@ -153,9 +152,7 @@ it("says when the sign-off fails", async () => {
   await screen.findByRole("option", {
     name: "Dana Whitfield, Senior Claims Handler",
   });
-  fireEvent.click(
-    screen.getByRole("button", { name: "Sign off and pay $1,250.00" }),
-  );
+  fireEvent.click(screen.getByRole("button", { name: "Sign off $1,250.00" }));
   expect(
     await screen.findByText(
       "The sign-off did not go through. Please try again.",

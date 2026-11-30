@@ -48,6 +48,8 @@ payments = Table(
     Column("amount", Float),
     Column("paid_by", Text),
     Column("paid_at", Text),
+    Column("signed_off_by", Text),
+    Column("signed_off_at", Text),
 )
 steps = Table(
     "steps",

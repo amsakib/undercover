@@ -63,8 +63,8 @@ def instructions(name: Literal["queue", "claim"]) -> str:
     return request("GET", f"/instructions/{name}")["text"]
 
 
-def start_claim(claim_id: str) -> dict[str, Any]:
-    return request("POST", f"/claims/{claim_id}/start")
+def start_claim(claim_id: str, thread_id: str) -> dict[str, Any]:
+    return request("POST", f"/claims/{claim_id}/start", json={"thread_id": thread_id})
 
 
 def record_step(claim_id: str, kind: str, text: str) -> None:

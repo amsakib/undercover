@@ -177,8 +177,8 @@ def run_claim_agent(claim_id: str, llm: BaseChatModel | None = None) -> str:
         ],
         context_schema=ClaimContext,
     )
-    api.start_claim(claim_id)
     thread_id = new_thread(claim_id)
+    api.start_claim(claim_id, thread_id)
     reply = ""
     for update in agent.stream(
         {"messages": [{"role": "user", "content": f"Please decide {claim_id}."}]},
@@ -197,7 +197,11 @@ def run_claim_agent(claim_id: str, llm: BaseChatModel | None = None) -> str:
 def outcome(claim: dict[str, Any]) -> str:
     """Return one line on a claim that has a decision."""
     decision = claim["decision"]
-    where = {"decided": "decided", "awaiting_signoff": "waiting for sign-off"}
+    where = {
+        "decided": "decided",
+        "awaiting_signoff": "waiting for sign-off",
+        "in_progress": "not paid yet",
+    }
     return (
         f"{claim['claim_id']} {decision['decision']} ${decision['payout']:,.2f} "
         f"{where[claim['status']]}"
@@ -241,7 +245,7 @@ def work_claim(claim_id: str, llm: BaseChatModel | None = None) -> str:
     except Exception as error:  # noqa: BLE001 any failure must release the claim
         reason = f"{type(error).__name__}: {error}"[:REASON_LIMIT]
     claim = api.claim(claim_id)
-    if claim["status"] == "in_progress":
+    if claim["status"] == "in_progress" and claim["decision"] is None:
         return failure(api.release(claim_id, reason, counts_as_attempt=True), reason)
     if claim["decision"] is None:
         return f"{claim_id} failed before it started ({reason}), still {status}"

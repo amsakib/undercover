@@ -7,6 +7,11 @@ export default defineConfig({
   use: { baseURL: "http://localhost:5174" },
   webServer: [
     {
+      command: "uv run e2e/agent.py",
+      url: "http://127.0.0.1:8003/health",
+      reuseExistingServer: false,
+    },
+    {
       command: "uv run e2e/backend.py",
       url: "http://127.0.0.1:8100/api/health",
       reuseExistingServer: false,

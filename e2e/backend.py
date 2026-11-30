@@ -11,5 +11,7 @@ DB = Path(__file__).parent / "test.db"
 
 DB.unlink(missing_ok=True)
 os.environ["UNDERCOVER_DB"] = str(DB)
+os.environ["UNDERCOVER_AGENT"] = "http://127.0.0.1:8003"
+os.environ.pop("DATABASE_URL", None)
 sys.path.insert(0, str(ROOT))
 uvicorn.run("backend.main:app", port=8100)

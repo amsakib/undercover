@@ -2,6 +2,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from agent import api, harness
+from backend import agent as backend_agent
 from backend.main import app
 
 
@@ -27,3 +28,10 @@ def no_waiting(monkeypatch):
 def no_outside_services(monkeypatch):
     for name in ("DATABASE_URL", "LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY"):
         monkeypatch.delenv(name, raising=False)
+
+
+@pytest.fixture(autouse=True)
+def resumed(monkeypatch):
+    calls: list[str] = []
+    monkeypatch.setattr(backend_agent, "resume", calls.append)
+    return calls

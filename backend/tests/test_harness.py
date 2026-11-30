@@ -54,7 +54,7 @@ def test_search(client):
 
 
 def test_release_puts_claim_back(client):
-    client.post("/api/claims/CLM-1001/start")
+    client.post("/api/claims/CLM-1001/start", json={"thread_id": "thread-1"})
     claim = release(client, "CLM-1001").json()
     assert claim["status"] == "waiting"
     assert claim["attempts"] == 1
@@ -64,17 +64,22 @@ def test_release_puts_claim_back(client):
 
 
 def test_second_failure_leaves_claim_for_handler(client):
-    client.post("/api/claims/CLM-1001/start")
+    client.post("/api/claims/CLM-1001/start", json={"thread_id": "thread-1"})
     release(client, "CLM-1001")
-    client.post("/api/claims/CLM-1001/start")
+    client.post("/api/claims/CLM-1001/start", json={"thread_id": "thread-1"})
     claim = release(client, "CLM-1001").json()
     assert claim["status"] == "needs_handler"
     assert claim["attempts"] == 2
-    assert client.post("/api/claims/CLM-1001/start").status_code == 409
+    assert (
+        client.post(
+            "/api/claims/CLM-1001/start", json={"thread_id": "thread-1"}
+        ).status_code
+        == 409
+    )
 
 
 def test_release_that_does_not_count(client):
-    client.post("/api/claims/CLM-1001/start")
+    client.post("/api/claims/CLM-1001/start", json={"thread_id": "thread-1"})
     claim = release(client, "CLM-1001", counts=False).json()
     assert claim["status"] == "waiting"
     assert claim["attempts"] == 0
@@ -94,18 +99,32 @@ def test_release_needs_claim_in_progress(client):
 def test_decided_claim_is_never_decided_or_paid_twice(client):
     decide(client, "CLM-1001", payout=200.0)
     client.post("/api/claims/CLM-1001/payments", json={"amount": 200.0})
-    assert client.post("/api/claims/CLM-1001/start").status_code == 409
-    again = decide(client, "CLM-1001", "decline", 0)
-    assert again.status_code == 409
+    start = client.post("/api/claims/CLM-1001/start", json={"thread_id": "t2"})
+    assert start.status_code == 409
+    assert decide(client, "CLM-1001", "decline", 0).status_code == 409
+    assert decide(client, "CLM-1001", payout=250.0).status_code == 409
+    repeat = decide(client, "CLM-1001", payout=200.0)
+    assert repeat.status_code == 200
+    assert repeat.json()["status"] == "decided"
     paid = client.post("/api/claims/CLM-1001/payments", json={"amount": 200.0})
-    assert paid.status_code == 409
+    assert paid.status_code == 200
+
+
+@pytest.mark.parametrize("signed_off", [False, True])
+def test_a_different_decision_on_a_held_claim_is_refused(client, signed_off):
+    decide(client, "CLM-1001", payout=1250.0)
+    if signed_off:
+        client.post("/api/claims/CLM-1001/sign-off", json={"handler_id": "HND-01"})
+    assert decide(client, "CLM-1001", "refer", 0).status_code == 409
+    assert decide(client, "CLM-1001", payout=1250.0).status_code == 200
 
 
 def test_released_claim_is_decided_once(client):
-    client.post("/api/claims/CLM-1001/start")
+    client.post("/api/claims/CLM-1001/start", json={"thread_id": "thread-1"})
     release(client, "CLM-1001")
     assert decide(client, "CLM-1001", "decline", 0).json()["status"] == "decided"
-    assert decide(client, "CLM-1001", "decline", 0).status_code == 409
+    assert decide(client, "CLM-1001", "decline", 0).status_code == 200
+    assert decide(client, "CLM-1001", "refer", 0).status_code == 409
 
 
 def test_runs_and_todos(client):

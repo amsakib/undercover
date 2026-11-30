@@ -10,6 +10,10 @@ class Step(BaseModel):
     text: str
 
 
+class ClaimStart(BaseModel):
+    thread_id: str = Field(min_length=1)
+
+
 class Release(BaseModel):
     reason: str
     counts_as_attempt: bool

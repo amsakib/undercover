@@ -3,11 +3,12 @@ payment and sign-off."""
 
 from typing import Any
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, BackgroundTasks, HTTPException
 from sqlalchemy import Connection, Row, insert, select, update
 
+from backend import agent
 from backend.db import DB, fetch, now, setting
-from backend.schemas import Decision, Payment, Release, SignOff, Step
+from backend.schemas import ClaimStart, Decision, Payment, Release, SignOff, Step
 from backend.tables import claims, customers, decisions, handlers, payments, steps
 
 MAX_ATTEMPTS = 2
@@ -16,9 +17,11 @@ router = APIRouter(prefix="/api/claims")
 
 
 def claim_row(conn: Connection, claim_id: str) -> Row[*tuple[Any, ...]]:
-    """Return a claim's status and attempts, or raise a 404."""
+    """Return a claim's status, attempts and thread, or raise a 404."""
     row = conn.execute(
-        select(claims.c.status, claims.c.attempts).where(claims.c.claim_id == claim_id)
+        select(claims.c.status, claims.c.attempts, claims.c.thread_id).where(
+            claims.c.claim_id == claim_id
+        )
     ).first()
     if row is None:
         raise HTTPException(404, f"No claim_id {claim_id}")
@@ -49,16 +52,6 @@ def approval_limit(conn: Connection) -> float:
     return setting(conn, "company")["payout_approval_limit"]
 
 
-def pay(conn: Connection, claim_id: str, amount: float, paid_by: str) -> None:
-    """Record a payment and mark the claim decided."""
-    conn.execute(
-        insert(payments).values(
-            claim_id=claim_id, amount=amount, paid_by=paid_by, paid_at=now()
-        )
-    )
-    set_claim(conn, claim_id, status="decided")
-
-
 @router.get("", operation_id="list_claims")
 def list_claims(conn: DB) -> list[dict[str, Any]]:
     """List the claims queue in order: each claim's status, the customer's name
@@ -67,6 +60,7 @@ def list_claims(conn: DB) -> list[dict[str, Any]]:
         select(
             claims.c.status,
             claims.c.attempts,
+            claims.c.thread_id,
             claims.c.data,
             customers.c.data.label("customer"),
             decisions.c.decision,
@@ -83,6 +77,7 @@ def list_claims(conn: DB) -> list[dict[str, Any]]:
             "customer_name": row.customer["name"],
             "status": row.status,
             "attempts": row.attempts,
+            "thread_id": row.thread_id,
             "decision": (
                 {"decision": row.decision, "payout": row.payout}
                 if row.decision
@@ -108,6 +103,7 @@ def get_claim(claim_id: str, conn: DB) -> dict[str, Any]:
         **claim,
         "status": row.status,
         "attempts": row.attempts,
+        "thread_id": row.thread_id,
         "decision": without_id(decision),
         "payment": without_id(payment),
     }
@@ -121,10 +117,10 @@ def without_id(row: Row[*tuple[Any, ...]] | None) -> dict[str, Any] | None:
 
 
 @router.post("/{claim_id}/start", operation_id="start_claim")
-def start_claim(claim_id: str, conn: DB) -> dict[str, Any]:
-    """Start work on a waiting claim."""
+def start_claim(claim_id: str, start: ClaimStart, conn: DB) -> dict[str, Any]:
+    """Start work on a waiting claim on a new thread of the agent's."""
     require_status(conn, claim_id, "waiting")
-    set_claim(conn, claim_id, status="in_progress")
+    set_claim(conn, claim_id, status="in_progress", thread_id=start.thread_id)
     conn.commit()
     return get_claim(claim_id, conn)
 
@@ -133,6 +129,8 @@ def start_claim(claim_id: str, conn: DB) -> dict[str, Any]:
 def release_claim(claim_id: str, release: Release, conn: DB) -> dict[str, Any]:
     """Put a claim that failed before its decision back in the queue."""
     require_status(conn, claim_id, "in_progress")
+    if get_claim(claim_id, conn)["decision"] is not None:
+        raise HTTPException(409, f"Claim {claim_id} has a decision")
     attempts = claim_row(conn, claim_id).attempts + release.counts_as_attempt
     status = "needs_handler" if attempts >= MAX_ATTEMPTS else "waiting"
     set_claim(conn, claim_id, status=status, attempts=attempts)
@@ -164,9 +162,14 @@ def list_steps(claim_id: str, conn: DB) -> list[dict[str, Any]]:
 
 @router.post("/{claim_id}/decision", operation_id="record_decision")
 def record_decision(claim_id: str, decision: Decision, conn: DB) -> dict[str, Any]:
-    """Record the decision on a claim in progress."""
-    require_status(conn, claim_id, "in_progress")
+    """Record the decision on a claim in progress; a repeat of it is done."""
     payout = round(decision.payout, 2)
+    recorded = get_claim(claim_id, conn)["decision"]
+    if recorded is not None:
+        if (recorded["decision"], recorded["payout"]) == (decision.decision, payout):
+            return get_claim(claim_id, conn)
+        raise HTTPException(409, f"Claim {claim_id} is already decided")
+    require_status(conn, claim_id, "in_progress")
     if decision.decision != "approve" and payout != 0:
         raise HTTPException(409, "A decline or a referral has a payout of 0")
     conn.execute(
@@ -179,8 +182,10 @@ def record_decision(claim_id: str, decision: Decision, conn: DB) -> dict[str, An
             decided_at=now(),
         )
     )
-    over_limit = decision.decision == "approve" and payout > approval_limit(conn)
-    set_claim(conn, claim_id, status="awaiting_signoff" if over_limit else "decided")
+    if decision.decision != "approve":
+        set_claim(conn, claim_id, status="decided")
+    elif payout > approval_limit(conn):
+        set_claim(conn, claim_id, status="awaiting_signoff")
     conn.commit()
     return get_claim(claim_id, conn)
 
@@ -190,27 +195,40 @@ def pay_claim(claim_id: str, payment: Payment, conn: DB) -> dict[str, Any]:
     """Pay an approved claim its payout, once any sign-off it needs is given."""
     claim = get_claim(claim_id, conn)
     decision = claim["decision"]
+    amount = round(payment.amount, 2)
     if decision is None or decision["decision"] != "approve":
         raise HTTPException(409, f"Claim {claim_id} is not approved")
-    if claim["payment"] is not None:
-        raise HTTPException(409, f"Claim {claim_id} is already paid")
-    if round(payment.amount, 2) != decision["payout"]:
+    if amount != decision["payout"]:
         raise HTTPException(
             409, f"The amount must be the approved payout of {decision['payout']:.2f}"
         )
-    if claim["status"] == "awaiting_signoff":
+    if claim["payment"] is not None:
+        return claim
+    if decision["payout"] > approval_limit(conn) and not decision["signed_off_by"]:
         raise HTTPException(
             409,
             f"A payout over {approval_limit(conn):,.2f} waits for a handler's sign-off",
         )
-    pay(conn, claim_id, decision["payout"], "UnderCover Agent")
+    conn.execute(
+        insert(payments).values(
+            claim_id=claim_id,
+            amount=amount,
+            paid_by="UnderCover Agent",
+            paid_at=now(),
+            signed_off_by=decision["signed_off_by"],
+            signed_off_at=decision["signed_off_at"],
+        )
+    )
+    set_claim(conn, claim_id, status="decided")
     conn.commit()
     return get_claim(claim_id, conn)
 
 
 @router.post("/{claim_id}/sign-off", operation_id="sign_off")
-def sign_off(claim_id: str, sign: SignOff, conn: DB) -> dict[str, Any]:
-    """Sign off an approved payout over the limit, which pays it."""
+def sign_off(
+    claim_id: str, sign: SignOff, conn: DB, background: BackgroundTasks
+) -> dict[str, Any]:
+    """Sign off an approved payout over the limit, so the agent can pay it."""
     require_status(conn, claim_id, "awaiting_signoff")
     fetch(conn, handlers, sign.handler_id)
     conn.execute(
@@ -218,7 +236,7 @@ def sign_off(claim_id: str, sign: SignOff, conn: DB) -> dict[str, Any]:
         .where(decisions.c.claim_id == claim_id)
         .values(signed_off_by=sign.handler_id, signed_off_at=now())
     )
-    payout = get_claim(claim_id, conn)["decision"]["payout"]
-    pay(conn, claim_id, payout, sign.handler_id)
+    set_claim(conn, claim_id, status="in_progress")
     conn.commit()
+    background.add_task(agent.resume, claim_id)
     return get_claim(claim_id, conn)
