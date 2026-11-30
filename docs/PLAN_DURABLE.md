@@ -37,7 +37,7 @@ As in `labs/week2day1.ipynb`: Langfuse's `CallbackHandler` in the run's `config`
 - **The `undercover` schema:** set on every Postgres connection with `options="-c search_path=undercover"`, so tables carry no schema name and the queries stay identical on SQLite. The backend creates the schema if it's missing.
 - **Connections:** `pool_size=4, max_overflow=0` on the engine, so the backend never holds more than 4.
 - **JSON columns** use SQLAlchemy's `JSON` type in place of hand-written `json.dumps`/`json.loads`. `claims` gains a `customer_id` column, replacing SQLite's `json_extract` in `list_claims`, and a `thread_id` column (section 4).
-- **Seeding:** `metadata.create_all` and the seed run on first use when `claims` is empty, as today. `npm run seed` (`uv run --env-file .env -m backend.seed`) reseeds: on Postgres it drops the `undercover` schema with everything in it, the checkpointer's tables included, and creates and fills it again; on SQLite it drops and recreates the tables. Stop `npm run dev` and any agent run first.
+- **Seeding:** `metadata.create_all` and the seed run on first use when `claims` is empty, as today. `npm run seed` (`uv run --env-file .env -m backend.reseed`) reseeds: on Postgres it drops the `undercover` schema with everything in it, the checkpointer's tables included, and creates and fills it again; on SQLite it drops and recreates the tables. Stop `npm run dev` and any agent run first.
 - **Passing `.env`:** `npm run dev` starts the backend with `uv run --env-file .env ...`. The backend itself never reads `.env`.
 - `sqlalchemy` moves from the `server` group into the main dependencies.
 
@@ -106,7 +106,7 @@ Connections at most: backend 4 + service 4 + one `uv run -m agent` 4 = 12, the b
 
 Checked against `docs/CODE_STANDARDS.md`. Arrows point from a module to what it depends on.
 
-- `backend/payout.py` (new): the payout rules, pure functions. `backend/routers/payouts.py` (new): the payout operation. `backend/agent.py` (new): the one way the backend reaches the agent's service. `backend/seed.py` (new): seeding and reseeding, moved out of `db.py`. `backend/db.py`: the tables, the engine and the request dependency. `backend/routers/*`: rewritten on SQLAlchemy Core.
+- `backend/payout.py` (new): the payout rules, pure functions. `backend/routers/payouts.py` (new): the payout operation. `backend/agent.py` (new): the one way the backend reaches the agent's service. `backend/tables.py` (new): every table, once. `backend/seed.py` (new): filling an empty database from `data/`. `backend/db.py`: the engine, preparing and reseeding the database, and the request dependency. `backend/reseed.py` (new): the `npm run seed` command. `backend/routers/*`: rewritten on SQLAlchemy Core.
 - `agent/`: `api.py` ← `tools.py` ← `harness.py` ← `__main__.py` and `service.py`. `harness.py` holds the claim graph, the checkpointer, tracing, `work_claim`, `resume_claim` and `run_queue`; `service.py` and `__main__.py` only parse their input and call the harness. `agent/tests/test_structure.py` gets `service.py` in its allowed imports (`harness`, `api`). Its check for path strings is meant to stop modules other than `api.py` calling the backend; `service.py` must declare its own routes, so the check narrows to "no module but `api.py` uses `httpx` or a backend path (`"/api`)". This changes a rule, so it's called out here for your review.
 - `dashboard/src/`: `SignOff.tsx` (the button reads "Sign off", and says the agent will pay), `ClaimPage.tsx` (the payment shows who signed off and when), `api.ts` (the new fields).
 - `e2e/agent.py` (new): a stand-in for the agent's service on port 8003 that records each resume call.
@@ -140,20 +140,20 @@ Success criteria:
 
 The same API, now on either database, with nothing new built on top yet.
 
-- `backend/db.py` on SQLAlchemy Core with the `undercover` schema and a pool of 4; `backend/seed.py` and `npm run seed`; every router rewritten with Core.
+- `backend/db.py` on SQLAlchemy Core with the `undercover` schema and a pool of 4; `backend/tables.py`, `backend/seed.py`, `backend/reseed.py` and `npm run seed`; every router rewritten with Core.
 - `customer_id` and `thread_id` columns on `claims` (`thread_id` filled in phase 3).
 - `npm run dev:backend` with `uv run --env-file .env`; `sqlalchemy` in the main dependencies.
 
 Success criteria:
 
-- [ ] Every existing backend and agent test passes, unchanged except for setup, on SQLite in a temporary file, with no network
-- [ ] Test: without `DATABASE_URL` the engine is SQLite at `UNDERCOVER_DB`; with a `postgresql://` URL it builds a `postgresql+psycopg` engine with `pool_size` 4, `max_overflow` 0 and `search_path=undercover` (built, not connected)
-- [ ] Test: reseeding a SQLite database that has decisions, steps and runs leaves 25 waiting claims and nothing else
-- [ ] No SQL strings in `backend/` outside `db.py`'s schema creation (a grep for `SELECT`, `INSERT`, `UPDATE` finds none in the routers)
-- [ ] `npm run seed` against Supabase succeeds; through the Supabase MCP server, `undercover` has every table, 25 claims all `waiting`, and nothing in `public` or `lab` was touched
-- [ ] With `npm run dev:backend`, `curl localhost:8000/api/claims` returns 25 claims from Supabase, starting with `CLM-1001`; `curl "localhost:8000/api/documents/search?query=third%20claim"` returns manual section 9
-- [ ] With `.env` moved out of the way, `npm run check` passes (Playwright on SQLite as before)
-- [ ] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
+- [x] Every existing backend and agent test passes, unchanged except for setup, on SQLite in a temporary file, with no network
+- [x] Test: without `DATABASE_URL` the engine is SQLite at `UNDERCOVER_DB`; with a `postgresql://` URL it builds a `postgresql+psycopg` engine with `pool_size` 4, `max_overflow` 0 and `search_path=undercover` (built, not connected)
+- [x] Test: reseeding a SQLite database that has decisions, steps and runs leaves 25 waiting claims and nothing else
+- [x] No SQL strings in `backend/` outside `db.py`'s schema creation (a grep for `SELECT`, `INSERT`, `UPDATE` finds none in the routers)
+- [x] `npm run seed` against Supabase succeeds; through the Supabase MCP server, `undercover` has every table, 25 claims all `waiting`, and nothing in `public` or `lab` was touched
+- [x] With `npm run dev:backend`, `curl localhost:8000/api/claims` returns 25 claims from Supabase, starting with `CLM-1001`; `curl "localhost:8000/api/documents/search?query=third%20claim"` returns manual section 9
+- [x] With `.env` moved out of the way, `npm run check` passes (Playwright on SQLite as before)
+- [x] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
 
 ## Phase 3: The backend's lifecycle for sign-offs and repeats
 

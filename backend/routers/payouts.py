@@ -5,6 +5,7 @@ from fastapi import APIRouter
 from backend.db import DB, fetch, setting
 from backend.payout import Payout, Rules, work_out_payout
 from backend.schemas import PayoutRequest
+from backend.tables import claims, plans, policies
 
 router = APIRouter(prefix="/api/claims")
 
@@ -12,12 +13,12 @@ router = APIRouter(prefix="/api/claims")
 @router.post("/{claim_id}/payout", operation_id="work_out_payout")
 def payout(claim_id: str, request: PayoutRequest, conn: DB) -> Payout:
     """Work out the payout on an approved claim with UnderCover's payout rules."""
-    claim = fetch(conn, "claims", "claim_id", claim_id)
-    policy = fetch(conn, "policies", "policy_id", claim["policy_id"])
+    claim = fetch(conn, claims, claim_id)
+    policy = fetch(conn, policies, claim["policy_id"])
     add_ons = {a["add_on"]: a for a in setting(conn, "add_ons")}
     company = setting(conn, "company")
     rules = Rules(
-        plan=fetch(conn, "plans", "plan", policy["plan"]),
+        plan=fetch(conn, plans, policy["plan"]),
         electronics_plus_limit=add_ons["electronics_plus"][
             "electronics_per_item_limit"
         ],
