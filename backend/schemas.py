@@ -42,3 +42,31 @@ class Todo(BaseModel):
 
 class RunFinish(BaseModel):
     summary: str
+
+
+Benefit = Literal[
+    "trip_cancellation",
+    "trip_interruption",
+    "trip_delay",
+    "baggage_delay",
+    "baggage",
+    "passport",
+    "emergency_medical",
+]
+
+
+class Line(BaseModel):
+    description: str
+    amount: float = Field(ge=0)
+    quantity: int = Field(ge=1)
+    kind: Literal[
+        "item", "electronics", "cash", "expense", "hotel", "meals_without_receipts"
+    ]
+    nights: int = Field(ge=0)
+    hours: float = Field(ge=0)
+
+
+class PayoutRequest(BaseModel):
+    benefit: Benefit
+    lines: list[Line]
+    paid_by_others: float = Field(ge=0)

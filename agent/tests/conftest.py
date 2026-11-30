@@ -21,3 +21,9 @@ def local_backend(monkeypatch):
 def no_waiting(monkeypatch):
     monkeypatch.setattr(harness, "RETRY_DELAY", 0.0)
     monkeypatch.setattr(harness, "RATE_LIMIT_DELAY", 0.0)
+
+
+@pytest.fixture(autouse=True)
+def no_outside_services(monkeypatch):
+    for name in ("DATABASE_URL", "LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY"):
+        monkeypatch.delenv(name, raising=False)

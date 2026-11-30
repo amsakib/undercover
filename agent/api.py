@@ -79,6 +79,10 @@ def release(claim_id: str, reason: str, counts_as_attempt: bool) -> dict[str, An
     )
 
 
+def work_out_payout(claim_id: str, body: dict[str, Any]) -> dict[str, Any]:
+    return request("POST", f"/claims/{claim_id}/payout", json=body)
+
+
 def record_decision(claim_id: str, decision: dict[str, Any]) -> dict[str, Any]:
     return request("POST", f"/claims/{claim_id}/decision", json=decision)
 
