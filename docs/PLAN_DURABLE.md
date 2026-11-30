@@ -27,7 +27,7 @@ Every field of a line is required (`quantity`, `nights` and `hours` included), s
 
 As in `labs/week2day1.ipynb`: Langfuse's `CallbackHandler` in the run's `config`. Each claim runs on a thread named after the claim, such as `CLM-1008-3f2a9c1b`, and that thread id is the trace's `langfuse_session_id` (in the config's `metadata`). Every invocation of the claim's graph (the first run, a resume after a restart, the resume after a sign-off) is one trace in that one session, so everything on a claim is found together. The queue agent's run is traced in a session `run-<id>`. The handler is added only when the Langfuse keys are in the environment, so the tests never reach Langfuse, and the client is flushed before the process exits.
 
-`load_dotenv` moves out of `harness.py` (where it runs on import, even in tests) into the two entry points, `__main__.py` and `service.py`. The tests' `conftest.py` also removes `DATABASE_URL` and the Langfuse keys from the environment, so `npm run check` behaves the same with or without `.env`.
+`load_dotenv` moves out of `harness.py` (where it runs on import, even in tests) into the command line, `__main__.py`; the service gets `.env` from `uv run --env-file .env`, as the backend does. The tests' `conftest.py` also removes `DATABASE_URL` and the Langfuse keys from the environment, so `npm run check` behaves the same with or without `.env`.
 
 ### 3. The backend on SQLAlchemy Core, SQLite or Supabase
 
@@ -107,7 +107,7 @@ Connections at most: backend 4 + service 4 + one `uv run -m agent` 4 = 12, the b
 Checked against `docs/CODE_STANDARDS.md`. Arrows point from a module to what it depends on.
 
 - `backend/payout.py` (new): the payout rules, pure functions. `backend/routers/payouts.py` (new): the payout operation. `backend/agent.py` (new): the one way the backend reaches the agent's service. `backend/tables.py` (new): every table, once. `backend/seed.py` (new): filling an empty database from `data/`. `backend/db.py`: the engine, preparing and reseeding the database, and the request dependency. `backend/reseed.py` (new): the `npm run seed` command. `backend/routers/*`: rewritten on SQLAlchemy Core.
-- `agent/`: `api.py` ← `tools.py` ← `harness.py` ← `__main__.py` and `service.py`. `harness.py` holds the claim graph, the checkpointer, tracing, `work_claim`, `resume_claim` and `run_queue`; `service.py` and `__main__.py` only parse their input and call the harness. `agent/tests/test_structure.py` gets `service.py` in its allowed imports (`harness`, `api`). Its check for path strings is meant to stop modules other than `api.py` calling the backend; `service.py` must declare its own routes, so the check narrows to "no module but `api.py` uses `httpx` or a backend path (`"/api`)". This changes a rule, so it's called out here for your review.
+- `agent/`: `api.py` ← `tools.py` ← `harness.py` ← `__main__.py` and `service.py`. `harness.py` holds the claim graph, the checkpointer, tracing, `work_claim`, `resume_claim` and `run_queue`; `service.py` and `__main__.py` only parse their input and call the harness. `agent/tests/test_structure.py` gets `service.py` in its allowed imports (`harness`, `api`). Its check for path strings is meant to stop modules other than `api.py` calling the backend; `service.py` must declare its own routes, so the check narrows to "no module but `api.py` uses `httpx`, and a path string outside `api.py` may only be a route of the service's own (`@app.` line)". This changes a rule, so it's called out here for your review.
 - `dashboard/src/`: `SignOff.tsx` (the button reads "Sign off", and says the agent will pay), `ClaimPage.tsx` (the payment shows who signed off and when), `api.ts` (the new fields).
 - `e2e/agent.py` (new): a stand-in for the agent's service on port 8003 that records each resume call.
 
@@ -207,11 +207,11 @@ The agent's own entry point for picking claims back up, started with everything 
 
 Success criteria:
 
-- [ ] Tests (FastAPI `TestClient`, stub model): `POST /claims/CLM-1004/resume` on a signed-off claim returns 202 and the claim ends paid once; on a claim waiting for sign-off it changes nothing; starting the service resumes a claim signed off while it was down
-- [ ] Every service operation has an `operation_id`, a one-line docstring and no optional inputs
-- [ ] `npm run dev` starts the backend on 8000, the agent's service on 8002 and the dashboard on 5173; `curl localhost:8002/health` returns ok; every script is a `uv run` command or a `.mjs` file, so it works on Windows
-- [ ] With `.env` moved out of the way, `npm run check` passes
-- [ ] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
+- [x] Tests (FastAPI `TestClient`, stub model): `POST /claims/CLM-1004/resume` on a signed-off claim returns 202 and the claim ends paid once; on a claim waiting for sign-off it changes nothing; starting the service resumes a claim signed off while it was down
+- [x] Every service operation has an `operation_id`, a one-line docstring and no optional inputs
+- [x] `npm run dev` starts the backend on 8000, the agent's service on 8002 and the dashboard on 5173; `curl localhost:8002/health` returns ok; every script is a `uv run` command or a `.mjs` file, so it works on Windows
+- [x] With `.env` moved out of the way, `npm run check` passes
+- [x] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
 
 ## Phase 6: Checked live, and the documents
 
