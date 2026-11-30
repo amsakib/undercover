@@ -37,7 +37,7 @@ def test_supabase_with_database_url(monkeypatch):
 
 
 def test_reseed_empties_the_database(client):
-    client.post("/api/claims/CLM-1001/start")
+    client.post("/api/claims/CLM-1001/start", json={"thread_id": "thread-1"})
     client.post(
         "/api/claims/CLM-1001/decision",
         json={

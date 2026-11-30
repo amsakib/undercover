@@ -1,6 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
+from backend import agent
 from backend.main import app
 
 
@@ -17,3 +18,10 @@ def client():
 @pytest.fixture(autouse=True)
 def no_outside_services(monkeypatch):
     monkeypatch.delenv("DATABASE_URL", raising=False)
+
+
+@pytest.fixture(autouse=True)
+def resumed(monkeypatch):
+    calls: list[str] = []
+    monkeypatch.setattr(agent, "resume", calls.append)
+    return calls

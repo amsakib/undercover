@@ -45,12 +45,14 @@ it("shows the decision, its reasons and the payment", async () => {
         policy_section: "Section 3. Trip Delay",
         decided_at: "2026-11-26T10:00:00+00:00",
         signed_off_by: "HND-01",
-        signed_off_at: "2026-11-26T10:05:00+00:00",
+        signed_off_at: "2026-11-26T12:05:00+00:00",
       },
       payment: {
         amount: 1250,
-        paid_by: "HND-01",
-        paid_at: "2026-11-26T10:05:00+00:00",
+        paid_by: "UnderCover Agent",
+        paid_at: "2026-11-26T12:06:00+00:00",
+        signed_off_by: "HND-01",
+        signed_off_at: "2026-11-26T12:05:00+00:00",
       },
     }),
   );
@@ -61,8 +63,12 @@ it("shows the decision, its reasons and the payment", async () => {
   expect(
     screen.getByText("Policy wording: Section 3. Trip Delay"),
   ).toBeDefined();
-  expect(screen.getByText("Signed off by HND-01")).toBeDefined();
-  expect(screen.getByText("Paid $1,250.00 by HND-01")).toBeDefined();
+  expect(
+    screen.getByText(/^Signed off by HND-01 on Nov 26, 2026, \d+:05/),
+  ).toBeDefined();
+  expect(
+    screen.getByText(/^Paid \$1,250\.00 by UnderCover Agent on Nov 26, 2026/),
+  ).toBeDefined();
 });
 
 it("shows an approved claim that is not paid yet", async () => {

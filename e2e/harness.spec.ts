@@ -5,7 +5,9 @@ function todo(claimId: string, status: string) {
 }
 
 async function release(request: APIRequestContext, claimId: string) {
-  await request.post(`/api/claims/${claimId}/start`);
+  await request.post(`/api/claims/${claimId}/start`, {
+    data: { thread_id: `${claimId}-e2e` },
+  });
   await request.post(`/api/claims/${claimId}/release`, {
     data: { reason: "The model timed out.", counts_as_attempt: true },
   });
@@ -45,7 +47,9 @@ test("the queue shows the run's to-do list as it is ticked off", async ({
 });
 
 test("a claim shows the sections the agent read", async ({ page, request }) => {
-  await request.post("/api/claims/CLM-1010/start");
+  await request.post("/api/claims/CLM-1010/start", {
+    data: { thread_id: "CLM-1010-e2e" },
+  });
   for (const text of [
     "Claims manual 9. Repeat claims",
     "Policy wording 3. Trip Delay",

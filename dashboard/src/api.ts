@@ -9,6 +9,7 @@ interface ClaimBase {
   amount_claimed: number;
   status: Status;
   attempts: number;
+  thread_id: string | null;
 }
 
 export interface ClaimRow extends ClaimBase {
@@ -42,6 +43,8 @@ export interface Payment {
   amount: number;
   paid_by: string;
   paid_at: string;
+  signed_off_by: string | null;
+  signed_off_at: string | null;
 }
 
 export interface Claim extends ClaimBase {

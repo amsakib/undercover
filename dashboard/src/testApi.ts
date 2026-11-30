@@ -9,6 +9,7 @@ const BASE = {
   amount_claimed: 420,
   status: "waiting",
   attempts: 0,
+  thread_id: null,
 } as const;
 
 export const ROW: ClaimRow = {

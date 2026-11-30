@@ -166,15 +166,15 @@ Everything the graph and the dashboard will need from the backend, built and tes
 
 Success criteria:
 
-- [ ] Tests: `start_claim` stores `thread_id` and `get_claim` returns it; approve under the limit is `in_progress` with no payment until `pay_claim`, then `decided`
-- [ ] Tests: the same decision recorded twice returns the claim and leaves one decision row; a different decision on a decided, awaiting or signed-off claim is a 409; the same payment twice returns the claim and leaves one payment; a different amount is a 409
-- [ ] Tests: `pay_claim` over the limit is a 409 before a sign-off and succeeds after it, and the payment has `signed_off_by` and `signed_off_at`; under the limit both are null
-- [ ] Tests: `sign_off` moves the claim to `in_progress` with the handler and time on the decision and no payment; it calls the agent's service once with the claim id after the commit (the call stubbed); with the service unreachable the sign-off still returns 200 and stands
-- [ ] Test: `release_claim` on a signed-off claim in progress is a 409 and changes nothing
-- [ ] Vitest: the sign-off panel's button reads "Sign off", and after it the page shows the claim in progress; a paid claim shows who signed off and when
-- [ ] Playwright: on `#/claims/CLM-1004` approved for $1,250, a payment is refused, a handler signs off on the dashboard, the stand-in on port 8003 receives `CLM-1004`, and the claim shows "In progress"; after a payment through the API it shows paid, with the handler and the time
-- [ ] With `.env` moved out of the way, `npm run check` passes
-- [ ] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
+- [x] Tests: `start_claim` stores `thread_id` and `get_claim` returns it; approve under the limit is `in_progress` with no payment until `pay_claim`, then `decided`
+- [x] Tests: the same decision recorded twice returns the claim and leaves one decision row; a different decision on a decided, awaiting or signed-off claim is a 409; the same payment twice returns the claim and leaves one payment; a different amount is a 409
+- [x] Tests: `pay_claim` over the limit is a 409 before a sign-off and succeeds after it, and the payment has `signed_off_by` and `signed_off_at`; under the limit both are null
+- [x] Tests: `sign_off` moves the claim to `in_progress` with the handler and time on the decision and no payment; it calls the agent's service once with the claim id after the commit (the call stubbed); with the service unreachable the sign-off still returns 200 and stands
+- [x] Test: `release_claim` on a signed-off claim in progress is a 409 and changes nothing
+- [x] Vitest: the sign-off panel's button reads "Sign off", and after it the page shows the claim in progress; a paid claim shows who signed off and when
+- [x] Playwright: on `#/claims/CLM-1004` approved for $1,250, a payment is refused, a handler signs off on the dashboard, the stand-in on port 8003 receives `CLM-1004`, and the claim shows "In progress"; after a payment through the API it shows paid, with the handler and the time
+- [x] With `.env` moved out of the way, `npm run check` passes
+- [x] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
 
 ## Phase 4: The claim agent as a durable graph
 

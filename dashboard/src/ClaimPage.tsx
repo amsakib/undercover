@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Activity } from "./Activity";
 import { api, POLL_MS, type Claim, type Policy, type Step } from "./api";
 import { DecisionChip, StatusChip } from "./Chip";
-import { label, money } from "./format";
+import { dateTime, label, money } from "./format";
 import { SignOff } from "./SignOff";
 
 function DecisionPanel({ claim }: Readonly<{ claim: Claim }>) {
@@ -24,12 +24,16 @@ function DecisionPanel({ claim }: Readonly<{ claim: Claim }>) {
       <p className="payout mono">{money(decision.payout)}</p>
       <p>{decision.reasons}</p>
       <p className="muted">Policy wording: {decision.policy_section}</p>
-      {decision.signed_off_by && (
-        <p className="muted">Signed off by {decision.signed_off_by}</p>
+      {decision.signed_off_by && decision.signed_off_at && (
+        <p className="muted">
+          Signed off by {decision.signed_off_by} on{" "}
+          {dateTime(decision.signed_off_at)}
+        </p>
       )}
       {payment ? (
         <p className="muted">
-          Paid {money(payment.amount)} by {payment.paid_by}
+          Paid {money(payment.amount)} by {payment.paid_by} on{" "}
+          {dateTime(payment.paid_at)}
         </p>
       ) : (
         decision.decision === "approve" && <p className="muted">Not paid yet</p>

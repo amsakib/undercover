@@ -1,12 +1,16 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
 
+const AGENT = "http://127.0.0.1:8003";
+
 async function decide(
   request: APIRequestContext,
   claimId: string,
   decision: string,
   payout: number,
 ) {
-  await request.post(`/api/claims/${claimId}/start`);
+  await request.post(`/api/claims/${claimId}/start`, {
+    data: { thread_id: `${claimId}-e2e` },
+  });
   await request.post(`/api/claims/${claimId}/steps`, {
     data: { kind: "message", text: `Working on ${claimId}.` },
   });
@@ -57,7 +61,7 @@ test("a decided claim shows the decision, reasons and steps", async ({
   ).toBeVisible();
 });
 
-test("a payout over the limit is paid only after a handler signs off", async ({
+test("a sign-off on the dashboard reaches the agent's service", async ({
   page,
   request,
 }) => {
@@ -71,10 +75,24 @@ test("a payout over the limit is paid only after a handler signs off", async ({
   await expect(page.getByText("Waiting for sign-off")).toBeVisible();
   await expect(page.getByText("Not paid yet")).toBeVisible();
   await page.getByRole("combobox", { name: "Handler" }).selectOption("HND-03");
-  await page
-    .getByRole("button", { name: "Sign off and pay $1,250.00" })
-    .click();
-  await expect(page.getByText("Paid $1,250.00 by HND-03")).toBeVisible();
+  await page.getByRole("button", { name: "Sign off $1,250.00" }).click();
+  await expect(page.getByText(/^Signed off by HND-03 on/)).toBeVisible();
+  await expect(page.getByText("In progress", { exact: true })).toBeVisible();
+
+  await expect
+    .poll(async () => {
+      const resumed = await request.get(`${AGENT}/resumed`);
+      return (await resumed.json()) as string[];
+    })
+    .toContain("CLM-1004");
+
+  const paid = await request.post("/api/claims/CLM-1004/payments", {
+    data: { amount: 1250 },
+  });
+  expect(paid.ok()).toBe(true);
+  await expect(
+    page.getByText(/^Paid \$1,250\.00 by UnderCover Agent on/),
+  ).toBeVisible({ timeout: 5000 });
   await expect(page.getByText("Decided", { exact: true })).toBeVisible();
 });
 
