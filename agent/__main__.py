@@ -13,8 +13,11 @@ from agent import api, harness
 
 
 def work_one(claim_id: str) -> None:
-    """Work one claim, trying it a second time if it fails once."""
+    """Carry on with stopped claims, then work one claim, trying it a second time
+    if it fails once."""
     try:
+        for line in harness.carry_on(harness.in_progress()):
+            print(line)
         print(harness.work_claim(claim_id))
         if api.claim(claim_id)["status"] == "waiting":
             print(harness.work_claim(claim_id))

@@ -210,10 +210,10 @@ def test_an_error_in_the_queue_agent_closes_the_run():
     assert run["summary"].startswith("Stopped by an error: RuntimeError: boom")
 
 
-def test_a_claim_left_in_progress_is_released_at_the_start():
+def test_a_claim_left_in_progress_is_carried_on_at_the_start():
     api.start_claim("CLM-1005", "CLM-1005-t")
     harness.run_queue(1, stub(work("CLM-1001"), finish(), AIMessage("Done.")), models())
-    assert statuses()["CLM-1005"] == "waiting"
+    assert statuses()["CLM-1005"] == "decided"
     assert claim("CLM-1005")["attempts"] == 0
 
 
