@@ -24,7 +24,7 @@ class StubModel(BaseChatModel):
 
     def _generate(self, messages, stop=None, run_manager=None, **kwargs):
         reply = next(self.replies)
-        if isinstance(reply, Exception):
+        if isinstance(reply, BaseException):
             raise reply
         return ChatResult(generations=[ChatGeneration(message=reply)])
 

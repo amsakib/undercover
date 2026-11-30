@@ -35,3 +35,10 @@ def resumed(monkeypatch):
     calls: list[str] = []
     monkeypatch.setattr(backend_agent, "resume", calls.append)
     return calls
+
+
+@pytest.fixture(autouse=True)
+def fresh_checkpointer():
+    harness.checkpointer.cache_clear()
+    yield
+    harness.checkpointer.cache_clear()

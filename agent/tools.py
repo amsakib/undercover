@@ -4,11 +4,14 @@ Each agent gets its run's state from its context: the claim agent's tools act on
 on the claim it was given, and the queue agent's tools enforce the run's cap.
 """
 
+import json
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
 from langchain.tools import ToolRuntime, tool
+from langchain_core.messages import ToolMessage
+from langgraph.types import Command
 from pydantic import BaseModel, Field
 
 from agent import api
@@ -16,6 +19,7 @@ from agent import api
 DOCUMENT_NAMES = {"wording": "Policy wording", "manual": "Claims manual"}
 TODO_FOR_STATUS = {
     "decided": "done",
+    "in_progress": "done",
     "awaiting_signoff": "done",
     "needs_handler": "handler",
     "waiting": "todo, to try again",
@@ -171,9 +175,9 @@ def record_decision(
     reasons: str,
     policy_section: str,
     runtime: ToolRuntime[ClaimContext],
-) -> dict[str, Any]:
+) -> Command[Any]:
     """Record the decision, the payout in US dollars, the reasons and the section."""
-    return api.record_decision(
+    claim = api.record_decision(
         runtime.context.claim_id,
         {
             "decision": decision,
@@ -182,12 +186,13 @@ def record_decision(
             "policy_section": policy_section,
         },
     )
-
-
-@tool
-def pay_claim(amount: float, runtime: ToolRuntime[ClaimContext]) -> dict[str, Any]:
-    """Pay the approved claim its payout in US dollars."""
-    return api.pay(runtime.context.claim_id, amount)
+    recorded = {"status": claim["status"], "decision": claim["decision"]}
+    message = ToolMessage(
+        json.dumps(recorded),
+        name="record_decision",
+        tool_call_id=runtime.tool_call_id or "",
+    )
+    return Command(update={**recorded, "messages": [message]})
 
 
 CLAIM_TOOLS = [
@@ -200,7 +205,6 @@ CLAIM_TOOLS = [
     search_documents,
     work_out_payout,
     record_decision,
-    pay_claim,
 ]
 
 

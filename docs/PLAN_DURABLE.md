@@ -186,17 +186,17 @@ The claim agent rebuilt as a `StateGraph` with the Postgres checkpointer, pausin
 
 Success criteria (every test on a stub model and an `InMemorySaver`):
 
-- [ ] Test: approve under the limit is paid by the `pay` node once, and the claim is `decided` with one payment
-- [ ] Test: approve over the limit stops at `sign_off`: `get_state(config).next` is `("sign_off",)`, the claim is `awaiting_signoff` with no payment, and `work_claim` reports it waiting for sign-off
-- [ ] Test: after `sign_off` on the backend, `resume_claim` on a fresh graph with the same saver pays the claim once, with the handler and time on the payment; a second `resume_claim` changes nothing
-- [ ] Test: a run stopped after the claim's first steps (the stub raises `KeyboardInterrupt` after two tool calls) leaves the claim `in_progress`; the next run resumes the same thread from its last step, the stub is not asked for the earlier replies again, `attempts` is unchanged, and the claim ends with one decision
-- [ ] Test: a stop after `record_decision` reached the backend but before the step was saved reruns the tool on resume, and the backend's repeat rule leaves one decision
-- [ ] Test: a claim that fails with an error is released with `attempts` 1, its thread is deleted, and the next try starts a new thread from the beginning; the second failure leaves it for a handler
-- [ ] Tests: decline and refer end without paying; a refusal reaches the model as a tool result; the 31st model call fails the claim; every message is recorded as a step in order; a rate limit that outlasts the retries puts the claim back without counting an attempt and stops the run
-- [ ] Test: a run that starts while the last run is still `running` resumes its claims in progress, then finishes that run with a summary of its claims, then starts its own
-- [ ] Test: the claim agent's tools no longer include `pay_claim`, and `work_out_payout` is there
-- [ ] With `.env` moved out of the way, `npm run check:python` passes with coverage at or above 80%
-- [ ] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
+- [x] Test: approve under the limit is paid by the `pay` node once, and the claim is `decided` with one payment
+- [x] Test: approve over the limit stops at `sign_off`: `get_state(config).next` is `("sign_off",)`, the claim is `awaiting_signoff` with no payment, and `work_claim` reports it waiting for sign-off
+- [x] Test: after `sign_off` on the backend, `resume_claim` on a fresh graph with the same saver pays the claim once, with the handler and time on the payment; a second `resume_claim` changes nothing
+- [x] Test: a run stopped after the claim's first steps (the stub raises `KeyboardInterrupt` after two tool calls) leaves the claim `in_progress`; the next run resumes the same thread from its last step, the stub is not asked for the earlier replies again, `attempts` is unchanged, and the claim ends with one decision
+- [x] Test: a stop after `record_decision` reached the backend but before the step was saved reruns the tool on resume, and the backend's repeat rule leaves one decision
+- [x] Test: a claim that fails with an error is released with `attempts` 1, its thread is deleted, and the next try starts a new thread from the beginning; the second failure leaves it for a handler
+- [x] Tests: decline and refer end without paying; a refusal reaches the model as a tool result; the 31st model call fails the claim; every message is recorded as a step in order; a rate limit that outlasts the retries puts the claim back without counting an attempt and stops the run
+- [x] Test: a run that starts while the last run is still `running` resumes its claims in progress, then finishes that run with a summary of its claims, then starts its own
+- [x] Test: the claim agent's tools no longer include `pay_claim`, and `work_out_payout` is there
+- [x] With `.env` moved out of the way, `npm run check:python` passes with coverage at or above 80%
+- [x] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
 
 ## Phase 5: The agent's service
 

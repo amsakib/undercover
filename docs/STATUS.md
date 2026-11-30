@@ -1,6 +1,6 @@
 # Status
 
-The claims pilot from `docs/SPEC.md` is built, to the plan in `docs/PLAN.md`. The agent's harness from `docs/HARNESS.md` is built on top of it, to the plan in `docs/PLAN_HARNESS.md`. Durable state from `docs/DURABLE.md` is being built to the plan in `docs/PLAN_DURABLE.md`: phase 1 (the payout rules in the backend with the claim agent's `work_out_payout` tool, and tracing in Langfuse) phase 2 (the backend on SQLAlchemy Core, on Supabase when `DATABASE_URL` is set, reseeded with `npm run seed`) and phase 3 (a sign-off that records the handler and time and tells the agent's service, and repeated decisions and payments treated as done) are done.
+The claims pilot from `docs/SPEC.md` is built, to the plan in `docs/PLAN.md`. The agent's harness from `docs/HARNESS.md` is built on top of it, to the plan in `docs/PLAN_HARNESS.md`. Durable state from `docs/DURABLE.md` is being built to the plan in `docs/PLAN_DURABLE.md`: phase 1 (the payout rules in the backend with the claim agent's `work_out_payout` tool, and tracing in Langfuse) phase 2 (the backend on SQLAlchemy Core, on Supabase when `DATABASE_URL` is set, reseeded with `npm run seed`) and phase 3 (a sign-off that records the handler and time and tells the agent's service, and repeated decisions and payments treated as done), and phase 4 (the claim agent as a LangGraph graph that saves its progress after every step, waits for a sign-off and carries on after a restart) are done.
 
 ## Built
 

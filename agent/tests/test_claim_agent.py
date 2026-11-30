@@ -17,46 +17,46 @@ def kinds(claim_id, kind):
     return [s["text"] for s in steps(claim_id) if s["kind"] == kind]
 
 
-def test_approve_under_limit_is_paid():
-    reply = harness.run_claim_agent(
-        "CLM-1001",
-        stub(
-            call("get_claim"),
-            decision("approve", 420),
-            call("pay_claim", {"amount": 420}, "3"),
-            AIMessage(content="Approved, $420.00."),
-        ),
+def payments(claim_id):
+    return [t for t in kinds(claim_id, "message") if t.startswith("Paid")]
+
+
+def test_approve_under_limit_is_paid_once_by_the_graph():
+    line = harness.work_claim(
+        "CLM-1001", stub(call("get_claim"), decision("approve", 420))
     )
-    assert reply == "Approved, $420.00."
+    assert line == "CLM-1001 approve $420.00 decided"
     result = claim("CLM-1001")
     assert result["status"] == "decided"
     assert result["payment"]["amount"] == 420
+    assert result["payment"]["signed_off_by"] is None
+    assert len(payments("CLM-1001")) == 1
 
 
 def test_approve_over_limit_waits_for_sign_off():
-    harness.run_claim_agent(
-        "CLM-1001",
-        stub(
-            decision("approve", 1250),
-            call("pay_claim", {"amount": 1250}, "3"),
-            AIMessage(content="Approved, $1,250.00, waiting for sign-off."),
-        ),
-    )
+    line = harness.work_claim("CLM-1001", stub(decision("approve", 1250)))
+    assert line == "CLM-1001 approve $1,250.00 waiting for sign-off"
     result = claim("CLM-1001")
     assert result["status"] == "awaiting_signoff"
     assert result["payment"] is None
-    assert any("Refused (409)" in text for text in kinds("CLM-1001", "tool_result"))
+    graph = harness.claim_graph(stub())
+    state = graph.get_state(harness.thread_config(result["thread_id"]))
+    assert state.next == ("sign_off",)
+    assert state.interrupts[0].value == {"claim_id": "CLM-1001", "payout": 1250}
+    assert kinds("CLM-1001", "message")[-1] == "Waiting for a handler's sign-off."
 
 
-def test_decline_is_not_paid():
-    harness.run_claim_agent("CLM-1001", declines())
+@pytest.mark.parametrize("kind", ["decline", "refer"])
+def test_decline_and_refer_end_without_paying(kind):
+    harness.work_claim("CLM-1001", stub(decision(kind, 0)))
     result = claim("CLM-1001")
     assert result["status"] == "decided"
     assert result["payment"] is None
+    assert payments("CLM-1001") == []
 
 
 def test_every_step_is_recorded():
-    harness.run_claim_agent(
+    harness.work_claim(
         "CLM-1001",
         stub(
             AIMessage(
@@ -65,7 +65,6 @@ def test_every_step_is_recorded():
             ),
             call("get_policy", {"policy_id": "POL-2001"}, "2"),
             decision("refer", 0, "3"),
-            AIMessage(content="Referred."),
         ),
     )
     recorded = steps("CLM-1001")
@@ -77,27 +76,26 @@ def test_every_step_is_recorded():
         "tool_result",
         "tool_call",
         "tool_result",
-        "message",
     ]
     assert recorded[1]["text"] == "get_claim {}"
     assert recorded[2]["text"].endswith("...")
+    assert recorded[6]["text"].startswith('record_decision: {"status": "decided"')
 
 
 def test_the_claim_agent_acts_only_on_its_own_claim():
-    harness.run_claim_agent(
-        "CLM-1001",
-        stub(
-            call("get_claim"),
-            decision("decline", 0),
-            AIMessage(content="Declined."),
-        ),
-    )
+    harness.work_claim("CLM-1001", stub(call("get_claim"), decision("decline", 0)))
     assert '"claim_id": "CLM-1001"' in kinds("CLM-1001", "tool_result")[0]
     assert claim("CLM-1002")["status"] == "waiting"
 
 
-def test_sections_read_are_recorded():
-    harness.run_claim_agent(
+def test_the_claim_agent_cannot_pay():
+    names = [t.name for t in harness.CLAIM_TOOLS]
+    assert "pay_claim" not in names
+    assert "work_out_payout" in names
+
+
+def test_sections_read_are_recorded_and_refusals_reach_the_model():
+    harness.work_claim(
         "CLM-1001",
         stub(
             call("search_documents", {"query": "third claim"}),
@@ -105,7 +103,6 @@ def test_sections_read_are_recorded():
             call("get_section", {"document": "wording", "section": "5"}, "3"),
             call("get_section", {"document": "manual", "section": "99"}, "4"),
             decision("decline", 0, "5"),
-            AIMessage(content="Declined."),
         ),
     )
     assert kinds("CLM-1001", "read") == [
@@ -113,6 +110,15 @@ def test_sections_read_are_recorded():
         "Policy wording 5. Baggage and Personal Effects",
     ]
     assert "Refused (404)" in kinds("CLM-1001", "tool_result")[3]
+    assert claim("CLM-1001")["status"] == "decided"
+
+
+def test_a_refused_decision_goes_back_to_the_model():
+    harness.work_claim(
+        "CLM-1001",
+        stub(decision("decline", 50), decision("decline", 0, "3")),
+    )
+    assert "Refused (409)" in kinds("CLM-1001", "tool_result")[0]
     assert claim("CLM-1001")["status"] == "decided"
 
 
@@ -151,19 +157,6 @@ def test_work_claim_reports_the_decision():
     )
 
 
-def test_work_claim_over_the_limit_waits_for_sign_off():
-    line = harness.work_claim(
-        "CLM-1001",
-        stub(
-            decision("approve", 1250),
-            call("pay_claim", {"amount": 1250}, "3"),
-            AIMessage(content="Approved."),
-        ),
-    )
-    assert line == "CLM-1001 approve $1,250.00 waiting for sign-off"
-    assert claim("CLM-1001")["payment"] is None
-
-
 def failing(message):
     """A model that fails on every call, through all of its retries."""
     return StubModel(replies=(RuntimeError(message) for _ in itertools.count()))
@@ -193,11 +186,14 @@ def test_finishing_without_a_decision_is_a_failure():
     assert claim("CLM-1001")["status"] == "waiting"
 
 
-def test_an_agent_that_loops_is_stopped(monkeypatch):
-    monkeypatch.setattr(harness, "MAX_MODEL_CALLS", 3)
-    looping = StubModel(replies=(call("get_claim") for _ in itertools.count()))
+def test_an_agent_that_loops_is_stopped_after_30_model_calls():
+    calls = itertools.count(1)
+    looping = StubModel(
+        replies=(call("get_claim", n=str(next(calls))) for _ in itertools.count())
+    )
     line = harness.work_claim("CLM-1001", looping)
-    assert "ModelCallLimitExceededError" in line
+    assert "ModelCallLimitExceeded: over 30 model calls" in line
+    assert next(calls) == 31
     assert claim("CLM-1001")["status"] == "waiting"
 
 
@@ -268,7 +264,7 @@ def test_payout_tool_returns_the_backends_calculation():
             "hours": 0,
         }
     ]
-    harness.run_claim_agent(
+    harness.work_claim(
         "CLM-1001",
         stub(
             call(
@@ -276,7 +272,6 @@ def test_payout_tool_returns_the_backends_calculation():
                 {"benefit": "trip_delay", "lines": lines, "paid_by_others": 0},
             ),
             decision("approve", 120),
-            AIMessage(content="Approved, $120.00."),
         ),
     )
     result = [t for t in kinds("CLM-1001", "tool_result") if "work_out_payout" in t]

@@ -95,6 +95,10 @@ def start_run(claim_limit: int) -> dict[str, Any]:
     return request("POST", "/runs", json={"claim_limit": claim_limit})
 
 
+def latest_run() -> dict[str, Any] | None:
+    return request("GET", "/runs/latest")
+
+
 def run(run_id: int) -> dict[str, Any]:
     return request("GET", f"/runs/{run_id}")
 
