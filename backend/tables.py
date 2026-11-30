@@ -1,0 +1,87 @@
+"""UnderCover's tables, written once for SQLite and Postgres."""
+
+from sqlalchemy import JSON, Column, Float, Integer, MetaData, Table, Text
+
+metadata = MetaData()
+
+
+def record(name: str, key: str) -> Table:
+    """A table of JSON records from data/, by their id."""
+    return Table(
+        name, metadata, Column(key, Text, primary_key=True), Column("data", JSON)
+    )
+
+
+claims = Table(
+    "claims",
+    metadata,
+    Column("claim_id", Text, primary_key=True),
+    Column("position", Integer),
+    Column("status", Text),
+    Column("attempts", Integer),
+    Column("customer_id", Text),
+    Column("thread_id", Text),
+    Column("data", JSON),
+)
+policies = record("policies", "policy_id")
+customers = record("customers", "customer_id")
+plans = record("plans", "plan")
+handlers = record("handlers", "handler_id")
+settings = record("settings", "key")
+
+decisions = Table(
+    "decisions",
+    metadata,
+    Column("claim_id", Text, primary_key=True),
+    Column("decision", Text),
+    Column("payout", Float),
+    Column("reasons", Text),
+    Column("policy_section", Text),
+    Column("decided_at", Text),
+    Column("signed_off_by", Text),
+    Column("signed_off_at", Text),
+)
+payments = Table(
+    "payments",
+    metadata,
+    Column("claim_id", Text, primary_key=True),
+    Column("amount", Float),
+    Column("paid_by", Text),
+    Column("paid_at", Text),
+)
+steps = Table(
+    "steps",
+    metadata,
+    Column("step_id", Integer, primary_key=True, autoincrement=True),
+    Column("claim_id", Text),
+    Column("kind", Text),
+    Column("text", Text),
+    Column("at", Text),
+)
+documents = Table(
+    "documents",
+    metadata,
+    Column("document", Text, primary_key=True),
+    Column("title", Text),
+    Column("intro", Text),
+)
+sections = Table(
+    "sections",
+    metadata,
+    Column("document", Text, primary_key=True),
+    Column("section", Text, primary_key=True),
+    Column("position", Integer),
+    Column("title", Text),
+    Column("text", Text),
+)
+runs = Table(
+    "runs",
+    metadata,
+    Column("run_id", Integer, primary_key=True, autoincrement=True),
+    Column("claim_limit", Integer),
+    Column("status", Text),
+    Column("todos", JSON),
+    Column("summary", Text),
+    Column("started_at", Text),
+    Column("finished_at", Text),
+)

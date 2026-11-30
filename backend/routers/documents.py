@@ -3,8 +3,10 @@
 from typing import Any
 
 from fastapi import APIRouter, HTTPException
+from sqlalchemy import select
 
 from backend.db import DB
+from backend.tables import documents, sections
 
 EXCERPT = 200
 
@@ -16,20 +18,21 @@ def search_documents(query: str, conn: DB) -> list[dict[str, str]]:
     """Find the sections of the wording and the manual holding every query word."""
     words = query.lower().split()
     rows = conn.execute(
-        "SELECT document, section, title, text FROM sections "
-        "ORDER BY document DESC, position"
+        select(
+            sections.c.document, sections.c.section, sections.c.title, sections.c.text
+        ).order_by(sections.c.document.desc(), sections.c.position)
     )
     found = []
     for row in rows:
-        text = row["text"].lower()
-        if words and all(w in text or w in row["title"].lower() for w in words):
+        text = row.text.lower()
+        if words and all(w in text or w in row.title.lower() for w in words):
             start = max(text.find(words[0]) - EXCERPT // 2, 0)
             found.append(
                 {
-                    "document": row["document"],
-                    "section": row["section"],
-                    "title": row["title"],
-                    "excerpt": row["text"][start : start + EXCERPT],
+                    "document": row.document,
+                    "section": row.section,
+                    "title": row.title,
+                    "excerpt": row.text[start : start + EXCERPT],
                 }
             )
     return found
@@ -39,25 +42,28 @@ def search_documents(query: str, conn: DB) -> list[dict[str, str]]:
 def get_contents(document: str, conn: DB) -> dict[str, Any]:
     """Get a document's title, introduction and list of sections."""
     row = conn.execute(
-        "SELECT title, intro FROM documents WHERE document = ?", (document,)
-    ).fetchone()
+        select(documents.c.title, documents.c.intro).where(
+            documents.c.document == document
+        )
+    ).first()
     if row is None:
         raise HTTPException(404, f"No document {document}")
-    sections = conn.execute(
-        "SELECT section, title FROM sections WHERE document = ? ORDER BY position",
-        (document,),
+    found = conn.execute(
+        select(sections.c.section, sections.c.title)
+        .where(sections.c.document == document)
+        .order_by(sections.c.position)
     )
-    return {**dict(row), "sections": [dict(s) for s in sections]}
+    return {**row._mapping, "sections": [dict(s._mapping) for s in found]}
 
 
 @router.get("/{document}/sections/{section}", operation_id="get_section")
 def get_section(document: str, section: str, conn: DB) -> dict[str, str]:
     """Get one section of a document."""
     row = conn.execute(
-        "SELECT document, section, title, text FROM sections "
-        "WHERE document = ? AND section = ?",
-        (document, section),
-    ).fetchone()
+        select(
+            sections.c.document, sections.c.section, sections.c.title, sections.c.text
+        ).where(sections.c.document == document, sections.c.section == section)
+    ).first()
     if row is None:
         raise HTTPException(404, f"No section {section} in {document}")
-    return dict(row)
+    return dict(row._mapping)
