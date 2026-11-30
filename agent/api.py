@@ -27,6 +27,15 @@ def request(method: str, path: str, **kwargs: Any) -> Any:
     return response.json()
 
 
+def backend_up() -> bool:
+    """Whether the backend answers."""
+    try:
+        client.get("/health")
+    except httpx.TransportError:
+        return False
+    return True
+
+
 def claims() -> list[dict[str, Any]]:
     return request("GET", "/claims")
 

@@ -28,7 +28,9 @@ def test_only_api_talks_to_the_backend():
         if path.name != "api.py":
             text = path.read_text()
             assert "httpx" not in text, path
-            assert '"/' not in text, path
+            for line in text.splitlines():
+                if '"/' in line:
+                    assert line.startswith("@app."), (path, line)
 
 
 def test_modules_depend_in_one_direction():
@@ -37,6 +39,7 @@ def test_modules_depend_in_one_direction():
         "tools.py": {"api"},
         "harness.py": {"api", "tools"},
         "__main__.py": {"api", "harness"},
+        "service.py": {"api", "harness"},
     }
     assert {p.name for p in MODULES} == set(allowed)
     for path in MODULES:
