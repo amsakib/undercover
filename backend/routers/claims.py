@@ -4,7 +4,7 @@ payment and sign-off."""
 from typing import Any
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException
-from sqlalchemy import Connection, Row, insert, select, update
+from sqlalchemy import Connection, Label, Row, Table, insert, select, update
 
 from backend import agent
 from backend.db import DB, fetch, now, setting
@@ -88,32 +88,47 @@ def list_claims(conn: DB) -> list[dict[str, Any]]:
     ]
 
 
+def labelled(table: Table, prefix: str) -> list[Label[Any]]:
+    """A decision's or payment's columns, labelled so they can share one row."""
+    return [c.label(prefix + c.name) for c in table.c if c.name != "claim_id"]
+
+
+def part(row: Row[*tuple[Any, ...]], prefix: str, key: str) -> dict[str, Any] | None:
+    """Take a decision or payment out of a joined row, or None if it has none."""
+    found = {
+        k.removeprefix(prefix): v
+        for k, v in row._mapping.items()
+        if k.startswith(prefix)
+    }
+    return found if found[key] is not None else None
+
+
 @router.get("/{claim_id}", operation_id="get_claim")
 def get_claim(claim_id: str, conn: DB) -> dict[str, Any]:
     """Get one claim in full, with its decision and payment if any."""
-    claim = fetch(conn, claims, claim_id)
-    decision = conn.execute(
-        select(decisions).where(decisions.c.claim_id == claim_id)
+    row = conn.execute(
+        select(
+            claims.c.data,
+            claims.c.status,
+            claims.c.attempts,
+            claims.c.thread_id,
+            *labelled(decisions, "decision_"),
+            *labelled(payments, "payment_"),
+        )
+        .outerjoin(decisions, decisions.c.claim_id == claims.c.claim_id)
+        .outerjoin(payments, payments.c.claim_id == claims.c.claim_id)
+        .where(claims.c.claim_id == claim_id)
     ).first()
-    payment = conn.execute(
-        select(payments).where(payments.c.claim_id == claim_id)
-    ).first()
-    row = claim_row(conn, claim_id)
+    if row is None:
+        raise HTTPException(404, f"No claim_id {claim_id}")
     return {
-        **claim,
+        **row.data,
         "status": row.status,
         "attempts": row.attempts,
         "thread_id": row.thread_id,
-        "decision": without_id(decision),
-        "payment": without_id(payment),
+        "decision": part(row, "decision_", "decision"),
+        "payment": part(row, "payment_", "amount"),
     }
-
-
-def without_id(row: Row[*tuple[Any, ...]] | None) -> dict[str, Any] | None:
-    """A decision or payment as a dict, without the claim id it belongs to."""
-    if row is None:
-        return None
-    return {k: v for k, v in row._mapping.items() if k != "claim_id"}
 
 
 @router.post("/{claim_id}/start", operation_id="start_claim")
@@ -204,10 +219,10 @@ def pay_claim(claim_id: str, payment: Payment, conn: DB) -> dict[str, Any]:
         )
     if claim["payment"] is not None:
         return claim
-    if decision["payout"] > approval_limit(conn) and not decision["signed_off_by"]:
+    limit = approval_limit(conn)
+    if decision["payout"] > limit and not decision["signed_off_by"]:
         raise HTTPException(
-            409,
-            f"A payout over {approval_limit(conn):,.2f} waits for a handler's sign-off",
+            409, f"A payout over {limit:,.2f} waits for a handler's sign-off"
         )
     conn.execute(
         insert(payments).values(

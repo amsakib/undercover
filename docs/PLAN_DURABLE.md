@@ -25,7 +25,7 @@ Every field of a line is required (`quantity`, `nights` and `hours` included), s
 
 ### 2. Tracing in Langfuse, one session per claim thread
 
-As in `labs/week2day1.ipynb`: Langfuse's `CallbackHandler` in the run's `config`. Each claim runs on a thread named after the claim, such as `CLM-1008-3f2a9c1b`, and that thread id is the trace's `langfuse_session_id` (in the config's `metadata`). Every invocation of the claim's graph (the first run, a resume after a restart, the resume after a sign-off) is one trace in that one session, so everything on a claim is found together. The queue agent's run is traced in a session `run-<id>`. The handler is added only when the Langfuse keys are in the environment, so the tests never reach Langfuse, and the client is flushed before the process exits.
+As in `labs/week2day1.ipynb`: Langfuse's `CallbackHandler` in the run's `config`. Each claim runs on a thread named after the claim, such as `CLM-1008-3f2a9c1b`, and that thread id is the trace's `langfuse_session_id` (in the config's `metadata`). Every invocation of the claim's graph (the first run, a resume after a restart, the resume after a sign-off) is one trace in that one session, so everything on a claim is found together. The queue agent's run is traced in a session `run-<id>`. The handler is added only when the Langfuse keys are in the environment, so the tests never reach Langfuse; the Langfuse client flushes itself at exit. Each claim's run starts in a fresh context, so a claim worked inside the queue agent's tool is still a trace of its own in its session.
 
 `load_dotenv` moves out of `harness.py` (where it runs on import, even in tests) into the command line, `__main__.py`; the service gets `.env` from `uv run --env-file .env`, as the backend does. The tests' `conftest.py` also removes `DATABASE_URL` and the Langfuse keys from the environment, so `npm run check` behaves the same with or without `.env`.
 
@@ -83,7 +83,7 @@ START -> agent --tool calls--> tools --decision recorded--> pay --------------->
 
 ### 6. Durable progress, resuming, and restarts
 
-- **Checkpointer:** `PostgresSaver` over a `psycopg_pool.ConnectionPool` (`max_size=4`) on `DATABASE_URL`, with the lab's three settings and `search_path=undercover`; `CREATE SCHEMA IF NOT EXISTS undercover` and `setup()` once per process. Every invocation uses `durability="sync"`. The agent stays synchronous. Without `DATABASE_URL` (the tests) the harness uses an `InMemorySaver`; the tests pass one in, and a "restart" in a test is a new graph on the same saver.
+- **Checkpointer:** `PostgresSaver` over a `psycopg_pool.ConnectionPool` (`max_size=2`, found live: Supabase's own `pg_net` connection also counts as postgres) on `DATABASE_URL`, with the lab's three settings and `search_path=undercover`; `CREATE SCHEMA IF NOT EXISTS undercover` and `setup()` once per process. Every invocation uses `durability="sync"`. The agent stays synchronous. Without `DATABASE_URL` (the tests) the harness uses an `InMemorySaver`; the tests pass one in, and a "restart" in a test is a new graph on the same saver.
 - **Working a claim** (`work_claim`): starts the claim with a new thread id `CLM-xxxx-<8 hex>`, runs the graph, and reports one line: decided, waiting for sign-off, or failed. A failure with an error releases the claim as today, counting the attempt, and deletes its thread, so the next try starts afresh. Ctrl-C or a kill is not an error (`KeyboardInterrupt` is not an `Exception`, and a kill runs no code), so the claim stays `in_progress` with its thread.
 - **Resuming a claim** (`resume_claim`): reads the claim's `thread_id` from the backend and the thread from the checkpointer. A thread waiting at `sign_off` on a claim that has been signed off resumes with `Command(resume=...)`; a thread stopped partway resumes with `invoke(None, ...)` and carries on from its last saved step; a claim with no saved step yet starts its thread from the beginning. None of these is a new attempt.
 - **A run starts by carrying on:** `run_queue` and `uv run -m agent CLM-1001` first resume every claim that is `in_progress` (stopped partway, or signed off while the agent was away), in place of today's `release_stuck`. A claim waiting for sign-off is left alone.
@@ -100,7 +100,7 @@ START -> agent --tool calls--> tools --decision recorded--> pay --------------->
 
 On startup it resumes any claim that was signed off while it was down. `npm run dev` starts it beside the backend and the dashboard (`dev:agent`: `uv run --env-file .env -m uvicorn agent.service:app --port 8002`), which works the same on Windows. It runs one claim at a time on one worker thread, which keeps it within its 4 connections; the backend's repeat rules cover the rare case of a run and the service touching the same claim.
 
-Connections at most: backend 4 + service 4 + one `uv run -m agent` 4 = 12, the brief's ceiling.
+Connections at most: backend 4 + service 2 + one `uv run -m agent` 2 = 8, plus Supabase's own `pg_net`, within the brief's 12.
 
 ## Modules
 
@@ -217,12 +217,12 @@ Success criteria:
 
 The whole change on Supabase with the real model, then the documents brought up to date. Every live run is reseeded first and capped at five claims.
 
-- [ ] `npm run seed`, `npm run dev`, then `uv run -m agent --limit 5` on the default model works five claims, and at least one waits for sign-off
-- [ ] Signed off on the dashboard through the Playwright MCP server, the held claim shows as paid within five seconds, with the handler and the time
-- [ ] Reseeded, a run killed (Ctrl-C) after a claim's first steps leaves it `in_progress`; the next `uv run -m agent --limit 5` carries on with the same `thread_id`, `attempts` unchanged, and the claim has one decision (checked through the API and the Supabase MCP server)
-- [ ] During the live run, `SELECT count(*) FROM pg_stat_activity WHERE usename = 'postgres'` through the Supabase MCP server stays at or below 12
-- [ ] Through Langfuse's API, the held claim's session has traces from before and after the sign-off
-- [ ] `docs/SPEC.md`'s section on working the queue describes waiting for a sign-off and carrying on after a restart; its Rules are unchanged
-- [ ] `docs/TECH_STACK.md` (SQLAlchemy Core on SQLite or Supabase, the claim agent as a LangGraph graph with the Postgres checkpointer, Langfuse, the agent's service), `docs/PROCESS.md` (`npm run dev` starts three parts, `npm run seed`) and `docs/STATUS.md` (what's built, how to run and reseed it, what was checked live) describe the product as it now is
-- [ ] With `.env` moved out of the way, `npm run check` passes; the whole change is reviewed once more against `docs/CODE_STANDARDS.md`
-- [ ] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
+- [x] `npm run seed`, `npm run dev`, then `uv run -m agent --limit 5` works five claims, and at least one waits for sign-off. Run on `openrouter/free` from this machine's `.env`, as the student chose; the default model is not checked live
+- [x] Signed off on the dashboard (through Claude in Chrome, as no Playwright MCP server is set up here), the held claim shows as paid within five seconds, with the handler and the time
+- [x] Reseeded, a run killed (SIGTERM, since a background process ignores Ctrl-C) after a claim's first steps leaves it `in_progress`; the next `uv run -m agent --limit 5` carries on with the same `thread_id`, `attempts` unchanged, and the claim has one decision (checked through the API and the Supabase MCP server)
+- [x] During the live run, `SELECT count(*) FROM pg_stat_activity WHERE usename = 'postgres'` through the Supabase MCP server stays at or below 12
+- [x] Through Langfuse's API, the held claim's session has traces from before and after the sign-off
+- [x] `docs/SPEC.md`'s section on working the queue describes waiting for a sign-off and carrying on after a restart; its Rules are unchanged
+- [x] `docs/TECH_STACK.md` (SQLAlchemy Core on SQLite or Supabase, the claim agent as a LangGraph graph with the Postgres checkpointer, Langfuse, the agent's service), `docs/PROCESS.md` (`npm run dev` starts three parts, `npm run seed`) and `docs/STATUS.md` (what's built, how to run and reseed it, what was checked live) describe the product as it now is
+- [x] With `.env` moved out of the way, `npm run check` passes; the whole change is reviewed once more against `docs/CODE_STANDARDS.md`
+- [x] The phase's diff passes a review against `docs/CODE_STANDARDS.md`

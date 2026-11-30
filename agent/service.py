@@ -40,8 +40,10 @@ def pick_up_signed_off() -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """Start the one worker, and let it finish the claim it is on at shutdown."""
+    """Start the one worker with the checkpointer open, so a sign-off is picked up
+    at once, and let it finish the claim it is on at shutdown."""
     app.state.worker = ThreadPoolExecutor(max_workers=1)
+    app.state.worker.submit(harness.checkpointer)
     app.state.worker.submit(pick_up_signed_off)
     yield
     app.state.worker.shutdown(wait=True, cancel_futures=True)

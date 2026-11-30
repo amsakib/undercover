@@ -21,7 +21,11 @@ Our goal is to handle claims straight through, as accurately as our handlers do.
 
 One run of the agent works the whole queue. It chooses the order, plans its work as a to-do list and keeps it up to date, hands each claim to a fresh helper that works that one claim, and finishes with a short summary for the handlers. A run can be capped at a number of claims, leaving the rest waiting, and the agent can also be run on one named claim.
 
-Problems are put right automatically. One bad claim never stops the run or leaves a claim in progress. A claim that fails before it is decided goes back in the queue to be tried again, and a claim that fails twice is left for a handler. No claim is ever decided or paid twice. Before it finishes, the agent checks that it has not missed a waiting claim within its cap. If the model provider's rate limit outlasts the retries, the run stops cleanly and the claim goes back in the queue without counting as a failure.
+When the agent approves a payout that needs a handler's sign-off, it stops work on that claim and waits, keeping everything it has worked out. As soon as a handler signs off, the agent picks the claim up from where it stopped and pays it; between the sign-off and the payment the claim shows as in progress. If the agent isn't running at that moment, it picks the claim up the next time it runs. The payment records who signed off and when. For now a handler can only sign off; rejecting a held payout comes later.
+
+The agent's progress on each claim is saved as it goes. If the agent is stopped partway through a claim, by a crash, a restart or Ctrl-C, it carries on with that claim from where it got to the next time it runs, and that doesn't count as a new attempt. A queue run that was stopped is closed by the next run, with where each of its claims ended up.
+
+Problems are put right automatically. One bad claim never stops the run. A claim that fails with an error before it is decided goes back in the queue to be tried again from the start, and a claim that fails twice is left for a handler. No claim is ever decided or paid twice: a step repeated after a restart counts as done. Before it finishes, the agent checks that it has not missed a waiting claim within its cap. If the model provider's rate limit outlasts the retries, the run stops cleanly and the claim goes back in the queue without counting as a failure.
 
 ## What the team needs to see
 

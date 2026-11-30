@@ -30,6 +30,7 @@ from backend.tables import claims, metadata, settings
 DEFAULT_PATH = Path(__file__).parent / "undercover.db"
 SCHEMA = "undercover"
 POOL_SIZE = 4
+POOL_RECYCLE_SECONDS = 300
 
 
 def database_url() -> URL:
@@ -51,7 +52,7 @@ def build_engine(url: URL) -> Engine:
         url,
         pool_size=POOL_SIZE,
         max_overflow=0,
-        pool_pre_ping=True,
+        pool_recycle=POOL_RECYCLE_SECONDS,
         connect_args={"options": f"-c search_path={SCHEMA}"},
     )
 

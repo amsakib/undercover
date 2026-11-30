@@ -9,6 +9,7 @@ first, nudges the queue agent when it stops early and always closes the run.
 """
 
 import atexit
+import contextvars
 import json
 import os
 from collections.abc import Callable, Iterator
@@ -72,7 +73,7 @@ MAX_NUDGES = 2
 STEP_TEXT_LIMIT = 1000
 REASON_LIMIT = 200
 SCHEMA = "undercover"
-POOL_SIZE = 4
+POOL_SIZE = 2
 
 ClaimModels = Callable[[str], BaseChatModel | None]
 ClaimGraph = CompiledStateGraph[Any, ClaimContext, Any, Any]
@@ -329,7 +330,16 @@ def node_steps(node: str, update: Any) -> Iterator[tuple[str, str]]:
 
 
 def run_graph(graph: ClaimGraph, claim_id: str, thread_id: str, inputs: Any) -> None:
-    """Run a claim's thread until it ends or waits, recording every step."""
+    """Run a claim's thread until it ends or waits, recording every step.
+
+    It runs in a fresh context, so even inside the queue agent's tool it is a
+    trace of its own in the claim's Langfuse session.
+    """
+    contextvars.Context().run(stream, graph, claim_id, thread_id, inputs)
+
+
+def stream(graph: ClaimGraph, claim_id: str, thread_id: str, inputs: Any) -> None:
+    """Stream a claim's thread, recording every step."""
     for update in graph.stream(
         inputs,
         thread_config(thread_id),
