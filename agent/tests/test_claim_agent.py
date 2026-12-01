@@ -136,12 +136,20 @@ def test_model_name(monkeypatch):
     monkeypatch.delenv("MODEL_NAME", raising=False)
     monkeypatch.delenv("MODEL_REQUESTS_PER_MINUTE", raising=False)
     default = harness.model()
-    assert default.model_name == "deepseek/deepseek-v4.1-flash"
+    assert default.model_name == "openai/gpt-6-luna"
     assert default.reasoning_effort == "low"
     assert default.rate_limiter is None
+    assert harness.model_settings() == {
+        "model": "openai/gpt-6-luna",
+        "reasoning_effort": "low",
+    }
     monkeypatch.setenv("MODEL_NAME", "openrouter/free")
     assert harness.model().model_name == "openrouter/free"
     assert harness.model().reasoning_effort is None
+    assert harness.model_settings() == {
+        "model": "openrouter/free",
+        "reasoning_effort": "none",
+    }
 
 
 def test_rate_limiter_is_shared(monkeypatch):
@@ -283,16 +291,28 @@ def test_payout_tool_returns_the_backends_calculation():
 
 def test_no_tracing_without_langfuse_keys(monkeypatch):
     monkeypatch.delenv("LANGFUSE_PUBLIC_KEY", raising=False)
-    assert harness.traced("CLM-1001-abc") == {}
+    assert harness.traced("CLM-1001-abc", 7) == {}
 
 
 def test_tracing_in_one_session_per_thread(monkeypatch):
     monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "pk-lf-test")
     monkeypatch.setenv("LANGFUSE_SECRET_KEY", "sk-lf-test")
     monkeypatch.setenv("LANGFUSE_BASE_URL", "http://127.0.0.1:9")
-    config: Any = harness.traced("CLM-1001-abc")
+    config: Any = harness.traced("CLM-1001-abc", None)
     assert config["metadata"] == {"langfuse_session_id": "CLM-1001-abc"}
     assert isinstance(config["callbacks"][0], harness.CallbackHandler)
+
+
+def test_a_claim_in_a_run_is_tagged_with_it(monkeypatch):
+    monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "pk-lf-test")
+    monkeypatch.setenv("LANGFUSE_SECRET_KEY", "sk-lf-test")
+    monkeypatch.setenv("LANGFUSE_BASE_URL", "http://127.0.0.1:9")
+    config: Any = harness.thread_config("CLM-1001-abc", 7)
+    assert config["metadata"] == {
+        "langfuse_session_id": "CLM-1001-abc",
+        "langfuse_tags": ["run-7"],
+    }
+    assert config["configurable"] == {"thread_id": "CLM-1001-abc"}
 
 
 def test_new_thread_is_named_after_the_claim():

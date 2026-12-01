@@ -13,6 +13,7 @@ import contextvars
 import json
 import os
 from collections.abc import Callable, Iterator
+from datetime import UTC, datetime
 from functools import cache
 from typing import Annotated, Any, TypedDict
 from uuid import uuid4
@@ -45,6 +46,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.prebuilt import ToolNode
+from langgraph.runtime import Runtime
 from langgraph.types import Command, RetryPolicy, interrupt
 from psycopg import Connection
 from psycopg.rows import DictRow, dict_row
@@ -61,7 +63,9 @@ from agent.tools import (
 )
 
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
-DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash"
+DEFAULT_MODEL = "openai/gpt-6-luna"
+DEFAULT_EFFORT = "low"
+NO_EFFORT = "none"
 MODEL_TIMEOUT = 120
 MAX_MODEL_CALLS = 30
 RETRIES = 2
@@ -103,15 +107,28 @@ def rate_limiter(requests_per_minute: float) -> InMemoryRateLimiter:
     return InMemoryRateLimiter(requests_per_second=requests_per_minute / 60)
 
 
-def model() -> ChatOpenAI:
-    """Return the model named in MODEL_NAME, or DeepSeek V4.1 Flash by default."""
+def model_settings() -> dict[str, str]:
+    """The model the agent uses and its reasoning effort, as a run records them.
+
+    GPT-6 Luna with low effort by default; a model named in MODEL_NAME runs with
+    no reasoning effort set, recorded as none.
+    """
     name = os.getenv("MODEL_NAME")
+    if name:
+        return {"model": name, "reasoning_effort": NO_EFFORT}
+    return {"model": DEFAULT_MODEL, "reasoning_effort": DEFAULT_EFFORT}
+
+
+def model() -> ChatOpenAI:
+    """Return the model in model_settings(), sharing the process's rate limiter."""
+    settings = model_settings()
+    effort = settings["reasoning_effort"]
     per_minute = os.getenv("MODEL_REQUESTS_PER_MINUTE")
     return ChatOpenAI(
-        model=name or DEFAULT_MODEL,
+        model=settings["model"],
         base_url=OPENROUTER_BASE_URL,
         api_key=SecretStr(os.environ["OPENROUTER_API_KEY"]),
-        reasoning_effort=None if name else "low",
+        reasoning_effort=None if effort == NO_EFFORT else effort,
         timeout=MODEL_TIMEOUT,
         max_retries=0,
         rate_limiter=rate_limiter(float(per_minute)) if per_minute else None,
@@ -143,14 +160,15 @@ def checkpointer() -> BaseCheckpointSaver[Any]:
     return saver
 
 
-def traced(session_id: str) -> RunnableConfig:
-    """Trace a run in Langfuse under one session, when Langfuse's keys are set."""
+def traced(session_id: str, run_id: int | None) -> RunnableConfig:
+    """Trace a claim's thread in Langfuse under its own session, tagged with its
+    run, when Langfuse's keys are set."""
     if not os.getenv("LANGFUSE_PUBLIC_KEY"):
         return {}
-    return {
-        "callbacks": [CallbackHandler()],
-        "metadata": {"langfuse_session_id": session_id},
-    }
+    metadata: dict[str, Any] = {"langfuse_session_id": session_id}
+    if run_id is not None:
+        metadata["langfuse_tags"] = [f"run-{run_id}"]
+    return {"callbacks": [CallbackHandler()], "metadata": metadata}
 
 
 def new_thread(claim_id: str) -> str:
@@ -158,9 +176,28 @@ def new_thread(claim_id: str) -> str:
     return f"{claim_id}-{uuid4().hex[:8]}"
 
 
-def thread_config(thread_id: str) -> RunnableConfig:
+def thread_config(thread_id: str, run_id: int | None = None) -> RunnableConfig:
     """The config for one run of a claim's thread, traced in its session."""
-    return {**traced(thread_id), "configurable": {"thread_id": thread_id}}
+    return {**traced(thread_id, run_id), "configurable": {"thread_id": thread_id}}
+
+
+def clock() -> datetime:
+    """The time now, in UTC."""
+    return datetime.now(UTC)
+
+
+def record_model_call(context: ClaimContext, reply: AIMessage) -> None:
+    """Record one model call's tokens and its cost, as OpenRouter reports them."""
+    usage = reply.usage_metadata or {"input_tokens": 0, "output_tokens": 0}
+    api.record_model_call(
+        context.claim_id,
+        {
+            "run_id": context.run_id,
+            "input_tokens": usage["input_tokens"],
+            "output_tokens": usage["output_tokens"],
+            "cost": reply.response_metadata.get("token_usage", {}).get("cost", 0.0),
+        },
+    )
 
 
 def rate_limited(error: Exception) -> bool:
@@ -238,11 +275,12 @@ def claim_graph(llm: BaseChatModel) -> ClaimGraph:
     model_with_tools = llm.bind_tools(CLAIM_TOOLS)
     instructions = SystemMessage(api.instructions("claim"))
 
-    def agent(state: ClaimState) -> dict[str, Any]:
-        """Call the model with the conversation so far."""
+    def agent(state: ClaimState, runtime: Runtime[ClaimContext]) -> dict[str, Any]:
+        """Call the model with the conversation so far, recording its cost."""
         if state["model_calls"] >= MAX_MODEL_CALLS:
             raise ModelCallLimitExceeded(f"over {MAX_MODEL_CALLS} model calls")
         reply = model_with_tools.invoke([instructions, *state["messages"]])
+        record_model_call(runtime.context, reply)
         return {"messages": [reply], "model_calls": state["model_calls"] + 1}
 
     builder = StateGraph(ClaimState, context_schema=ClaimContext)
@@ -329,21 +367,39 @@ def node_steps(node: str, update: Any) -> Iterator[tuple[str, str]]:
         yield ("message", "Paid the approved payout.")
 
 
-def run_graph(graph: ClaimGraph, claim_id: str, thread_id: str, inputs: Any) -> None:
-    """Run a claim's thread until it ends or waits, recording every step.
+def run_graph(
+    graph: ClaimGraph, context: ClaimContext, thread_id: str, inputs: Any
+) -> None:
+    """Run a claim's thread until it ends or waits, recording every step and the
+    time it worked as one work period.
 
-    It runs in a fresh context, so even inside the queue agent's tool it is a
-    trace of its own in the claim's Langfuse session.
+    It runs in a fresh context, so even inside another graph's node it is a
+    trace of its own in the claim's Langfuse session. A wait for a sign-off
+    ends the period, and the resume is a period of its own.
     """
-    contextvars.Context().run(stream, graph, claim_id, thread_id, inputs)
+    started = clock()
+    try:
+        contextvars.Context().run(stream, graph, context, thread_id, inputs)
+    finally:
+        api.record_work_period(
+            context.claim_id,
+            {
+                "run_id": context.run_id,
+                "started_at": started.isoformat(),
+                "finished_at": clock().isoformat(),
+            },
+        )
 
 
-def stream(graph: ClaimGraph, claim_id: str, thread_id: str, inputs: Any) -> None:
+def stream(
+    graph: ClaimGraph, context: ClaimContext, thread_id: str, inputs: Any
+) -> None:
     """Stream a claim's thread, recording every step."""
+    claim_id = context.claim_id
     for update in graph.stream(
         inputs,
-        thread_config(thread_id),
-        context=ClaimContext(claim_id),
+        thread_config(thread_id, context.run_id),
+        context=context,
         stream_mode="updates",
         durability="sync",
     ):
@@ -429,7 +485,9 @@ def attempt(claim_id: str, start: Callable[[], None]) -> str:
     return outcome(claim)
 
 
-def work_claim(claim_id: str, llm: BaseChatModel | None = None) -> str:
+def work_claim(
+    claim_id: str, llm: BaseChatModel | None = None, run_id: int | None = None
+) -> str:
     """Work one waiting claim on a new thread and report back in one line."""
     status = api.claim(claim_id)["status"]
     if status != "waiting":
@@ -439,7 +497,9 @@ def work_claim(claim_id: str, llm: BaseChatModel | None = None) -> str:
     def start() -> None:
         graph = claim_graph(llm or model())
         api.start_claim(claim_id, thread_id)
-        run_graph(graph, claim_id, thread_id, first_input(claim_id))
+        run_graph(
+            graph, ClaimContext(claim_id, run_id), thread_id, first_input(claim_id)
+        )
 
     return attempt(claim_id, start)
 
@@ -471,7 +531,7 @@ def resume_claim(claim_id: str, llm: BaseChatModel | None = None) -> str:
             inputs = None
         else:
             inputs = first_input(claim_id)
-        run_graph(graph, claim_id, thread_id, inputs)
+        run_graph(graph, ClaimContext(claim_id, None), thread_id, inputs)
 
     return attempt(claim_id, start)
 
@@ -523,7 +583,7 @@ def supervise(llm: BaseChatModel | None, run: RunContext) -> str | None:
     )
     thread_id = f"run-{run.run_id}"
     config: RunnableConfig = {
-        **traced(thread_id),
+        **traced(thread_id, run.run_id),
         "configurable": {"thread_id": thread_id},
     }
     message = (
@@ -573,7 +633,7 @@ def run_queue(
     """
 
     def work(claim_id: str) -> str:
-        line = work_claim(claim_id, claim_llm(claim_id))
+        line = work_claim(claim_id, claim_llm(claim_id), run.run_id)
         print(line, flush=True)
         return line
 

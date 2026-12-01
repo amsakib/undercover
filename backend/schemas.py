@@ -1,5 +1,6 @@
 """The bodies the API accepts."""
 
+from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -32,6 +33,19 @@ class Payment(BaseModel):
 
 class SignOff(BaseModel):
     handler_id: str
+
+
+class ModelCall(BaseModel):
+    run_id: int | None
+    input_tokens: int = Field(ge=0)
+    output_tokens: int = Field(ge=0)
+    cost: float = Field(ge=0)
+
+
+class WorkPeriod(BaseModel):
+    run_id: int | None
+    started_at: datetime
+    finished_at: datetime
 
 
 class RunStart(BaseModel):

@@ -28,9 +28,10 @@ TODO_FOR_STATUS = {
 
 @dataclass
 class ClaimContext:
-    """The one claim a claim agent works."""
+    """The one claim a claim agent works, and the run it works in, if any."""
 
     claim_id: str
+    run_id: int | None
 
 
 @dataclass

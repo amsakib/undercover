@@ -80,6 +80,14 @@ def record_step(claim_id: str, kind: str, text: str) -> None:
     request("POST", f"/claims/{claim_id}/steps", json={"kind": kind, "text": text})
 
 
+def record_model_call(claim_id: str, call: dict[str, Any]) -> None:
+    request("POST", f"/claims/{claim_id}/model-calls", json=call)
+
+
+def record_work_period(claim_id: str, period: dict[str, Any]) -> None:
+    request("POST", f"/claims/{claim_id}/work-periods", json=period)
+
+
 def release(claim_id: str, reason: str, counts_as_attempt: bool) -> dict[str, Any]:
     return request(
         "POST",

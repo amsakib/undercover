@@ -9,6 +9,9 @@ from langchain_core.outputs import ChatGeneration, ChatResult
 
 from agent import api
 
+USAGE = {"input_tokens": 1000, "output_tokens": 50, "total_tokens": 1050}
+COST = 0.002
+
 
 class StubModel(BaseChatModel):
     """A chat model that gives scripted replies, or raises a scripted error."""
@@ -26,7 +29,13 @@ class StubModel(BaseChatModel):
         reply = next(self.replies)
         if isinstance(reply, BaseException):
             raise reply
-        return ChatResult(generations=[ChatGeneration(message=reply)])
+        message = reply.model_copy(
+            update={
+                "usage_metadata": USAGE,
+                "response_metadata": {"token_usage": {"cost": COST}},
+            }
+        )
+        return ChatResult(generations=[ChatGeneration(message=message)])
 
 
 def stub(*replies):

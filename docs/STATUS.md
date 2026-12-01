@@ -2,6 +2,8 @@
 
 The claims pilot from `docs/SPEC.md` is built, to the plan in `docs/PLAN.md`. The agent's harness from `docs/HARNESS.md` is built on top of it, to the plan in `docs/PLAN_HARNESS.md`. Durable state from `docs/DURABLE.md` is built on top of that, to the plan in `docs/PLAN_DURABLE.md`: the payout rules in the backend, tracing in Langfuse, the records on Supabase, a claim agent that waits for a sign-off and carries on after a restart, and nothing decided or paid twice.
 
+The swarm from `docs/SWARM.md` is being built, to the plan in `docs/PLAN_SWARM.md`. Done so far: phase 1, GPT-6 Luna by default and the cost and time of every claim (`model_calls` and `work_periods`, recorded with their run).
+
 ## Built
 
 - `backend/`: FastAPI on SQLAlchemy Core. With `DATABASE_URL` in its environment it uses that Supabase database through the session pooler, with every table in the `undercover` schema and at most 4 connections; otherwise SQLite at `UNDERCOVER_DB` or `backend/undercover.db`. The tests always use SQLite. Every table is defined once in `tables.py`, the database is created and filled from `data/` on first use by `seed.py` (never from `data/evals/` or `data/security/`), and `db.py` holds the engine, reseeding and the request dependency. `main.py` puts the app together from a router per resource in `backend/routers/`: `claims.py`, `documents.py`, `payouts.py`, `reference.py` and `runs.py`. Request bodies are in `schemas.py`.
@@ -33,7 +35,7 @@ The claims pilot from `docs/SPEC.md` is built, to the plan in `docs/PLAN.md`. Th
   - `uv run -m agent` carries on with any claim stopped or signed off while the agent was away, then works the whole queue in one run.
   - `uv run -m agent --limit 5` caps the run at five claims and leaves the rest waiting.
   - `uv run -m agent CLM-1001` carries on with stopped claims, then works one claim, trying it a second time if it fails once.
-- The agent uses `deepseek/deepseek-v4.1-flash` with low reasoning effort, or the model in `MODEL_NAME`, such as `openrouter/free`. `.env` wins over the shell, so change the model there. For a rate-limited model, set `MODEL_REQUESTS_PER_MINUTE`, such as `18` for `openrouter/free`.
+- The agent uses `openai/gpt-6-luna` with low reasoning effort, or the model in `MODEL_NAME`, such as `openrouter/free`. `.env` wins over the shell, so change the model there. For a rate-limited model, set `MODEL_REQUESTS_PER_MINUTE`, such as `18` for `openrouter/free`.
 - `npm run check` runs every check. It needs no `.env`, Supabase, Langfuse or OpenRouter.
 
 ## Checked live
@@ -57,6 +59,6 @@ A review (`docs/HUMAN_REVIEW_HARNESS.md`) found the agent unfit for a PR: URL st
 
 ## Not yet checked
 
-- A live run on the default model, `deepseek/deepseek-v4.1-flash`: this machine's `.env` sets `MODEL_NAME` to a free model, which overrides it.
+- A live run on the default model, `openai/gpt-6-luna`: this machine's `.env` sets `MODEL_NAME` to a free model, which overrides it.
 - A real Ctrl-C in a terminal: the live stop was a SIGTERM, since a background process ignores SIGINT. The tests cover `KeyboardInterrupt`.
 - The agent's accuracy against the handlers' decisions.

@@ -38,7 +38,7 @@ def test_lookup_tools():
 
 
 def test_get_section_records_the_read():
-    context = tools.ClaimContext("CLM-1001")
+    context = tools.ClaimContext("CLM-1001", None)
     section = invoke(tools.get_section, context, document="manual", section="10")
     assert section["title"] == "Meals without receipts"
     assert [s["text"] for s in steps("CLM-1001")] == [
