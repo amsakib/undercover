@@ -1,7 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from backend import agent
+from backend import agent_service
 from backend.main import app
 
 
@@ -117,7 +117,7 @@ def test_sign_off_records_the_handler_and_waits_for_the_agent(client, resumed):
 def test_the_agent_is_told_after_the_sign_off_is_saved(client, monkeypatch):
     seen = []
     monkeypatch.setattr(
-        agent,
+        agent_service,
         "resume",
         lambda claim_id: seen.append(
             TestClient(app).get(f"/api/claims/{claim_id}").json()["status"]
@@ -189,7 +189,7 @@ def test_steps_in_order(client):
 def test_every_operation_is_named_and_documented(client):
     paths = client.get("/openapi.json").json()["paths"]
     operations = [op for path in paths.values() for op in path.values()]
-    assert len(operations) == 27
+    assert len(operations) == 28
     for op in operations:
         assert op["operationId"]
         assert op["summary"] or op["description"]

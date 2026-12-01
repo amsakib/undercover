@@ -1,7 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from backend import agent
+from backend import agent_service
 from backend.main import app
 
 
@@ -23,5 +23,5 @@ def no_outside_services(monkeypatch):
 @pytest.fixture(autouse=True)
 def resumed(monkeypatch):
     calls: list[str] = []
-    monkeypatch.setattr(agent, "resume", calls.append)
+    monkeypatch.setattr(agent_service, "resume", calls.append)
     return calls

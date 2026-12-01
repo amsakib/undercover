@@ -1,4 +1,6 @@
-import type { Run, RunSummary } from "./api";
+import { api, type Run, type RunSummary } from "./api";
+import { ConcurrencyInput, StartMessage } from "./ConcurrencyInput";
+import { useStart } from "./useStart";
 import { DecisionChip, StatusChip } from "./Chip";
 import { cost, duration, money, RUN_STATUS_LABELS, time } from "./format";
 
@@ -34,12 +36,32 @@ function Summary({ summary }: Readonly<{ summary: RunSummary }>) {
   );
 }
 
-export function RunPanel({ run }: Readonly<{ run: Run }>) {
+function StartDispatch() {
+  const start = useStart(api.startDispatch);
+  return (
+    <form
+      className="start-form"
+      aria-label="Start a dispatch"
+      onSubmit={(event) => {
+        event.preventDefault();
+        start.submit((n) => n);
+      }}
+    >
+      <ConcurrencyInput concurrency={start.concurrency} />
+      <button type="submit" disabled={start.concurrency.value === null}>
+        Start dispatch
+      </button>
+      <StartMessage start={start} started="Dispatch started." />
+    </form>
+  );
+}
+
+function RunDetails({ run }: Readonly<{ run: Run }>) {
   const running = run.status === "running";
   return (
-    <section className="panel" aria-label="Dispatch">
+    <>
       <div className="panel-head">
-        <h2>{running ? "Current dispatch" : "Last dispatch"}</h2>
+        <h3>{running ? "Current dispatch" : "Last dispatch"}</h3>
         <p className="muted">
           {run.concurrency} claim agents at once ·{" "}
           {RUN_STATUS_LABELS[run.status]} · {run.model}
@@ -109,6 +131,20 @@ export function RunPanel({ run }: Readonly<{ run: Run }>) {
         </div>
       )}
       {!running && <Summary summary={run.summary} />}
+    </>
+  );
+}
+
+export function RunPanel({ run }: Readonly<{ run: Run | null }>) {
+  return (
+    <section className="panel" aria-label="Dispatch">
+      <h2>Dispatch</h2>
+      <StartDispatch />
+      {run ? (
+        <RunDetails run={run} />
+      ) : (
+        <p className="muted">No dispatch has run yet.</p>
+      )}
     </section>
   );
 }

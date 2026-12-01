@@ -51,12 +51,17 @@ export const POLICY: Policy = {
 
 export type Routes = Record<string, unknown>;
 
+export const SETTINGS = { max_concurrency: 25, default_concurrency: 3 };
+
+const DEFAULTS: Routes = { "GET /api/runs/settings": SETTINGS };
+
 export function mockApi(routes: Routes) {
   const fetchMock = vi.fn((input: string, init?: RequestInit) => {
     const key = `${init?.method ?? "GET"} ${input}`;
-    if (!(key in routes))
+    const found = key in routes ? routes : DEFAULTS;
+    if (!(key in found))
       return Promise.resolve(new Response("{}", { status: 404 }));
-    return Promise.resolve(new Response(JSON.stringify(routes[key])));
+    return Promise.resolve(new Response(JSON.stringify(found[key])));
   });
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;

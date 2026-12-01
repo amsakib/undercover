@@ -53,6 +53,10 @@ DEFAULT_CONCURRENCY = 3
 Concurrency = Annotated[int, Field(ge=1, le=MAX_CONCURRENCY)]
 
 
+class DispatchStart(BaseModel):
+    concurrency: Concurrency
+
+
 class DispatchCreate(BaseModel):
     concurrency: Concurrency
     model: str

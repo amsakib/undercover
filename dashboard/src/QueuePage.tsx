@@ -36,7 +36,7 @@ export function QueuePage() {
   return (
     <>
       <StatusCards claims={claims} />
-      {run && <RunPanel run={run} />}
+      <RunPanel run={run} />
       <section className="panel">
         <div className="panel-head">
           <h1>Claims queue</h1>
