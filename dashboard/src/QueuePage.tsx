@@ -12,7 +12,7 @@ export function QueuePage() {
 
   useEffect(() => {
     const load = () => {
-      Promise.all([api.claims(), api.latestRun()])
+      Promise.all([api.claims(), api.latestDispatch()])
         .then(([rows, latest]) => {
           setClaims(rows);
           setRun(latest);
@@ -42,7 +42,7 @@ export function QueuePage() {
           <h1>Claims queue</h1>
         </div>
         <div className="table-wrap">
-          <table>
+          <table aria-label="Claims queue">
             <thead>
               <tr>
                 <th>Claim</th>

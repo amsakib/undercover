@@ -1,7 +1,7 @@
 """The bodies the API accepts."""
 
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
@@ -17,7 +17,6 @@ class ClaimStart(BaseModel):
 
 class Release(BaseModel):
     reason: str
-    counts_as_attempt: bool
 
 
 class Decision(BaseModel):
@@ -48,18 +47,16 @@ class WorkPeriod(BaseModel):
     finished_at: datetime
 
 
-class RunStart(BaseModel):
-    claim_limit: int = Field(ge=1)
+MAX_CONCURRENCY = 25
+DEFAULT_CONCURRENCY = 3
+
+Concurrency = Annotated[int, Field(ge=1, le=MAX_CONCURRENCY)]
 
 
-class Todo(BaseModel):
-    text: str
-    status: Literal["todo", "in_progress", "done", "handler"]
-    claim_id: str | None
-
-
-class RunFinish(BaseModel):
-    summary: str
+class DispatchCreate(BaseModel):
+    concurrency: Concurrency
+    model: str
+    reasoning_effort: str
 
 
 Benefit = Literal[

@@ -1,12 +1,13 @@
 import httpx
 from fastapi.testclient import TestClient
+from langchain_core.exceptions import ModelRateLimitError
 
 from agent import api, harness, service
-from agent.tests.stubs import claim, decision, stub
+from agent.tests.stubs import claim, decision, stub, work
 
 
 def held(claim_id):
-    harness.work_claim(claim_id, stub(decision("approve", 1250)))
+    work(claim_id, stub(decision("approve", 1250)))
 
 
 def sign_off(claim_id):
@@ -52,12 +53,12 @@ def test_startup_waits_for_the_backend(monkeypatch):
 
 
 def test_a_rate_limit_is_logged(monkeypatch, caplog):
-    def stop(claim_id):
-        raise harness.RateLimitStop(f"{claim_id} stopped by the rate limit")
+    def limited(claim_id, run_id, keep_waiting):
+        raise ModelRateLimitError("429 Too Many Requests")
 
-    monkeypatch.setattr(harness, "resume_claim", stop)
+    monkeypatch.setattr(harness, "work", limited)
     service.resume("CLM-1004")
-    assert "stopped by the rate limit" in caplog.text
+    assert "CLM-1004 stays in progress: 429 Too Many Requests" in caplog.text
 
 
 def test_every_operation_is_named_documented_and_has_no_optional_inputs():

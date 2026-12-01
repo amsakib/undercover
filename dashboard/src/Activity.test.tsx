@@ -160,21 +160,18 @@ it("says when the sign-off fails", async () => {
   ).toBeDefined();
 });
 
-it("shows both sets of the agent's instructions read only", async () => {
+it("shows the claim agent's instructions read only", async () => {
   mockApi({
-    "GET /api/instructions/queue": {
-      text: "# Running the queue\n\nPlan the run.",
-    },
     "GET /api/instructions/claim": {
       text: "# UnderCover Agent\n\nDecide claims.",
     },
   });
   render(<InstructionsPage />);
   expect(await screen.findByText(/Decide claims\./)).toBeDefined();
-  expect(await screen.findByText(/Plan the run\./)).toBeDefined();
-  expect(
-    screen.getByRole("heading", { name: "Running the queue" }),
-  ).toBeDefined();
+  expect(screen.getAllByRole("heading").map((h) => h.textContent)).toEqual([
+    "Agent instructions",
+    "Working a claim",
+  ]);
   expect(
     screen.getByRole("heading", { name: "Working a claim" }),
   ).toBeDefined();

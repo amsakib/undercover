@@ -145,7 +145,7 @@ def test_a_signed_off_claim_cannot_be_released(client):
     client.post("/api/claims/CLM-1001/sign-off", json={"handler_id": "HND-02"})
     released = client.post(
         "/api/claims/CLM-1001/release",
-        json={"reason": "x", "counts_as_attempt": True},
+        json={"reason": "x"},
     )
     assert released.status_code == 409
     claim = client.get("/api/claims/CLM-1001").json()
@@ -189,7 +189,7 @@ def test_steps_in_order(client):
 def test_every_operation_is_named_and_documented(client):
     paths = client.get("/openapi.json").json()["paths"]
     operations = [op for path in paths.values() for op in path.values()]
-    assert len(operations) == 26
+    assert len(operations) == 27
     for op in operations:
         assert op["operationId"]
         assert op["summary"] or op["description"]

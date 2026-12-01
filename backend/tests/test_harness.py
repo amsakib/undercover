@@ -3,10 +3,10 @@ import pytest
 from backend.tests.test_write import decide
 
 
-def release(client, claim_id, counts=True):
+def release(client, claim_id):
     return client.post(
         f"/api/claims/{claim_id}/release",
-        json={"reason": "The model timed out.", "counts_as_attempt": counts},
+        json={"reason": "The model timed out."},
     )
 
 
@@ -78,13 +78,6 @@ def test_second_failure_leaves_claim_for_handler(client):
     )
 
 
-def test_release_that_does_not_count(client):
-    client.post("/api/claims/CLM-1001/start", json={"thread_id": "thread-1"})
-    claim = release(client, "CLM-1001", counts=False).json()
-    assert claim["status"] == "waiting"
-    assert claim["attempts"] == 0
-
-
 def test_release_needs_claim_in_progress(client):
     assert release(client, "CLM-1001").status_code == 409
     decide(client, "CLM-1002", payout=1250.0)
@@ -125,35 +118,3 @@ def test_released_claim_is_decided_once(client):
     assert decide(client, "CLM-1001", "decline", 0).json()["status"] == "decided"
     assert decide(client, "CLM-1001", "decline", 0).status_code == 200
     assert decide(client, "CLM-1001", "refer", 0).status_code == 409
-
-
-def test_runs_and_todos(client):
-    assert client.get("/api/runs/latest").json() is None
-    run = client.post("/api/runs", json={"claim_limit": 5}).json()
-    assert run["status"] == "running"
-    assert run["todos"] == []
-    todos = [
-        {"text": "Work CLM-1001", "status": "done", "claim_id": "CLM-1001"},
-        {"text": "Work CLM-1002", "status": "in_progress", "claim_id": "CLM-1002"},
-        {"text": "Work CLM-1003", "status": "handler", "claim_id": "CLM-1003"},
-        {"text": "Check the queue", "status": "todo", "claim_id": None},
-    ]
-    client.put(f"/api/runs/{run['run_id']}/todos", json=todos)
-    latest = client.get("/api/runs/latest").json()
-    assert latest["todos"] == todos
-    assert latest["claim_limit"] == 5
-    bad = [{"text": "x", "status": "maybe", "claim_id": None}]
-    assert client.put(f"/api/runs/{run['run_id']}/todos", json=bad).status_code == 422
-    finished = client.post(
-        f"/api/runs/{run['run_id']}/finish", json={"summary": "Three claims."}
-    ).json()
-    assert finished["status"] == "finished"
-    assert finished["summary"] == "Three claims."
-    assert finished["finished_at"]
-    assert client.get(f"/api/runs/{run['run_id']}").json() == finished
-    assert client.get("/api/runs/99").status_code == 404
-    assert client.put("/api/runs/99/todos", json=[]).status_code == 404
-
-
-def test_run_needs_a_positive_limit(client):
-    assert client.post("/api/runs", json={"claim_limit": 0}).status_code == 422

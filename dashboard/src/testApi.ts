@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-import type { Claim, ClaimRow, Policy } from "./api";
+import type { Claim, ClaimRow, Policy, Run } from "./api";
 
 const BASE = {
   claim_id: "CLM-1001",
@@ -61,3 +61,53 @@ export function mockApi(routes: Routes) {
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
 }
+
+export const RUN: Run = {
+  run_id: 1,
+  kind: "dispatch",
+  concurrency: 3,
+  status: "running",
+  model: "openai/gpt-6-luna",
+  reasoning_effort: "low",
+  started_at: "2026-12-01T10:00:00+00:00",
+  finished_at: null,
+  claims: [
+    {
+      claim_id: "CLM-1001",
+      status: "decided",
+      decision: { decision: "approve", payout: 420, reasons: "Covered." },
+      started_at: "2026-12-01T10:00:01+00:00",
+      finished_at: "2026-12-01T10:00:41+00:00",
+      seconds: 40,
+      cost: 0.0123,
+    },
+    {
+      claim_id: "CLM-1002",
+      status: "in_progress",
+      decision: null,
+      started_at: "2026-12-01T10:00:02+00:00",
+      finished_at: null,
+      seconds: 0,
+      cost: 0,
+    },
+    {
+      claim_id: "CLM-1003",
+      status: "waiting",
+      decision: null,
+      started_at: null,
+      finished_at: null,
+      seconds: 0,
+      cost: 0,
+    },
+  ],
+  cost: 0.0123,
+  seconds: 95,
+  summary: {
+    approved: 1,
+    declined: 0,
+    referred: 0,
+    awaiting_signoff: [],
+    needs_handler: [],
+    in_progress: ["CLM-1002", "CLM-1003"],
+  },
+};

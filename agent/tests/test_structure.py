@@ -38,8 +38,9 @@ def test_modules_depend_in_one_direction():
         "api.py": set(),
         "tools.py": {"api"},
         "harness.py": {"api", "tools"},
+        "dispatcher.py": {"api", "harness"},
         "__main__.py": {"api", "harness"},
-        "service.py": {"api", "harness"},
+        "service.py": {"api", "harness", "dispatcher"},
     }
     assert {p.name for p in MODULES} == set(allowed)
     for path in MODULES:

@@ -153,18 +153,18 @@ The dispatch working the queue N claims at once, called from the tests; nothing 
 
 Success criteria (every test on a stub model and an `InMemorySaver`):
 
-- [ ] Test: a dispatch at N=3 over 8 claims, with `harness.work` replaced by a stand-in that sleeps and counts, never has more than 3 claims at once and works all 8; at N=8 all 8 overlap
-- [ ] Test: `create_dispatch` records every claim in progress and every waiting claim, oldest submitted first, and leaves out decided, held and left-for-a-handler claims; `list_claims` drops a claim in `skip`
-- [ ] Test: a claim whose stub raises `ModelRateLimitError` more times than the claim graph's own retries, after two tool calls, is carried on by the worker's retry on the same thread from its last step, with `attempts` 0 and one decision; the same with `ModelTimeoutError`
-- [ ] Test: a claim whose rate limits outlast the worker's retries stays `in_progress` with its thread, the dispatch's other claims are decided, and the run is finished; the next dispatch carries it on as the same attempt
-- [ ] Test: a claim that fails once with another error goes back to the queue and is decided by the same dispatch on a new thread with `attempts` 1; one that fails twice is left for a handler and the dispatch finishes
-- [ ] Test: no claim is decided or paid twice across a retry (one decision row, one payment row)
-- [ ] Test: the run's summary counts approved, declined and referred claims, lists the payout held for sign-off and the claims left for a handler or still in progress, all from the records
-- [ ] Test: two claim runs get different `PostgresSaver`s on one pool (pool built, not connected) with `max_size` 4; without `DATABASE_URL` they share one `InMemorySaver`
-- [ ] Test: `uv run -m agent CLM-1001` carries on claims in progress, then works the claim; `uv run -m agent` with no claim id is an error
-- [ ] `grep` finds no `create_agent`, `update_todos`, `todos`, `queue.md`, `RunContext` or `RateLimitStop` in `agent/`, `backend/` or `dashboard/src/`
-- [ ] With `.env` moved out of the way, `npm run check` passes
-- [ ] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
+- [x] Test: a dispatch at N=3 over 8 claims, with `harness.work` replaced by a stand-in that sleeps and counts, never has more than 3 claims at once and works all 8; at N=8 all 8 overlap
+- [x] Test: `create_dispatch` records every claim in progress and every waiting claim, oldest submitted first, and leaves out decided, held and left-for-a-handler claims; `list_claims` drops a claim in `skip`
+- [x] Test: a claim whose stub raises `ModelRateLimitError` more times than the claim graph's own retries, after two tool calls, is carried on by the worker's retry on the same thread from its last step, with `attempts` 0 and one decision; the same with `ModelTimeoutError`
+- [x] Test: a claim whose rate limits outlast the worker's retries stays `in_progress` with its thread, the dispatch's other claims are decided, and the run is finished; the next dispatch carries it on as the same attempt
+- [x] Test: a claim that fails once with another error goes back to the queue and is decided by the same dispatch on a new thread with `attempts` 1; one that fails twice is left for a handler and the dispatch finishes
+- [x] Test: no claim is decided or paid twice across a retry (one decision row, one payment row)
+- [x] Test: the run's summary counts approved, declined and referred claims, lists the payout held for sign-off and the claims left for a handler or still in progress, all from the records
+- [x] Test: two claim runs get different `PostgresSaver`s on one pool (pool built, not connected) with `max_size` 4; without `DATABASE_URL` they share one `InMemorySaver`
+- [x] Test: `uv run -m agent CLM-1001` carries on claims in progress, then works the claim; `uv run -m agent` with no claim id is an error
+- [x] `grep` finds no `create_agent`, `update_todos`, `todos`, `queue.md`, `RunContext` or `RateLimitStop` in `agent/`, `backend/` or `dashboard/src/`
+- [x] With `.env` moved out of the way, `npm run check` passes
+- [x] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
 
 ## Phase 3: Starting a dispatch from the dashboard
 

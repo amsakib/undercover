@@ -7,7 +7,7 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 
-from agent import api
+from agent import api, harness
 
 USAGE = {"input_tokens": 1000, "output_tokens": 50, "total_tokens": 1050}
 COST = 0.002
@@ -71,3 +71,8 @@ def claim(claim_id):
 
 def steps(claim_id):
     return api.request("GET", f"/claims/{claim_id}/steps")
+
+
+def work(claim_id, llm=None, run_id=None):
+    """Work a claim as a dispatch does, on a scripted model."""
+    return harness.work(claim_id, run_id, True, llm)

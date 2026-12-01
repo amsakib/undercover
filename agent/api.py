@@ -68,7 +68,7 @@ def search(query: str) -> list[dict[str, str]]:
     return request("GET", "/documents/search", params={"query": query})
 
 
-def instructions(name: Literal["queue", "claim"]) -> str:
+def instructions(name: Literal["claim"]) -> str:
     return request("GET", f"/instructions/{name}")["text"]
 
 
@@ -88,11 +88,11 @@ def record_work_period(claim_id: str, period: dict[str, Any]) -> None:
     request("POST", f"/claims/{claim_id}/work-periods", json=period)
 
 
-def release(claim_id: str, reason: str, counts_as_attempt: bool) -> dict[str, Any]:
+def release(claim_id: str, reason: str) -> dict[str, Any]:
     return request(
         "POST",
         f"/claims/{claim_id}/release",
-        json={"reason": reason, "counts_as_attempt": counts_as_attempt},
+        json={"reason": reason},
     )
 
 
@@ -108,21 +108,17 @@ def pay(claim_id: str, amount: float) -> dict[str, Any]:
     return request("POST", f"/claims/{claim_id}/payments", json={"amount": amount})
 
 
-def start_run(claim_limit: int) -> dict[str, Any]:
-    return request("POST", "/runs", json={"claim_limit": claim_limit})
-
-
-def latest_run() -> dict[str, Any] | None:
-    return request("GET", "/runs/latest")
+def create_dispatch(settings: dict[str, Any]) -> dict[str, Any]:
+    return request("POST", "/dispatches", json=settings)
 
 
 def run(run_id: int) -> dict[str, Any]:
     return request("GET", f"/runs/{run_id}")
 
 
-def save_todos(run_id: int, todos: list[dict[str, Any]]) -> dict[str, Any]:
-    return request("PUT", f"/runs/{run_id}/todos", json=todos)
+def finish_run(run_id: int) -> dict[str, Any]:
+    return request("POST", f"/runs/{run_id}/finish")
 
 
-def finish_run(run_id: int, summary: str) -> dict[str, Any]:
-    return request("POST", f"/runs/{run_id}/finish", json={"summary": summary})
+def stop_runs() -> dict[str, int]:
+    return request("POST", "/runs/stop")
