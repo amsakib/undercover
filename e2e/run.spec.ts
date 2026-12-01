@@ -1,29 +1,9 @@
-import { expect, test, type APIRequestContext } from "@playwright/test";
-
-const AGENT = "http://127.0.0.1:8003";
+import { expect, test } from "@playwright/test";
+import { AGENT, decide } from "./helpers";
 
 interface Run {
   run_id: number;
   claims: { claim_id: string }[];
-}
-
-async function decide(
-  request: APIRequestContext,
-  claimId: string,
-  decision: string,
-  payout: number,
-) {
-  await request.post(`/api/claims/${claimId}/start`, {
-    data: { thread_id: `${claimId}-e2e` },
-  });
-  await request.post(`/api/claims/${claimId}/decision`, {
-    data: {
-      decision,
-      payout,
-      reasons: "Played out by the test.",
-      policy_section: "Section 3. Trip Delay",
-    },
-  });
 }
 
 test("a dispatch played out through the API shows its claims and summary", async ({

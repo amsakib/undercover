@@ -187,8 +187,18 @@ export function ClaimPage({ claimId }: Readonly<{ claimId: string }>) {
       <div className="claim-grid">
         <div className="column">
           <DecisionPanel claim={claim} />
-          {claim.status === "awaiting_signoff" && (
-            <SignOff claim={claim} onSigned={setClaim} />
+          {claim.evaluation_id !== null ? (
+            <p className="panel muted">
+              A copy worked by{" "}
+              <a href={`#/scoreboard/${String(claim.evaluation_id)}`}>
+                evaluation {claim.evaluation_id}
+              </a>
+              . Nobody signs off an evaluation&apos;s copies.
+            </p>
+          ) : (
+            claim.status === "awaiting_signoff" && (
+              <SignOff claim={claim} onSigned={setClaim} />
+            )
           )}
           <ClaimPanel claim={claim} />
         </div>

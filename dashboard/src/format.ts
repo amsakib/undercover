@@ -1,4 +1,4 @@
-import type { RunStatus, Status } from "./api";
+import type { EvalSet, RunStatus, Status } from "./api";
 
 const usd = new Intl.NumberFormat("en-US", {
   style: "currency",
@@ -46,6 +46,15 @@ export const STATUS_LABELS: Record<Status, string> = {
   awaiting_signoff: "Waiting for sign-off",
   decided: "Decided",
   needs_handler: "Left for a handler",
+};
+
+export function percent(share: number): string {
+  return `${String(Math.round(share * 100))}%`;
+}
+
+export const EVAL_SET_LABELS: Record<EvalSet, string> = {
+  evaluation: "Evaluation set",
+  held_out: "Held-out set",
 };
 
 export const RUN_STATUS_LABELS: Record<RunStatus, string> = {

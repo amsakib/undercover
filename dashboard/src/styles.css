@@ -453,3 +453,16 @@ button:disabled {
     padding: 1rem;
   }
 }
+
+tr.miss td:first-child {
+  box-shadow: inset 4px 0 0 var(--raspberry);
+}
+
+.miss-label {
+  color: var(--raspberry);
+}
+
+.reason {
+  min-width: 16rem;
+  font-size: 0.85rem;
+}

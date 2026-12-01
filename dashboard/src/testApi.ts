@@ -31,6 +31,7 @@ export const CLAIM: Claim = {
   documents: [
     { name: "Hotel receipt", type: "receipt", content: "Total paid: $420.00." },
   ],
+  evaluation_id: null,
   decision: null,
   payment: null,
 };
