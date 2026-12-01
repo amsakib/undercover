@@ -55,6 +55,7 @@ export interface Claim extends ClaimBase {
   story: string;
   items: Item[];
   documents: ClaimDocument[];
+  evaluation_id: number | null;
   decision: Decision | null;
   payment: Payment | null;
 }
@@ -122,6 +123,48 @@ export interface Run {
   summary: RunSummary;
 }
 
+export type EvalSet = "evaluation" | "held_out";
+
+interface Answer {
+  decision: Decision["decision"];
+  payout: number;
+}
+
+export interface ScoredClaim extends RunClaim {
+  copy_of: string;
+  agent: Answer;
+  handler: Answer & { reason: string };
+  right: boolean;
+  mistake_cost: number;
+}
+
+export interface Measures {
+  decision_accuracy: number;
+  accuracy: number;
+  cost_of_mistakes: number;
+  straight_through: number;
+  cost_per_claim: number;
+  seconds_per_claim: number;
+  run_seconds: number;
+}
+
+export interface EvaluationRun extends Omit<Run, "claims" | "kind"> {
+  kind: "evaluation";
+  eval_set: EvalSet;
+  tiny: boolean;
+  measures: Measures;
+}
+
+export interface Evaluation extends EvaluationRun {
+  claims: ScoredClaim[];
+}
+
+export interface EvaluationStart {
+  concurrency: number;
+  eval_set: EvalSet;
+  tiny: boolean;
+}
+
 export interface RunSettings {
   max_concurrency: number;
   default_concurrency: number;
@@ -169,4 +212,9 @@ export const api = {
   runSettings: () => request<RunSettings>("/api/runs/settings"),
   startDispatch: (concurrency: number) =>
     post<{ status: string }>("/api/dispatches/start", { concurrency }),
+  evaluations: () => request<EvaluationRun[]>("/api/evaluations"),
+  evaluation: (id: number) =>
+    request<Evaluation>(`/api/evaluations/${String(id)}`),
+  startEvaluation: (start: EvaluationStart) =>
+    post<{ status: string }>("/api/evaluations/start", start),
 };

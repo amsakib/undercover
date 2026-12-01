@@ -1,0 +1,220 @@
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import type { Evaluation, EvaluationRun } from "./api";
+import { ClaimPage } from "./ClaimPage";
+import { EvaluationPage } from "./EvaluationPage";
+import { ScoreboardPage } from "./ScoreboardPage";
+import { CLAIM, mockApi, POLICY, RUN } from "./testApi";
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+const MEASURES = {
+  decision_accuracy: 0.6,
+  accuracy: 0.4,
+  cost_of_mistakes: 1850,
+  straight_through: 0.8,
+  cost_per_claim: 0.012,
+  seconds_per_claim: 20,
+  run_seconds: 60,
+};
+
+const NEWER: EvaluationRun = {
+  run_id: 8,
+  model: RUN.model,
+  reasoning_effort: RUN.reasoning_effort,
+  started_at: RUN.started_at,
+  finished_at: null,
+  cost: RUN.cost,
+  seconds: RUN.seconds,
+  summary: RUN.summary,
+  kind: "evaluation",
+  status: "stopped",
+  eval_set: "held_out",
+  tiny: true,
+  concurrency: 5,
+  measures: MEASURES,
+};
+
+const OLDER: EvaluationRun = {
+  ...NEWER,
+  run_id: 7,
+  status: "finished",
+  eval_set: "evaluation",
+  tiny: false,
+  concurrency: 25,
+  measures: { ...MEASURES, accuracy: 1 },
+};
+
+it("lists the evaluations newest first with every measure", async () => {
+  mockApi({ "GET /api/evaluations": [NEWER, OLDER] });
+  render(<ScoreboardPage />);
+  const table = within(
+    await screen.findByRole("table", { name: "Evaluations" }),
+  );
+  const rows = table.getAllByRole("row");
+  expect(rows).toHaveLength(3);
+  const newer = within(rows[1]);
+  expect(newer.getByText("Evaluation 8").getAttribute("href")).toBe(
+    "#/scoreboard/8",
+  );
+  expect(newer.getByText("Held-out set (tiny)")).toBeDefined();
+  expect(newer.getByText("Stopped")).toBeDefined();
+  for (const shown of [
+    "60%",
+    "40%",
+    "$1,850.00",
+    "80%",
+    "$0.0120",
+    "20s",
+    "1m 0s",
+  ])
+    expect(newer.getByText(shown)).toBeDefined();
+  const older = within(rows[2]);
+  expect(older.getByText("Evaluation set")).toBeDefined();
+  expect(older.getByText("100%")).toBeDefined();
+  expect(older.getByText("Finished")).toBeDefined();
+});
+
+it("says when no evaluation has run", async () => {
+  mockApi({ "GET /api/evaluations": [] });
+  render(<ScoreboardPage />);
+  expect(await screen.findByText("No evaluation has run yet.")).toBeDefined();
+});
+
+it("starts an evaluation with the set, tiny and N", async () => {
+  const fetchMock = mockApi({
+    "GET /api/evaluations": [],
+    "POST /api/evaluations/start": { status: "accepted" },
+  });
+  render(<ScoreboardPage />);
+  const form = within(
+    screen.getByRole("form", { name: "Start an evaluation" }),
+  );
+  const agents = form.getByRole("spinbutton", { name: /Claim agents at once/ });
+  await vi.waitFor(() => {
+    expect((agents as HTMLInputElement).value).toBe("3");
+  });
+  fireEvent.change(form.getByRole("combobox", { name: "Set" }), {
+    target: { value: "held_out" },
+  });
+  fireEvent.click(form.getByRole("checkbox", { name: /five tiny claims/ }));
+  fireEvent.change(agents, { target: { value: "5" } });
+  fireEvent.click(form.getByRole("button", { name: "Start evaluation" }));
+  expect(await form.findByText("Evaluation started.")).toBeDefined();
+  const start = fetchMock.mock.calls.find(
+    ([path]) => path === "/api/evaluations/start",
+  );
+  expect(start?.[1]?.body).toBe(
+    JSON.stringify({ concurrency: 5, eval_set: "held_out", tiny: true }),
+  );
+});
+
+const SCORED_CLAIM = {
+  ...RUN.claims[0],
+  claim_id: "E8-CLM-1104",
+  copy_of: "CLM-1104",
+  agent: { decision: "approve" as const, payout: 420 },
+  handler: { decision: "approve" as const, payout: 420, reason: "Covered." },
+  right: true,
+  mistake_cost: 0,
+};
+
+const EVALUATION: Evaluation = {
+  ...NEWER,
+  claims: [
+    SCORED_CLAIM,
+    {
+      ...SCORED_CLAIM,
+      claim_id: "E8-CLM-1112",
+      copy_of: "CLM-1112",
+      decision: { decision: "decline", payout: 0, reasons: "Not covered." },
+      agent: { decision: "decline", payout: 0 },
+      handler: { decision: "approve", payout: 680, reason: "Covered." },
+      right: false,
+      mistake_cost: 1500,
+    },
+    {
+      ...SCORED_CLAIM,
+      claim_id: "E8-CLM-1110",
+      copy_of: "CLM-1110",
+      decision: null,
+      agent: { decision: "refer", payout: 0 },
+      handler: { decision: "refer", payout: 0, reason: "Unclear." },
+    },
+  ],
+};
+
+it("shows an evaluation's claims beside the handlers', with the misses marked", async () => {
+  mockApi({ "GET /api/evaluations/8": EVALUATION });
+  render(<EvaluationPage runId={8} />);
+  expect(
+    await screen.findByRole("heading", { name: "Evaluation 8" }),
+  ).toBeDefined();
+  expect(
+    within(screen.getByRole("list", { name: "Measures" })).getByText(
+      "$1,850.00",
+    ),
+  ).toBeDefined();
+  const rows = within(
+    screen.getByRole("table", { name: "Evaluation claims" }),
+  ).getAllByRole("row");
+  expect(rows).toHaveLength(4);
+  const miss = rows[2];
+  expect(miss.className).toBe("miss");
+  expect(within(miss).getByText("Miss")).toBeDefined();
+  expect(within(miss).getByText("Declined")).toBeDefined();
+  expect(within(miss).getByText("$680.00")).toBeDefined();
+  expect(within(miss).getByText("$1,500.00")).toBeDefined();
+  expect(within(miss).getByText("E8-CLM-1112").getAttribute("href")).toBe(
+    "#/claims/E8-CLM-1112",
+  );
+  expect(rows[1].className).toBe("");
+  expect(within(rows[3]).getByText("undecided")).toBeDefined();
+});
+
+it("says when there is no such evaluation", async () => {
+  mockApi({});
+  render(<EvaluationPage runId={99} />);
+  expect(await screen.findByText("There is no evaluation 99.")).toBeDefined();
+});
+
+it("shows no sign-off form on an evaluation's copy", async () => {
+  const copy = {
+    ...CLAIM,
+    claim_id: "E8-CLM-1104",
+    status: "awaiting_signoff" as const,
+    evaluation_id: 8,
+    decision: {
+      decision: "approve" as const,
+      payout: 1250,
+      reasons: "Covered.",
+      policy_section: "Section 5",
+      decided_at: "2026-12-01T10:00:00+00:00",
+      signed_off_by: null,
+      signed_off_at: null,
+    },
+  };
+  mockApi({
+    "GET /api/claims/E8-CLM-1104": copy,
+    "GET /api/policies/POL-2001": POLICY,
+    "GET /api/claims/E8-CLM-1104/steps": [],
+    "GET /api/handlers": [],
+  });
+  render(<ClaimPage claimId="E8-CLM-1104" />);
+  expect(
+    await screen.findByText(/Nobody signs off an evaluation/),
+  ).toBeDefined();
+  expect(
+    screen.getByRole("link", { name: "evaluation 8" }).getAttribute("href"),
+  ).toBe("#/scoreboard/8");
+  expect(screen.queryByRole("button", { name: /Sign off/ })).toBeNull();
+});

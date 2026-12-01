@@ -1,30 +1,5 @@
-import { queue } from "./queue";
-import { expect, test, type APIRequestContext } from "@playwright/test";
-
-const AGENT = "http://127.0.0.1:8003";
-
-async function decide(
-  request: APIRequestContext,
-  claimId: string,
-  decision: string,
-  payout: number,
-) {
-  await request.post(`/api/claims/${claimId}/start`, {
-    data: { thread_id: `${claimId}-e2e` },
-  });
-  await request.post(`/api/claims/${claimId}/steps`, {
-    data: { kind: "message", text: `Working on ${claimId}.` },
-  });
-  const response = await request.post(`/api/claims/${claimId}/decision`, {
-    data: {
-      decision,
-      payout,
-      reasons: `Reasons for ${claimId}.`,
-      policy_section: "Section 5. Baggage and Personal Effects",
-    },
-  });
-  expect(response.ok()).toBe(true);
-}
+import { expect, test } from "@playwright/test";
+import { AGENT, decide, queue } from "./helpers";
 
 test("the queue lists every claim in order", async ({ page }) => {
   await page.goto("/");

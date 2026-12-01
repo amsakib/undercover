@@ -212,11 +212,11 @@ Success criteria:
 
 Success criteria:
 
-- [ ] Vitest: the scoreboard lists evaluations newest first with every measure and "Stopped" for a stopped one; the start form sends the set, `tiny` and N; an evaluation's page shows the handler's and the agent's decisions and payouts side by side, the misses marked, each claim linked to its page
-- [ ] Vitest: a copy's claim page held for sign-off has no sign-off form
-- [ ] Playwright: starting an evaluation on the scoreboard reaches the stand-in on port 8003 with N, the set and `tiny`; an evaluation played out through the API appears on the scoreboard with its measures, opens to its claims, and a claim's link opens its page
-- [ ] With `.env` moved out of the way, `npm run check` passes
-- [ ] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
+- [x] Vitest: the scoreboard lists evaluations newest first with every measure and "Stopped" for a stopped one; the start form sends the set, `tiny` and N; an evaluation's page shows the handler's and the agent's decisions and payouts side by side, the misses marked, each claim linked to its page
+- [x] Vitest: a copy's claim page held for sign-off has no sign-off form
+- [x] Playwright: starting an evaluation on the scoreboard reaches the stand-in on port 8003 with N, the set and `tiny`; an evaluation played out through the API appears on the scoreboard with its measures, opens to its claims, and a claim's link opens its page
+- [x] With `.env` moved out of the way, `npm run check` passes
+- [x] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
 
 ## Phase 6: Checked live, and the documents
 
