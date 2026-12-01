@@ -87,3 +87,24 @@ runs = Table(
     Column("started_at", Text),
     Column("finished_at", Text),
 )
+model_calls = Table(
+    "model_calls",
+    metadata,
+    Column("call_id", Integer, primary_key=True, autoincrement=True),
+    Column("claim_id", Text),
+    Column("run_id", Integer),
+    Column("input_tokens", Integer),
+    Column("output_tokens", Integer),
+    Column("cost", Float),
+    Column("at", Text),
+)
+work_periods = Table(
+    "work_periods",
+    metadata,
+    Column("period_id", Integer, primary_key=True, autoincrement=True),
+    Column("claim_id", Text),
+    Column("run_id", Integer),
+    Column("started_at", Text),
+    Column("finished_at", Text),
+    Column("seconds", Float),
+)
