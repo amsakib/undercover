@@ -47,7 +47,11 @@ def test_reseed_empties_the_database(client):
             "policy_section": "Section 2",
         },
     )
-    client.post("/api/runs", json={"claim_limit": 1})
+    run = client.post(
+        "/api/dispatches",
+        json={"concurrency": 3, "model": "stub", "reasoning_effort": "none"},
+    )
+    assert run.status_code == 200
     reseed()
     with engine().connect() as conn:
         count = conn.scalar(select(func.count()).select_from(claims))
