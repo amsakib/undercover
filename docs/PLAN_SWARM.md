@@ -222,14 +222,14 @@ Success criteria:
 
 On Supabase, with `npm run dev` and the free model in this machine's `.env` (the student's choice; the brief names the default model). One `npm run seed` first, then only these runs. The browser steps use Claude in Chrome.
 
-- [ ] Start a dispatch at N=3 on the queue page; partway, `kill -9 $(lsof -ti tcp:8002)` (uvicorn's reloader and its worker), which makes `npm run dev` stop the others; start `npm run dev` again; the dispatch shows as stopped
-- [ ] A dispatch at N=25 carries on the claims left in progress with the same threads and attempts, and works the rest 25 at once, as the claims' start times show; its run takes well under the sum of its claims' times
-- [ ] Claims worked from the start take about as long as at N=3; if slower, report where the time goes (with `MODEL_REQUESTS_PER_MINUTE=18`, 25 agents share one rate limiter, so this is expected to show as waiting on the limiter, not on connections), keeping to 4 connections a process
-- [ ] Claims held for sign-off wait; a sign-off on the dashboard is still paid within five seconds
-- [ ] No claim fails for want of a database connection, and during the dispatch `SELECT count(*) FROM pg_stat_activity WHERE usename = 'postgres'` through the Supabase MCP server stays at or below 12
-- [ ] An evaluation of the evaluation set at N=25 and one of the held-out set's five `tiny` claims at N=5 appear on the scoreboard with every measure, and the queue page's counts are the same before and after them
-- [ ] Through Langfuse's API, the claims of the N=25 dispatch are found together by its tag `run-<id>`
-- [ ] `docs/SPEC.md`'s sections on working the queue and on what the team needs to see describe the dispatcher, the run panel and the scoreboard; its Rules are unchanged
-- [ ] `docs/TECH_STACK.md` (the dispatcher, the pool and savers, cost and time, evaluations, GPT-6 Luna), `docs/PROCESS.md` (dispatches and evaluations replace the capped runs for live checks), `docs/CODE_STANDARDS.md` (rule 7 with `dispatcher.py`, rule 10 with `Send`, `max_concurrency`, `RetryPolicy` and `error_handler` in place of the queue agent's middleware, rule 13 with "choosing the next claim is code") and `docs/STATUS.md` (what's built, how to run it, what was checked live and what wasn't: the default model) describe the product as it now is
-- [ ] With `.env` moved out of the way, `npm run check` passes; the whole change is reviewed once more against `docs/CODE_STANDARDS.md`
-- [ ] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
+- [x] Start a dispatch at N=3 on the queue page; partway, `kill -9 $(lsof -ti tcp:8002)` (uvicorn's reloader and its worker), which makes `npm run dev` stop the others; start `npm run dev` again; the dispatch shows as stopped (done after a second `npm run seed`: the first N=3 dispatch finished before the stop; see `docs/STATUS.md`)
+- [x] A dispatch at N=25 carries on the claims left in progress with the same threads and attempts, and works the rest 25 at once, as the claims' start times show; its run takes well under the sum of its claims' times
+- [x] Claims worked from the start take about as long as at N=3; if slower, report where the time goes (with `MODEL_REQUESTS_PER_MINUTE=18`, 25 agents share one rate limiter, so this is expected to show as waiting on the limiter, not on connections), keeping to 4 connections a process
+- [x] Claims held for sign-off wait; a sign-off on the dashboard is still paid within five seconds
+- [x] No claim fails for want of a database connection, and during the dispatch `SELECT count(*) FROM pg_stat_activity WHERE usename = 'postgres'` through the Supabase MCP server stays at or below 12
+- [x] An evaluation of the evaluation set at N=25 and one of the held-out set's five `tiny` claims at N=5 appear on the scoreboard with every measure, and the queue page's counts are the same before and after them
+- [x] Through Langfuse's API, the claims of the N=25 dispatch are found together by its tag `run-<id>`
+- [x] `docs/SPEC.md`'s sections on working the queue and on what the team needs to see describe the dispatcher, the run panel and the scoreboard; its Rules are unchanged
+- [x] `docs/TECH_STACK.md` (the dispatcher, the pool and savers, cost and time, evaluations, GPT-6 Luna), `docs/PROCESS.md` (dispatches and evaluations replace the capped runs for live checks), `docs/CODE_STANDARDS.md` (rule 7 with `dispatcher.py`, rule 10 with `Send`, `max_concurrency`, `RetryPolicy` and `error_handler` in place of the queue agent's middleware, rule 13 with "choosing the next claim is code") and `docs/STATUS.md` (what's built, how to run it, what was checked live and what wasn't: the default model) describe the product as it now is
+- [x] With `.env` moved out of the way, `npm run check` passes; the whole change is reviewed once more against `docs/CODE_STANDARDS.md`
+- [x] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
