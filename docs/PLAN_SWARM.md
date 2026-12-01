@@ -175,16 +175,16 @@ A handler starts a dispatch and watches it on the queue page.
 
 Success criteria:
 
-- [ ] Tests (FastAPI `TestClient`, stub model): `POST /dispatches` returns 202 at once and the dispatch works the queue to the end; a second start while it runs is a 409 and starts nothing; after the run, a start is accepted again
-- [ ] Test: starting the service marks a running run as stopped, then picks up a signed-off claim
-- [ ] Test: a dispatch skips a claim the service is resuming after a sign-off, and that claim is paid once
-- [ ] Tests: the backend's `start_dispatch` passes N to the service (stubbed) and writes nothing; the service's 409 comes back as a 409; an unreachable service is a 503 with "The agent's service is not running"; N of 0 or 26 is a 422
-- [ ] Every new operation in the backend and the service has an `operation_id`, a one-line docstring and no optional inputs
-- [ ] Vitest: the start form defaults to 3 and allows 1 to 25 from `get_run_settings`; a refusal and a stopped service are shown; the panel lists the dispatch's claims with status and start time, the cost and the time, and the summary once finished; the instructions page shows only "Working a claim"
-- [ ] Playwright: starting a dispatch at N=5 on the queue page reaches the stand-in on port 8003 with `concurrency` 5; a dispatch played out through the API (create, start claims, record decisions, finish) shows its claims and its summary in the panel
-- [ ] `npm run dev` starts the three parts as before, every script still a `uv run` command or a `.mjs` file, so it works on Windows
-- [ ] With `.env` moved out of the way, `npm run check` passes
-- [ ] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
+- [x] Tests (FastAPI `TestClient`, stub model): `POST /dispatches` returns 202 at once and the dispatch works the queue to the end; a second start while it runs is a 409 and starts nothing; after the run, a start is accepted again
+- [x] Test: starting the service marks a running run as stopped, then picks up a signed-off claim
+- [x] Test: a dispatch skips a claim the service is resuming after a sign-off, and that claim is paid once
+- [x] Tests: the backend's `start_dispatch` passes N to the service (stubbed) and writes nothing; the service's 409 comes back as a 409; an unreachable service is a 503 with "The agent's service is not running"; N of 0 or 26 is a 422
+- [x] Every new operation in the backend and the service has an `operation_id`, a one-line docstring and no optional inputs
+- [x] Vitest: the start form defaults to 3 and allows 1 to 25 from `get_run_settings`; a refusal and a stopped service are shown; the panel lists the dispatch's claims with status and start time, the cost and the time, and the summary once finished; the instructions page shows only "Working a claim"
+- [x] Playwright: starting a dispatch at N=5 on the queue page reaches the stand-in on port 8003 with `concurrency` 5; a dispatch played out through the API (create, start claims, record decisions, finish) shows its claims and its summary in the panel
+- [x] `npm run dev` starts the three parts as before, every script still a `uv run` command or a `.mjs` file, so it works on Windows
+- [x] With `.env` moved out of the way, `npm run check` passes
+- [x] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
 
 ## Phase 4: Evaluations
 

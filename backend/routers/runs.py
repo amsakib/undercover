@@ -6,14 +6,27 @@ from typing import Any
 from fastapi import APIRouter
 from sqlalchemy import func, select, update
 
+from backend import agent_service
 from backend.db import DB, now
 from backend.run_records import create_run, run_record, run_row
-from backend.schemas import DEFAULT_CONCURRENCY, MAX_CONCURRENCY, DispatchCreate
+from backend.schemas import (
+    DEFAULT_CONCURRENCY,
+    MAX_CONCURRENCY,
+    DispatchCreate,
+    DispatchStart,
+)
 from backend.tables import claims, runs
 
 WORKED = ("in_progress", "waiting")
 
 router = APIRouter(prefix="/api")
+
+
+@router.post("/dispatches/start", status_code=202, operation_id="start_dispatch")
+def start_dispatch(start: DispatchStart) -> dict[str, str]:
+    """Ask the agent's service to start a dispatch with N claim agents at once."""
+    agent_service.start_dispatch(start.concurrency)
+    return {"status": "accepted"}
 
 
 @router.post("/dispatches", operation_id="create_dispatch")

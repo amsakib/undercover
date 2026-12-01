@@ -6,7 +6,7 @@ from typing import Any
 from fastapi import APIRouter, BackgroundTasks, HTTPException
 from sqlalchemy import Connection, Label, Row, Table, insert, select, update
 
-from backend import agent
+from backend import agent_service
 from backend.db import DB, fetch, now, setting
 from backend.schemas import ClaimStart, Decision, Payment, Release, SignOff, Step
 from backend.tables import claims, customers, decisions, handlers, payments, steps
@@ -254,5 +254,5 @@ def sign_off(
     )
     set_claim(conn, claim_id, status="in_progress")
     conn.commit()
-    background.add_task(agent.resume, claim_id)
+    background.add_task(agent_service.resume, claim_id)
     return get_claim(claim_id, conn)

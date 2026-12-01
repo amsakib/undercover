@@ -1,5 +1,7 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
 
+const AGENT = "http://127.0.0.1:8003";
+
 interface Run {
   run_id: number;
   claims: { claim_id: string }[];
@@ -65,4 +67,23 @@ test("a dispatch played out through the API shows its claims and summary", async
   await expect(summary).toContainText(
     "CLM-1023: $1,250.00 waiting for a handler's sign-off",
   );
+});
+
+test("starting a dispatch on the queue page reaches the agent's service with N", async ({
+  page,
+  request,
+}) => {
+  await page.goto("/");
+  const form = page.getByRole("form", { name: "Start a dispatch" });
+  const agents = form.getByRole("spinbutton", { name: /Claim agents at once/ });
+  await expect(agents).toHaveValue("3");
+  await agents.fill("5");
+  await form.getByRole("button", { name: "Start dispatch" }).click();
+  await expect(form.getByText("Dispatch started.")).toBeVisible();
+  await expect
+    .poll(async () => {
+      const starts = await request.get(`${AGENT}/starts`);
+      return (await starts.json()) as unknown[];
+    })
+    .toContainEqual({ run: "dispatch", concurrency: 5 });
 });

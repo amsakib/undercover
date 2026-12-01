@@ -122,14 +122,36 @@ export interface Run {
   summary: RunSummary;
 }
 
+export interface RunSettings {
+  max_concurrency: number;
+  default_concurrency: number;
+}
+
 export type InstructionsName = "claim";
 
 export const POLL_MS = 2000;
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, init);
+async function request<T>(path: string): Promise<T> {
+  const response = await fetch(path);
   if (!response.ok)
     throw new Error(`${path} returned ${String(response.status)}`);
+  return (await response.json()) as T;
+}
+
+async function post<T>(path: string, body: unknown): Promise<T> {
+  const response = await fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) {
+    const { detail } = (await response.json()) as { detail?: unknown };
+    throw new Error(
+      typeof detail === "string"
+        ? detail
+        : `${path} returned ${String(response.status)}`,
+    );
+  }
   return (await response.json()) as T;
 }
 
@@ -143,9 +165,8 @@ export const api = {
   instructions: (name: InstructionsName) =>
     request<{ text: string }>(`/api/instructions/${name}`),
   signOff: (id: string, handlerId: string) =>
-    request<Claim>(`/api/claims/${id}/sign-off`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ handler_id: handlerId }),
-    }),
+    post<Claim>(`/api/claims/${id}/sign-off`, { handler_id: handlerId }),
+  runSettings: () => request<RunSettings>("/api/runs/settings"),
+  startDispatch: (concurrency: number) =>
+    post<{ status: string }>("/api/dispatches/start", { concurrency }),
 };

@@ -345,6 +345,7 @@ dd {
   color: var(--muted);
 }
 
+.start-form,
 .signoff-form {
   display: flex;
   flex-wrap: wrap;
@@ -353,6 +354,7 @@ dd {
 }
 
 select,
+input,
 button {
   font: inherit;
   padding: 0.45rem 0.75rem;

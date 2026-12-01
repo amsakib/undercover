@@ -1,4 +1,11 @@
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { ClaimRow } from "./api";
 import { QueuePage } from "./QueuePage";
@@ -194,14 +201,14 @@ it("says when a dispatch had no claims", async () => {
   expect(runPanel().getByText(/· Stopped ·/)).toBeDefined();
 });
 
-it("shows no run panel before the first run", async () => {
+it("says when no dispatch has run yet", async () => {
   mockApi({
     "GET /api/claims": [{ ...ROW, status: "needs_handler" }],
     "GET /api/dispatches/latest": null,
   });
   render(<QueuePage />);
   expect(await screen.findByText("CLM-1001")).toBeDefined();
-  expect(screen.queryByRole("region", { name: "Dispatch" })).toBeNull();
+  expect(runPanel().getByText("No dispatch has run yet.")).toBeDefined();
   expect(table().getByText("Left for a handler")).toBeDefined();
   expect(
     cards().getByText("Left for a handler").previousSibling?.textContent,
@@ -223,4 +230,61 @@ it("says when the run cannot be read", async () => {
   expect(
     await screen.findByText("The backend is not responding."),
   ).toBeDefined();
+});
+
+function startForm() {
+  return within(screen.getByRole("form", { name: "Start a dispatch" }));
+}
+
+async function agentsInput() {
+  await screen.findByRole("form", { name: "Start a dispatch" });
+  const input = startForm().getByRole("spinbutton", {
+    name: /Claim agents at once/,
+  });
+  await vi.waitFor(() => {
+    expect((input as HTMLInputElement).value).not.toBe("");
+  });
+  return input as HTMLInputElement;
+}
+
+it("starts a dispatch with 3 claim agents by default, up to 25", async () => {
+  const fetchMock = mockApi({
+    "GET /api/claims": [ROW],
+    "GET /api/dispatches/latest": null,
+    "POST /api/dispatches/start": { status: "accepted" },
+  });
+  render(<QueuePage />);
+  const input = await agentsInput();
+  expect(input.value).toBe("3");
+  expect(input.min).toBe("1");
+  expect(input.max).toBe("25");
+  expect(startForm().getByText("(1 to 25)")).toBeDefined();
+  fireEvent.change(input, { target: { value: "5" } });
+  fireEvent.click(startForm().getByRole("button", { name: "Start dispatch" }));
+  expect(await startForm().findByText("Dispatch started.")).toBeDefined();
+  const start = fetchMock.mock.calls.find(
+    ([path]) => path === "/api/dispatches/start",
+  );
+  expect(start?.[1]?.body).toBe(JSON.stringify({ concurrency: 5 }));
+});
+
+it.each([
+  [409, "A dispatch or evaluation is already running"],
+  [503, "The agent's service is not running"],
+])("shows why a start failed (%i)", async (status, detail) => {
+  mockApi({
+    "GET /api/claims": [ROW],
+    "GET /api/dispatches/latest": null,
+  });
+  const fetchMock = vi.mocked(fetch);
+  const answer = fetchMock.getMockImplementation();
+  fetchMock.mockImplementation((input, init) =>
+    input === "/api/dispatches/start"
+      ? Promise.resolve(new Response(JSON.stringify({ detail }), { status }))
+      : (answer?.(input, init) ?? Promise.reject(new Error("no route"))),
+  );
+  render(<QueuePage />);
+  await agentsInput();
+  fireEvent.click(startForm().getByRole("button", { name: "Start dispatch" }));
+  expect(await startForm().findByText(detail)).toBeDefined();
 });
