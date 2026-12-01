@@ -8,7 +8,7 @@ from sqlalchemy import func, select, update
 
 from backend import agent_service
 from backend.db import DB, now
-from backend.run_records import create_run, run_record, run_row
+from backend.run_records import add_claims, create_run, run_record, run_row
 from backend.schemas import (
     DEFAULT_CONCURRENCY,
     MAX_CONCURRENCY,
@@ -35,18 +35,14 @@ def create_dispatch(start: DispatchCreate, conn: DB) -> dict[str, Any]:
     oldest submitted first."""
     rows = conn.execute(
         select(claims.c.claim_id, claims.c.data)
-        .where(claims.c.status.in_(WORKED))
+        .where(claims.c.status.in_(WORKED), claims.c.evaluation_id.is_(None))
         .order_by(claims.c.position)
     )
     oldest_first = sorted(rows, key=lambda row: row.data["submitted_on"])
     run_id = create_run(
-        conn,
-        [row.claim_id for row in oldest_first],
-        kind="dispatch",
-        eval_set=None,
-        tiny=False,
-        **start.model_dump(),
+        conn, kind="dispatch", eval_set=None, tiny=False, **start.model_dump()
     )
+    add_claims(conn, run_id, [row.claim_id for row in oldest_first])
     conn.commit()
     return run_record(conn, run_id)
 

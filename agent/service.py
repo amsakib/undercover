@@ -43,6 +43,11 @@ class DispatchStart(BaseModel):
     concurrency: int = Field(ge=1)
 
 
+class EvaluationStart(DispatchStart):
+    eval_set: str
+    tiny: bool
+
+
 def resume(workers: Workers, claim_id: str) -> None:
     """Carry on with one claim and log where it ended up."""
     workers.resuming.add(claim_id)
@@ -117,6 +122,15 @@ def start_dispatch(start: DispatchStart, request: Request) -> dict[str, str]:
     """Start a dispatch with N claim agents at once; refused while a run is going."""
     settings = {"concurrency": start.concurrency, **harness.model_settings()}
     begin(request.app.state.workers, lambda: api.create_dispatch(settings))
+    return {"status": "accepted"}
+
+
+@app.post("/evaluations", status_code=202, operation_id="start_evaluation")
+def start_evaluation(start: EvaluationStart, request: Request) -> dict[str, str]:
+    """Start an evaluation of a labelled set with N claim agents at once; refused
+    while a run is going."""
+    settings = {**start.model_dump(), **harness.model_settings()}
+    begin(request.app.state.workers, lambda: api.create_evaluation(settings))
     return {"status": "accepted"}
 
 

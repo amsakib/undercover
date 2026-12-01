@@ -18,13 +18,17 @@ from backend.tables import (
 )
 
 
-def create_run(conn: Connection, claim_ids: list[str], **values: Any) -> int:
-    """Create a running run of the given kind and settings, with its claims."""
-    run_id = conn.execute(
+def create_run(conn: Connection, **values: Any) -> int:
+    """Create a running run of the given kind and settings."""
+    return conn.execute(
         insert(runs)
         .values(status="running", started_at=now(), finished_at=None, **values)
         .returning(runs.c.run_id)
     ).scalar_one()
+
+
+def add_claims(conn: Connection, run_id: int, claim_ids: list[str]) -> None:
+    """Record a run's claims, in the order its dispatcher sends them."""
     if claim_ids:
         conn.execute(
             insert(run_claims),
@@ -33,7 +37,6 @@ def create_run(conn: Connection, claim_ids: list[str], **values: Any) -> int:
                 for i, claim_id in enumerate(claim_ids)
             ],
         )
-    return run_id
 
 
 def run_row(conn: Connection, run_id: int) -> dict[str, Any]:
