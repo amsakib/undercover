@@ -23,9 +23,9 @@ logger = logging.getLogger("uvicorn.error")
 def resume(claim_id: str) -> None:
     """Carry on with one claim and log where it ended up."""
     try:
-        logger.info(harness.resume_claim(claim_id))
-    except harness.RateLimitStop as stop:
-        logger.warning(stop)
+        logger.info(harness.work(claim_id, None, True))
+    except harness.PASSED_ON as error:
+        logger.warning("%s stays in progress: %s", claim_id, error)
 
 
 def pick_up_signed_off() -> None:

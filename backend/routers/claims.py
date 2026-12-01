@@ -142,11 +142,12 @@ def start_claim(claim_id: str, start: ClaimStart, conn: DB) -> dict[str, Any]:
 
 @router.post("/{claim_id}/release", operation_id="release_claim")
 def release_claim(claim_id: str, release: Release, conn: DB) -> dict[str, Any]:
-    """Put a claim that failed before its decision back in the queue."""
+    """Put a claim that failed before its decision back in the queue, counting
+    the attempt."""
     require_status(conn, claim_id, "in_progress")
     if get_claim(claim_id, conn)["decision"] is not None:
         raise HTTPException(409, f"Claim {claim_id} has a decision")
-    attempts = claim_row(conn, claim_id).attempts + release.counts_as_attempt
+    attempts = claim_row(conn, claim_id).attempts + 1
     status = "needs_handler" if attempts >= MAX_ATTEMPTS else "waiting"
     set_claim(conn, claim_id, status=status, attempts=attempts)
     add_step(conn, claim_id, "error", release.reason)

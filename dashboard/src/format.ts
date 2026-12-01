@@ -1,4 +1,4 @@
-import type { Status, Todo } from "./api";
+import type { RunStatus, Status } from "./api";
 
 const usd = new Intl.NumberFormat("en-US", {
   style: "currency",
@@ -16,6 +16,25 @@ export function dateTime(iso: string): string {
   });
 }
 
+export function time(iso: string): string {
+  return new Date(iso).toLocaleTimeString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+    second: "2-digit",
+  });
+}
+
+export function duration(seconds: number): string {
+  const whole = Math.round(seconds);
+  const minutes = Math.floor(whole / 60);
+  const rest = whole % 60;
+  return minutes ? `${String(minutes)}m ${String(rest)}s` : `${String(rest)}s`;
+}
+
+export function cost(amount: number): string {
+  return `$${amount.toFixed(4)}`;
+}
+
 export function label(value: string): string {
   const words = value.replaceAll("_", " ");
   return words.charAt(0).toUpperCase() + words.slice(1);
@@ -29,9 +48,8 @@ export const STATUS_LABELS: Record<Status, string> = {
   needs_handler: "Left for a handler",
 };
 
-export const TODO_LABELS: Record<Todo["status"], string> = {
-  todo: "To do",
-  in_progress: "In progress",
-  done: "Done",
-  handler: "Left for a handler",
+export const RUN_STATUS_LABELS: Record<RunStatus, string> = {
+  running: "Working",
+  finished: "Finished",
+  stopped: "Stopped",
 };

@@ -86,23 +86,43 @@ export interface Handler {
   role: string;
 }
 
-export interface Todo {
-  text: string;
-  status: "todo" | "in_progress" | "done" | "handler";
-  claim_id: string | null;
+export type RunStatus = "running" | "finished" | "stopped";
+
+export interface RunClaim {
+  claim_id: string;
+  status: Status;
+  decision: Pick<Decision, "decision" | "payout" | "reasons"> | null;
+  started_at: string | null;
+  finished_at: string | null;
+  seconds: number;
+  cost: number;
+}
+
+export interface RunSummary {
+  approved: number;
+  declined: number;
+  referred: number;
+  awaiting_signoff: { claim_id: string; payout: number }[];
+  needs_handler: string[];
+  in_progress: string[];
 }
 
 export interface Run {
   run_id: number;
-  claim_limit: number;
-  status: "running" | "finished";
-  todos: Todo[];
-  summary: string;
+  kind: "dispatch" | "evaluation";
+  concurrency: number;
+  status: RunStatus;
+  model: string;
+  reasoning_effort: string;
   started_at: string;
   finished_at: string | null;
+  claims: RunClaim[];
+  cost: number;
+  seconds: number;
+  summary: RunSummary;
 }
 
-export type InstructionsName = "queue" | "claim";
+export type InstructionsName = "claim";
 
 export const POLL_MS = 2000;
 
@@ -114,7 +134,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
-  latestRun: () => request<Run | null>("/api/runs/latest"),
+  latestDispatch: () => request<Run | null>("/api/dispatches/latest"),
   claims: () => request<ClaimRow[]>("/api/claims"),
   claim: (id: string) => request<Claim>(`/api/claims/${id}`),
   policy: (id: string) => request<Policy>(`/api/policies/${id}`),

@@ -1,3 +1,4 @@
+import { queue } from "./queue";
 import { expect, test, type APIRequestContext } from "@playwright/test";
 
 const AGENT = "http://127.0.0.1:8003";
@@ -30,7 +31,7 @@ test("the queue lists every claim in order", async ({ page }) => {
   await expect(
     page.getByRole("heading", { name: "Claims queue" }),
   ).toBeVisible();
-  const rows = page.getByRole("row");
+  const rows = queue(page).getByRole("row");
   await expect(rows).toHaveCount(26);
   await expect(rows.nth(1)).toContainText("CLM-1001");
   await expect(rows.nth(1)).toContainText("Maya Patel");
@@ -45,12 +46,12 @@ test("a decided claim shows the decision, reasons and steps", async ({
 }) => {
   await decide(request, "CLM-1003", "decline", 0);
   await page.goto("/");
-  const row = page.getByRole("row", { name: /CLM-1003/ });
+  const row = queue(page).getByRole("row", { name: /CLM-1003/ });
   await expect(row).toContainText("Decided");
   await expect(row).toContainText("Declined");
-  await page.getByRole("link", { name: "CLM-1003" }).click();
-  await expect(page.getByText("Declined")).toBeVisible();
+  await queue(page).getByRole("link", { name: "CLM-1003" }).click();
   await expect(page.getByText("Reasons for CLM-1003.")).toBeVisible();
+  await expect(page.getByText("Declined", { exact: true })).toBeVisible();
   await expect(
     page.getByText("Policy wording: Section 5. Baggage and Personal Effects"),
   ).toBeVisible();
@@ -104,10 +105,10 @@ test("the agent's instructions are shown read only", async ({ page }) => {
   ).toBeVisible();
   await expect(
     page.getByRole("heading", { name: "Running the queue" }),
-  ).toBeVisible();
+  ).toHaveCount(0);
   await expect(
     page.getByRole("heading", { name: "Working a claim" }),
   ).toBeVisible();
-  await expect(page.getByText(/You are the UnderCover Agent/)).toHaveCount(2);
+  await expect(page.getByText(/You are the UnderCover Agent/)).toHaveCount(1);
   await expect(page.getByRole("textbox")).toHaveCount(0);
 });

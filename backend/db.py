@@ -5,6 +5,7 @@ search path, so each query is written once for both databases.
 """
 
 import os
+import threading
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from functools import cache
@@ -31,6 +32,8 @@ DEFAULT_PATH = Path(__file__).parent / "undercover.db"
 SCHEMA = "undercover"
 POOL_SIZE = 4
 POOL_RECYCLE_SECONDS = 300
+POOL_TIMEOUT_SECONDS = 600
+PREPARING = threading.Lock()
 
 
 def database_url() -> URL:
@@ -43,7 +46,8 @@ def database_url() -> URL:
 
 
 def build_engine(url: URL) -> Engine:
-    """An engine for the database, at most POOL_SIZE connections on Postgres."""
+    """An engine for the database, at most POOL_SIZE connections on Postgres, where
+    a request waits for a free connection rather than fails."""
     if url.drivername == "sqlite":
         return create_engine(
             url, connect_args={"timeout": 10, "check_same_thread": False}
@@ -52,6 +56,7 @@ def build_engine(url: URL) -> Engine:
         url,
         pool_size=POOL_SIZE,
         max_overflow=0,
+        pool_timeout=POOL_TIMEOUT_SECONDS,
         pool_recycle=POOL_RECYCLE_SECONDS,
         connect_args={"options": f"-c search_path={SCHEMA}"},
     )
@@ -76,8 +81,10 @@ def engine_for(url: URL) -> Engine:
 
 
 def engine() -> Engine:
-    """The prepared engine for the database in the environment."""
-    return engine_for(database_url())
+    """The prepared engine for the database in the environment, prepared once
+    even when the first requests arrive together."""
+    with PREPARING:
+        return engine_for(database_url())
 
 
 def reseed() -> None:

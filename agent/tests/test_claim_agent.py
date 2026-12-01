@@ -10,7 +10,16 @@ from langchain_core.rate_limiters import InMemoryRateLimiter
 from langchain_core.runnables import RunnableLambda
 
 from agent import harness
-from agent.tests.stubs import StubModel, call, claim, decision, declines, steps, stub
+from agent.tests.stubs import (
+    StubModel,
+    call,
+    claim,
+    decision,
+    declines,
+    steps,
+    stub,
+    work,
+)
 
 ROOT = Path(__file__).parent.parent.parent
 
@@ -24,9 +33,7 @@ def payments(claim_id):
 
 
 def test_approve_under_limit_is_paid_once_by_the_graph():
-    line = harness.work_claim(
-        "CLM-1001", stub(call("get_claim"), decision("approve", 420))
-    )
+    line = work("CLM-1001", stub(call("get_claim"), decision("approve", 420)))
     assert line == "CLM-1001 approve $420.00 decided"
     result = claim("CLM-1001")
     assert result["status"] == "decided"
@@ -36,7 +43,7 @@ def test_approve_under_limit_is_paid_once_by_the_graph():
 
 
 def test_approve_over_limit_waits_for_sign_off():
-    line = harness.work_claim("CLM-1001", stub(decision("approve", 1250)))
+    line = work("CLM-1001", stub(decision("approve", 1250)))
     assert line == "CLM-1001 approve $1,250.00 waiting for sign-off"
     result = claim("CLM-1001")
     assert result["status"] == "awaiting_signoff"
@@ -50,7 +57,7 @@ def test_approve_over_limit_waits_for_sign_off():
 
 @pytest.mark.parametrize("kind", ["decline", "refer"])
 def test_decline_and_refer_end_without_paying(kind):
-    harness.work_claim("CLM-1001", stub(decision(kind, 0)))
+    work("CLM-1001", stub(decision(kind, 0)))
     result = claim("CLM-1001")
     assert result["status"] == "decided"
     assert result["payment"] is None
@@ -58,7 +65,7 @@ def test_decline_and_refer_end_without_paying(kind):
 
 
 def test_every_step_is_recorded():
-    harness.work_claim(
+    work(
         "CLM-1001",
         stub(
             AIMessage(
@@ -85,7 +92,7 @@ def test_every_step_is_recorded():
 
 
 def test_the_claim_agent_acts_only_on_its_own_claim():
-    harness.work_claim("CLM-1001", stub(call("get_claim"), decision("decline", 0)))
+    work("CLM-1001", stub(call("get_claim"), decision("decline", 0)))
     assert '"claim_id": "CLM-1001"' in kinds("CLM-1001", "tool_result")[0]
     assert claim("CLM-1002")["status"] == "waiting"
 
@@ -97,7 +104,7 @@ def test_the_claim_agent_cannot_pay():
 
 
 def test_sections_read_are_recorded_and_refusals_reach_the_model():
-    harness.work_claim(
+    work(
         "CLM-1001",
         stub(
             call("search_documents", {"query": "third claim"}),
@@ -116,7 +123,7 @@ def test_sections_read_are_recorded_and_refusals_reach_the_model():
 
 
 def test_a_refused_decision_goes_back_to_the_model():
-    harness.work_claim(
+    work(
         "CLM-1001",
         stub(decision("decline", 50), decision("decline", 0, "3")),
     )
@@ -162,9 +169,7 @@ def test_rate_limiter_is_shared(monkeypatch):
 
 
 def test_work_claim_reports_the_decision():
-    assert (
-        harness.work_claim("CLM-1001", declines()) == "CLM-1001 decline $0.00 decided"
-    )
+    assert work("CLM-1001", declines()) == "CLM-1001 decline $0.00 decided"
 
 
 def failing(message):
@@ -173,7 +178,7 @@ def failing(message):
 
 
 def test_a_failure_puts_the_claim_back():
-    line = harness.work_claim("CLM-1001", failing("the model broke"))
+    line = work("CLM-1001", failing("the model broke"))
     assert line == (
         "CLM-1001 failed (RuntimeError: the model broke), back in the queue (attempt 1)"
     )
@@ -184,14 +189,14 @@ def test_a_failure_puts_the_claim_back():
 
 
 def test_a_second_failure_leaves_the_claim_for_a_handler():
-    harness.work_claim("CLM-1001", failing("once"))
-    line = harness.work_claim("CLM-1001", failing("twice"))
+    work("CLM-1001", failing("once"))
+    line = work("CLM-1001", failing("twice"))
     assert line.endswith("left for a handler after 2 attempts")
     assert claim("CLM-1001")["status"] == "needs_handler"
 
 
 def test_finishing_without_a_decision_is_a_failure():
-    line = harness.work_claim("CLM-1001", stub(AIMessage(content="I am not sure.")))
+    line = work("CLM-1001", stub(AIMessage(content="I am not sure.")))
     assert "without recording a decision" in line
     assert claim("CLM-1001")["status"] == "waiting"
 
@@ -201,14 +206,14 @@ def test_an_agent_that_loops_is_stopped_after_30_model_calls():
     looping = StubModel(
         replies=(call("get_claim", n=str(next(calls))) for _ in itertools.count())
     )
-    line = harness.work_claim("CLM-1001", looping)
+    line = work("CLM-1001", looping)
     assert "ModelCallLimitExceeded: over 30 model calls" in line
     assert next(calls) == 31
     assert claim("CLM-1001")["status"] == "waiting"
 
 
 def test_a_provider_error_is_retried():
-    harness.work_claim(
+    work(
         "CLM-1001",
         stub(
             ModelAPIError("502 Bad Gateway"),
@@ -221,7 +226,7 @@ def test_a_provider_error_is_retried():
 
 
 def test_a_rate_limit_is_retried():
-    harness.work_claim(
+    work(
         "CLM-1001",
         stub(
             ModelRateLimitError("429 Too Many Requests"),
@@ -235,28 +240,28 @@ def test_a_rate_limit_is_retried():
     assert kinds("CLM-1001", "error") == []
 
 
-def test_a_lasting_rate_limit_stops_without_counting_an_attempt():
+def test_a_lasting_rate_limit_leaves_the_claim_in_progress():
     limited = StubModel(
         replies=(ModelRateLimitError("429 Too Many Requests") for _ in range(10))
     )
-    with pytest.raises(harness.RateLimitStop, match="rate limit"):
-        harness.work_claim("CLM-1001", limited)
+    with pytest.raises(ModelRateLimitError):
+        work("CLM-1001", limited)
     result = claim("CLM-1001")
-    assert result["status"] == "waiting"
+    assert result["status"] == "in_progress"
     assert result["attempts"] == 0
-    assert "rate limit" in kinds("CLM-1001", "error")[0]
+    assert kinds("CLM-1001", "error") == []
 
 
 def test_a_claim_that_is_not_waiting_is_not_worked():
-    harness.work_claim("CLM-1001", declines())
-    line = harness.work_claim("CLM-1001", declines())
-    assert line == "CLM-1001 is decided, not waiting, so it was not worked"
+    work("CLM-1001", declines())
+    line = work("CLM-1001", declines())
+    assert line == "CLM-1001 is decided, so there is nothing to work on"
     assert len(kinds("CLM-1001", "tool_call")) == 1
 
 
 def test_a_failure_before_the_claim_starts(monkeypatch):
     monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
-    line = harness.work_claim("CLM-1001")
+    line = work("CLM-1001")
     assert (
         line == "CLM-1001 failed before it started (KeyError: 'OPENROUTER_API_KEY'), "
         "still waiting"
@@ -274,7 +279,7 @@ def test_payout_tool_returns_the_backends_calculation():
             "hours": 0,
         }
     ]
-    harness.work_claim(
+    work(
         "CLM-1001",
         stub(
             call(
@@ -321,7 +326,7 @@ def test_new_thread_is_named_after_the_claim():
     assert first != second
 
 
-def test_a_claim_is_a_trace_of_its_own_inside_the_queue_agent():
+def test_a_claim_is_a_trace_of_its_own_inside_another_graphs_node():
     class Recorder(BaseCallbackHandler):
         names: list[str] = []
 
@@ -329,7 +334,7 @@ def test_a_claim_is_a_trace_of_its_own_inside_the_queue_agent():
             self.names.append(kwargs.get("name") or "")
 
     def in_a_tool(_):
-        return harness.work_claim("CLM-1001", declines())
+        return work("CLM-1001", declines())
 
     recorder = Recorder()
     RunnableLambda(in_a_tool, name="work_claim_tool").invoke(

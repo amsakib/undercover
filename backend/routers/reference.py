@@ -44,6 +44,6 @@ def list_handlers(conn: DB) -> list[dict[str, Any]]:
 
 
 @router.get("/instructions/{name}", operation_id="get_instructions")
-def get_instructions(name: Literal["queue", "claim"]) -> dict[str, str]:
-    """Get the agent's instructions for running the queue or working a claim."""
+def get_instructions(name: Literal["claim"]) -> dict[str, str]:
+    """Get the claim agent's instructions for working a claim."""
     return {"text": (INSTRUCTIONS / f"{name}.md").read_text(encoding="utf-8")}

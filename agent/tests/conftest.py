@@ -39,6 +39,6 @@ def resumed(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def fresh_checkpointer():
-    harness.checkpointer.cache_clear()
+    harness.memory.cache_clear()
     yield
-    harness.checkpointer.cache_clear()
+    harness.memory.cache_clear()

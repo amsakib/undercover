@@ -1,8 +1,8 @@
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import type { ClaimRow, Run } from "./api";
+import type { ClaimRow } from "./api";
 import { QueuePage } from "./QueuePage";
-import { mockApi, ROW } from "./testApi";
+import { mockApi, ROW, RUN } from "./testApi";
 
 afterEach(() => {
   cleanup();
@@ -26,7 +26,7 @@ function queue(): ClaimRow[] {
 }
 
 function table() {
-  return within(screen.getByRole("table"));
+  return within(screen.getByRole("table", { name: "Claims queue" }));
 }
 
 function cards() {
@@ -34,7 +34,7 @@ function cards() {
 }
 
 it("lists every claim with its customer, status and decision", async () => {
-  mockApi({ "GET /api/claims": queue(), "GET /api/runs/latest": null });
+  mockApi({ "GET /api/claims": queue(), "GET /api/dispatches/latest": null });
   render(<QueuePage />);
   expect(await screen.findByText("CLM-1001")).toBeDefined();
   expect(table().getAllByRole("row")).toHaveLength(26);
@@ -51,7 +51,7 @@ it("lists every claim with its customer, status and decision", async () => {
 });
 
 it("counts the claims in each status on the cards", async () => {
-  mockApi({ "GET /api/claims": queue(), "GET /api/runs/latest": null });
+  mockApi({ "GET /api/claims": queue(), "GET /api/dispatches/latest": null });
   render(<QueuePage />);
   await screen.findByText("CLM-1001");
   expect(
@@ -83,7 +83,7 @@ it("shows a claim's decision and payout", async () => {
         decision: { decision: "decline", payout: 0 },
       },
     ],
-    "GET /api/runs/latest": null,
+    "GET /api/dispatches/latest": null,
   });
   render(<QueuePage />);
   const approved = within(await screen.findByRole("row", { name: /CLM-1001/ }));
@@ -98,7 +98,7 @@ it("refreshes the queue", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   const fetchMock = mockApi({
     "GET /api/claims": [ROW],
-    "GET /api/runs/latest": null,
+    "GET /api/dispatches/latest": null,
   });
   render(<QueuePage />);
   await screen.findByText("CLM-1001");
@@ -114,91 +114,94 @@ it("says when the backend is down", async () => {
   ).toBeDefined();
 });
 
-const RUN: Run = {
-  run_id: 1,
-  claim_limit: 5,
-  status: "running",
-  todos: [
-    { text: "Work CLM-1001", status: "done", claim_id: "CLM-1001" },
-    { text: "Work CLM-1002", status: "in_progress", claim_id: "CLM-1002" },
-    { text: "Work CLM-1003", status: "handler", claim_id: "CLM-1003" },
-    { text: "Work CLM-1004", status: "todo", claim_id: "CLM-1004" },
-    {
-      text: "Check the queue for missed claims",
-      status: "todo",
-      claim_id: null,
-    },
-  ],
-  summary: "",
-  started_at: "2026-11-27T10:00:00+00:00",
-  finished_at: null,
-};
-
 function runPanel() {
-  return within(screen.getByRole("region", { name: "Current run" }));
+  return within(screen.getByRole("region", { name: "Dispatch" }));
 }
 
-it("shows the current run's to-do list", async () => {
-  mockApi({ "GET /api/claims": [ROW], "GET /api/runs/latest": RUN });
+it("shows the current dispatch's claims, cost and time", async () => {
+  mockApi({ "GET /api/claims": [ROW], "GET /api/dispatches/latest": RUN });
   render(<QueuePage />);
   expect(
-    await screen.findByRole("heading", { name: "Current run" }),
+    await screen.findByRole("heading", { name: "Current dispatch" }),
   ).toBeDefined();
-  const items = runPanel().getAllByRole("listitem");
-  expect(items.map((li) => li.textContent)).toEqual([
-    "DoneWork CLM-1001",
-    "In progressWork CLM-1002",
-    "Left for a handlerWork CLM-1003",
-    "To doWork CLM-1004",
-    "To doCheck the queue for missed claims",
-  ]);
-  expect(runPanel().getByText("Work CLM-1002").getAttribute("href")).toBe(
-    "#/claims/CLM-1002",
+  expect(
+    runPanel().getByText(
+      "3 claim agents at once · Working · openai/gpt-6-luna",
+    ),
+  ).toBeDefined();
+  const rows = within(
+    runPanel().getByRole("table", { name: "Dispatch claims" }),
+  ).getAllByRole("row");
+  expect(rows).toHaveLength(4);
+  const first = within(rows[1]);
+  expect(first.getByText("CLM-1001").getAttribute("href")).toBe(
+    "#/claims/CLM-1001",
   );
-  expect(runPanel().getByText("Up to 5 claims · Working")).toBeDefined();
-  expect(runPanel().getByText("3 of 5 to-dos started or done")).toBeDefined();
+  expect(first.getByText("Approved")).toBeDefined();
+  expect(first.getByText("40s")).toBeDefined();
+  expect(within(rows[3]).getByText("Not yet")).toBeDefined();
+  expect(runPanel().getByText("1m 35s")).toBeDefined();
+  expect(runPanel().getAllByText("$0.0123")).toHaveLength(2);
+  expect(runPanel().queryByRole("list", { name: "Summary" })).toBeNull();
 });
 
-it("ticks the to-do list off as the run goes", async () => {
-  vi.useFakeTimers({ shouldAdvanceTime: true });
-  const routes: Record<string, unknown> = {
-    "GET /api/claims": [ROW],
-    "GET /api/runs/latest": { ...RUN, todos: [] },
-  };
-  mockApi(routes);
-  render(<QueuePage />);
-  expect(
-    await screen.findByText("The agent is planning the run."),
-  ).toBeDefined();
-  routes["GET /api/runs/latest"] = RUN;
-  await act(() => vi.advanceTimersByTimeAsync(2000));
-  expect(await screen.findByText("Work CLM-1004")).toBeDefined();
-});
-
-it("shows the summary of a finished run", async () => {
+it("shows the summary of a finished dispatch", async () => {
   mockApi({
     "GET /api/claims": [ROW],
-    "GET /api/runs/latest": {
+    "GET /api/dispatches/latest": {
       ...RUN,
       status: "finished",
-      summary: "Four claims decided.\nCLM-1003 is left for a handler.",
+      summary: {
+        approved: 2,
+        declined: 1,
+        referred: 1,
+        awaiting_signoff: [{ claim_id: "CLM-1003", payout: 1250 }],
+        needs_handler: ["CLM-1004"],
+        in_progress: ["CLM-1005", "CLM-1006"],
+      },
     },
   });
   render(<QueuePage />);
   expect(
-    await screen.findByRole("heading", { name: "Last run" }),
+    await screen.findByRole("heading", { name: "Last dispatch" }),
   ).toBeDefined();
-  expect(screen.getByText(/Four claims decided\./)).toBeDefined();
+  const summary = within(runPanel().getByRole("list", { name: "Summary" }));
+  expect(summary.getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+    "2 approved, 1 declined, 1 referred",
+    "CLM-1003: $1,250.00 waiting for a handler's sign-off",
+    "Left for a handler: CLM-1004",
+    "Still in progress: CLM-1005, CLM-1006",
+  ]);
+  expect(summary.getByText("CLM-1006").getAttribute("href")).toBe(
+    "#/claims/CLM-1006",
+  );
+});
+
+it("says when a dispatch had no claims", async () => {
+  mockApi({
+    "GET /api/claims": [ROW],
+    "GET /api/dispatches/latest": {
+      ...RUN,
+      status: "stopped",
+      claims: [],
+      summary: { ...RUN.summary, in_progress: [] },
+    },
+  });
+  render(<QueuePage />);
+  expect(
+    await screen.findByText("No claims were waiting or in progress."),
+  ).toBeDefined();
+  expect(runPanel().getByText(/· Stopped ·/)).toBeDefined();
 });
 
 it("shows no run panel before the first run", async () => {
   mockApi({
     "GET /api/claims": [{ ...ROW, status: "needs_handler" }],
-    "GET /api/runs/latest": null,
+    "GET /api/dispatches/latest": null,
   });
   render(<QueuePage />);
   expect(await screen.findByText("CLM-1001")).toBeDefined();
-  expect(screen.queryByRole("region", { name: "Current run" })).toBeNull();
+  expect(screen.queryByRole("region", { name: "Dispatch" })).toBeNull();
   expect(table().getByText("Left for a handler")).toBeDefined();
   expect(
     cards().getByText("Left for a handler").previousSibling?.textContent,
@@ -210,7 +213,7 @@ it("says when the run cannot be read", async () => {
     "fetch",
     vi.fn((input: string) =>
       Promise.resolve(
-        input === "/api/runs/latest"
+        input === "/api/dispatches/latest"
           ? new Response("{}", { status: 500 })
           : new Response(JSON.stringify([ROW])),
       ),

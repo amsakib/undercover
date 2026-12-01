@@ -1,6 +1,15 @@
 """UnderCover's tables, written once for SQLite and Postgres."""
 
-from sqlalchemy import JSON, Column, Float, Integer, MetaData, Table, Text
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    Column,
+    Float,
+    Integer,
+    MetaData,
+    Table,
+    Text,
+)
 
 metadata = MetaData()
 
@@ -80,12 +89,22 @@ runs = Table(
     "runs",
     metadata,
     Column("run_id", Integer, primary_key=True, autoincrement=True),
-    Column("claim_limit", Integer),
+    Column("kind", Text),
+    Column("concurrency", Integer),
     Column("status", Text),
-    Column("todos", JSON),
-    Column("summary", Text),
+    Column("eval_set", Text),
+    Column("tiny", Boolean),
+    Column("model", Text),
+    Column("reasoning_effort", Text),
     Column("started_at", Text),
     Column("finished_at", Text),
+)
+run_claims = Table(
+    "run_claims",
+    metadata,
+    Column("run_id", Integer, primary_key=True),
+    Column("claim_id", Text, primary_key=True),
+    Column("position", Integer),
 )
 model_calls = Table(
     "model_calls",

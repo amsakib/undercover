@@ -1,11 +1,10 @@
-"""The harness: runs the agents, saves their progress, and recovers when they stop.
+"""The harness: runs the claim agent, saves its progress, and recovers when it stops.
 
 The claim agent is a LangGraph graph that decides one claim, pays an approval,
 and waits for a handler's sign-off when the backend asks for one. Its progress is
 saved after every step, so a claim that is stopped partway, or signed off while
-the agent was away, carries on from where it got to. The queue agent plans the run
-and hands claims to `work_claim`; `run_queue` carries on with stopped claims
-first, nudges the queue agent when it stops early and always closes the run.
+the agent was away, carries on from where it got to. `work` is the one way in:
+the dispatcher, the command line and the agent's service all call it.
 """
 
 import atexit
@@ -18,14 +17,7 @@ from functools import cache
 from typing import Annotated, Any, TypedDict
 from uuid import uuid4
 
-from langchain.agents import create_agent
-from langchain.agents.middleware import (
-    AgentMiddleware,
-    ModelRetryMiddleware,
-    wrap_tool_call,
-)
-from langchain.agents.middleware.types import ToolCallRequest
-from langchain_core.exceptions import ModelError, ModelRateLimitError
+from langchain_core.exceptions import ModelError, ModelRateLimitError, ModelTimeoutError
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import (
     AIMessage,
@@ -54,13 +46,7 @@ from psycopg_pool import ConnectionPool
 from pydantic import SecretStr
 
 from agent import api
-from agent.tools import (
-    CLAIM_TOOLS,
-    QUEUE_TOOLS,
-    ClaimContext,
-    RunContext,
-    missed_claims,
-)
+from agent.tools import CLAIM_TOOLS, ClaimContext
 
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 DEFAULT_MODEL = "openai/gpt-6-luna"
@@ -73,18 +59,14 @@ RETRY_DELAY = 2.0
 RATE_LIMIT_RETRIES = 4
 RATE_LIMIT_DELAY = 10.0
 MAX_DELAY = 60.0
-MAX_NUDGES = 2
 STEP_TEXT_LIMIT = 1000
 REASON_LIMIT = 200
 SCHEMA = "undercover"
-POOL_SIZE = 2
+POOL_SIZE = 4
+POOL_TIMEOUT = 600.0
+PASSED_ON = (ModelRateLimitError, ModelTimeoutError)
 
-ClaimModels = Callable[[str], BaseChatModel | None]
 ClaimGraph = CompiledStateGraph[Any, ClaimContext, Any, Any]
-
-
-class RateLimitStop(Exception):
-    """The model provider's rate limit outlasted the retries."""
 
 
 class ModelCallLimitExceeded(Exception):
@@ -135,16 +117,15 @@ def model() -> ChatOpenAI:
     )
 
 
-@cache
-def checkpointer() -> BaseCheckpointSaver[Any]:
-    """The one checkpointer in this process: Supabase's when DATABASE_URL is set."""
-    url = os.getenv("DATABASE_URL")
-    if not url:
-        return InMemorySaver()
-    pool: ConnectionPool[Connection[DictRow]] = ConnectionPool(
+def build_pool(url: str) -> ConnectionPool[Connection[DictRow]]:
+    """A pool of at most POOL_SIZE connections, where a claim agent waits for a
+    free connection rather than fails."""
+    return ConnectionPool(
         url,
         min_size=1,
         max_size=POOL_SIZE,
+        timeout=POOL_TIMEOUT,
+        open=False,
         kwargs={
             "autocommit": True,
             "prepare_threshold": 0,
@@ -152,12 +133,33 @@ def checkpointer() -> BaseCheckpointSaver[Any]:
             "options": f"-c search_path={SCHEMA}",
         },
     )
-    atexit.register(pool.close)
-    with pool.connection() as conn:
+
+
+@cache
+def pool() -> ConnectionPool[Connection[DictRow]]:
+    """The process's one pool on Supabase, opened with the checkpoint tables."""
+    opened = build_pool(os.environ["DATABASE_URL"])
+    opened.open()
+    atexit.register(opened.close)
+    with opened.connection() as conn:
         conn.execute(f"CREATE SCHEMA IF NOT EXISTS {SCHEMA}")
-    saver = PostgresSaver(pool)
-    saver.setup()
-    return saver
+    PostgresSaver(opened).setup()
+    return opened
+
+
+@cache
+def memory() -> InMemorySaver:
+    """The one checkpointer in memory, when there is no DATABASE_URL."""
+    return InMemorySaver()
+
+
+def checkpointer() -> BaseCheckpointSaver[Any]:
+    """A checkpointer for one claim run: a saver of its own on the shared pool,
+    since a saver holds a lock around every read and write, or the one in memory.
+    """
+    if not os.getenv("DATABASE_URL"):
+        return memory()
+    return PostgresSaver(pool())
 
 
 def traced(session_id: str, run_id: int | None) -> RunnableConfig:
@@ -298,45 +300,6 @@ def claim_graph(llm: BaseChatModel) -> ClaimGraph:
     return builder.compile(checkpointer=checkpointer())
 
 
-class RateLimitRetryMiddleware(ModelRetryMiddleware):
-    """Retries the model after a rate limit, with its own longer backoff."""
-
-
-@wrap_tool_call
-def backend_refusals(
-    request: ToolCallRequest,
-    handler: Callable[[ToolCallRequest], ToolMessage | Command],
-) -> ToolMessage | Command:
-    """Show the agent why the backend refused a tool call, so it can carry on."""
-    try:
-        return handler(request)
-    except api.Refused as refusal:
-        call = request.tool_call
-        return ToolMessage(str(refusal), tool_call_id=call["id"], name=call["name"])
-
-
-def middleware() -> list[AgentMiddleware[Any, Any, Any]]:
-    """The queue agent's middleware: retries, rate limits with a longer backoff,
-    and refusals shown to the agent."""
-    return [
-        RateLimitRetryMiddleware(
-            max_retries=RATE_LIMIT_RETRIES,
-            retry_on=rate_limited,
-            on_failure="error",
-            initial_delay=RATE_LIMIT_DELAY,
-            max_delay=MAX_DELAY,
-        ),
-        ModelRetryMiddleware(
-            max_retries=RETRIES,
-            retry_on=retryable,
-            on_failure="error",
-            initial_delay=RETRY_DELAY,
-            max_delay=MAX_DELAY,
-        ),
-        backend_refusals,
-    ]
-
-
 def steps(message: BaseMessage) -> list[tuple[str, str]]:
     """Turn one message from the agent into the steps the dashboard shows."""
     if isinstance(message, ToolMessage):
@@ -446,38 +409,32 @@ def failure(claim: dict[str, Any], reason: str) -> str:
     )
 
 
-def release(claim: dict[str, Any], reason: str, counts_as_attempt: bool) -> str:
+def release(claim: dict[str, Any], reason: str) -> str:
     """Put a claim that failed before its decision back, to start afresh."""
     checkpointer().delete_thread(claim["thread_id"])
-    released = api.release(claim["claim_id"], reason, counts_as_attempt)
+    released = api.release(claim["claim_id"], reason)
     return failure(released, reason)
 
 
 def attempt(claim_id: str, start: Callable[[], None]) -> str:
     """Run a claim's thread and report back in one line.
 
-    A claim that fails with an error before its decision goes back in the queue
-    and starts afresh next time. A rate limit that outlasts the retries puts it
-    back without counting an attempt and raises RateLimitStop. A claim with a
-    decision stays in progress, and the next run carries on with it.
+    A rate limit or timeout that outlasts the claim graph's retries is raised
+    with the claim still in progress, so whoever retries carries it on from its
+    last saved step as the same attempt. A claim that fails with any other error
+    before its decision goes back in the queue and starts afresh next time. A
+    claim with a decision stays in progress until it is paid.
     """
     try:
         start()
         reason = "the agent finished without recording a decision"
-    except ModelRateLimitError as error:
-        reason = f"the model provider's rate limit: {error}"[:REASON_LIMIT]
-        claim = api.claim(claim_id)
-        if claim["status"] == "in_progress" and claim["decision"] is None:
-            release(claim, reason, counts_as_attempt=False)
-        raise RateLimitStop(
-            f"{claim_id} stopped by the model provider's rate limit, back in the "
-            "queue (no attempt counted)"
-        ) from error
-    except Exception as error:  # noqa: BLE001 any failure must release the claim
+    except PASSED_ON:
+        raise
+    except Exception as error:  # noqa: BLE001 any other failure releases the claim
         reason = f"{type(error).__name__}: {error}"[:REASON_LIMIT]
     claim = api.claim(claim_id)
     if claim["status"] == "in_progress" and claim["decision"] is None:
-        return release(claim, reason, counts_as_attempt=True)
+        return release(claim, reason)
     if claim["decision"] is None:
         return (
             f"{claim_id} failed before it started ({reason}), still {claim['status']}"
@@ -485,53 +442,51 @@ def attempt(claim_id: str, start: Callable[[], None]) -> str:
     return outcome(claim)
 
 
-def work_claim(
-    claim_id: str, llm: BaseChatModel | None = None, run_id: int | None = None
-) -> str:
-    """Work one waiting claim on a new thread and report back in one line."""
-    status = api.claim(claim_id)["status"]
-    if status != "waiting":
-        return f"{claim_id} is {status}, not waiting, so it was not worked"
-    thread_id = new_thread(claim_id)
-
-    def start() -> None:
-        graph = claim_graph(llm or model())
-        api.start_claim(claim_id, thread_id)
-        run_graph(
-            graph, ClaimContext(claim_id, run_id), thread_id, first_input(claim_id)
+def carry_on_input(graph: ClaimGraph, claim: dict[str, Any]) -> Any:
+    """Where a claim in progress carries on: with the sign-off if it waited for
+    one, from its last saved step, or from the start if it has none."""
+    state = graph.get_state(thread_config(claim["thread_id"]))
+    if state.interrupts:
+        decision = claim["decision"]
+        return Command(
+            resume={
+                "signed_off_by": decision["signed_off_by"],
+                "signed_off_at": decision["signed_off_at"],
+            }
         )
+    if state.next:
+        return None
+    return first_input(claim["claim_id"])
 
-    return attempt(claim_id, start)
 
+def work(
+    claim_id: str,
+    run_id: int | None,
+    keep_waiting: bool,
+    llm: BaseChatModel | None = None,
+) -> str:
+    """Work one claim in a run, or in none, and report back in one line.
 
-def resume_claim(claim_id: str, llm: BaseChatModel | None = None) -> str:
-    """Carry on with a claim in progress from its last saved step.
-
-    A claim signed off while it waited is resumed with the sign-off; one stopped
-    partway carries on from its last step; one with no saved step starts its
-    thread. None of these counts as a new attempt.
+    A claim in progress carries on as the same attempt; a waiting claim starts
+    on a new thread. With keep_waiting False, a claim that stops to wait for a
+    sign-off has its saved progress cleared, since nobody will resume it.
     """
     claim = api.claim(claim_id)
-    if claim["status"] != "in_progress":
-        return f"{claim_id} is {claim['status']}, so there is nothing to carry on with"
-    thread_id = claim["thread_id"]
+    if claim["status"] not in ("waiting", "in_progress"):
+        return f"{claim_id} is {claim['status']}, so there is nothing to work on"
 
     def start() -> None:
         graph = claim_graph(llm or model())
-        state = graph.get_state(thread_config(thread_id))
-        if state.interrupts:
-            decision = claim["decision"]
-            inputs: Any = Command(
-                resume={
-                    "signed_off_by": decision["signed_off_by"],
-                    "signed_off_at": decision["signed_off_at"],
-                }
-            )
-        elif state.next:
-            inputs = None
-        else:
+        if claim["status"] == "waiting":
+            thread_id = new_thread(claim_id)
+            api.start_claim(claim_id, thread_id)
             inputs = first_input(claim_id)
-        run_graph(graph, ClaimContext(claim_id, None), thread_id, inputs)
+        else:
+            thread_id = claim["thread_id"]
+            inputs = carry_on_input(graph, claim)
+        run_graph(graph, ClaimContext(claim_id, run_id), thread_id, inputs)
+        if not keep_waiting and graph.get_state(thread_config(thread_id)).interrupts:
+            checkpointer().delete_thread(thread_id)
 
     return attempt(claim_id, start)
 
@@ -548,107 +503,3 @@ def signed_off() -> list[dict[str, Any]]:
     return [
         c for c in in_progress() if c["decision"] and c["decision"]["signed_off_by"]
     ]
-
-
-def carry_on(
-    claims: list[dict[str, Any]], claim_llm: ClaimModels = lambda _: None
-) -> list[str]:
-    """Carry on with each claim, one line on each."""
-    return [resume_claim(c["claim_id"], claim_llm(c["claim_id"])) for c in claims]
-
-
-def nudge(run: RunContext) -> str:
-    """Tell the queue agent what it has left undone."""
-    missed = missed_claims(run)
-    if missed:
-        return (
-            f"You stopped before finishing. These claims are waiting within the "
-            f"cap: {', '.join(missed)}. Work them, then call finish_run."
-        )
-    return "You stopped before finishing. Call finish_run with your summary."
-
-
-def supervise(llm: BaseChatModel | None, run: RunContext) -> str | None:
-    """Run the queue agent, nudging it when it stops early.
-
-    Return None once it has finished the run, or why it stopped without finishing.
-    """
-    agent = create_agent(
-        llm or model(),
-        tools=QUEUE_TOOLS,
-        system_prompt=api.instructions("queue"),
-        middleware=middleware(),
-        context_schema=RunContext,
-        checkpointer=InMemorySaver(),
-    )
-    thread_id = f"run-{run.run_id}"
-    config: RunnableConfig = {
-        **traced(thread_id, run.run_id),
-        "configurable": {"thread_id": thread_id},
-    }
-    message = (
-        f"Please work the queue. This run may start up to {run.claim_limit} claims."
-    )
-    for _ in range(MAX_NUDGES + 1):
-        agent.invoke(
-            {"messages": [{"role": "user", "content": message}]}, config, context=run
-        )
-        if run.finished:
-            return None
-        message = nudge(run)
-    return f"The queue agent stopped without finishing. {message}"
-
-
-def outcomes(claim_ids: list[str]) -> str:
-    """One line on where each claim ended up."""
-    lines = []
-    for claim_id in claim_ids:
-        claim = api.claim(claim_id)
-        if claim["decision"]:
-            lines.append(outcome(claim))
-        else:
-            lines.append(f"{claim_id} {claim['status'].replace('_', ' ')}")
-    return "\n".join(lines)
-
-
-def finish_stopped(stopped: dict[str, Any], run_id: int) -> None:
-    """Close a run that was stopped, with where each of its claims ended up."""
-    claim_ids = list(
-        dict.fromkeys(t["claim_id"] for t in stopped["todos"] if t["claim_id"])
-    )
-    summary = f"Stopped before it finished; finished by run {run_id}."
-    api.finish_run(stopped["run_id"], f"{summary}\n{outcomes(claim_ids)}".strip())
-
-
-def run_queue(
-    claim_limit: int,
-    llm: BaseChatModel | None = None,
-    claim_llm: ClaimModels = lambda _: None,
-) -> dict[str, Any]:
-    """Work the queue, starting at most claim_limit claims, and return the run.
-
-    The run first carries on with every claim left in progress and closes a run
-    that was stopped. However the queue agent stops, the run is closed with a
-    summary.
-    """
-
-    def work(claim_id: str) -> str:
-        line = work_claim(claim_id, claim_llm(claim_id), run.run_id)
-        print(line, flush=True)
-        return line
-
-    stopped = api.latest_run()
-    run = RunContext(api.start_run(claim_limit)["run_id"], claim_limit, work)
-    try:
-        for line in carry_on(in_progress(), claim_llm):
-            print(line, flush=True)
-        if stopped and stopped["status"] == "running":
-            finish_stopped(stopped, run.run_id)
-        reason = supervise(llm, run)
-    except (RateLimitStop, ModelRateLimitError) as error:
-        reason = f"Stopped by the model provider's rate limit: {error}"
-    except Exception as error:  # noqa: BLE001 a failed run must still be closed
-        reason = f"Stopped by an error: {type(error).__name__}: {error}"
-    if reason is None:
-        return api.run(run.run_id)
-    return api.finish_run(run.run_id, f"{reason}\n{outcomes(run.started)}".strip())

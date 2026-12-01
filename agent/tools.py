@@ -1,12 +1,11 @@
-"""The UnderCover Agent's tools: the claim agent's and the queue agent's.
+"""The claim agent's tools.
 
-Each agent gets its run's state from its context: the claim agent's tools act only
-on the claim it was given, and the queue agent's tools enforce the run's cap.
+Each tool gets its claim from the agent's context, so it acts only on the claim
+the agent was given.
 """
 
 import json
-from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any, Literal
 
 from langchain.tools import ToolRuntime, tool
@@ -17,13 +16,6 @@ from pydantic import BaseModel, Field
 from agent import api
 
 DOCUMENT_NAMES = {"wording": "Policy wording", "manual": "Claims manual"}
-TODO_FOR_STATUS = {
-    "decided": "done",
-    "in_progress": "done",
-    "awaiting_signoff": "done",
-    "needs_handler": "handler",
-    "waiting": "todo, to try again",
-}
 
 
 @dataclass
@@ -32,17 +24,6 @@ class ClaimContext:
 
     claim_id: str
     run_id: int | None
-
-
-@dataclass
-class RunContext:
-    """One run of the queue: its cap, the claims it started, and how it works one."""
-
-    run_id: int
-    claim_limit: int
-    work: Callable[[str], str]
-    started: list[str] = field(default_factory=list)
-    finished: bool = False
 
 
 Benefit = Literal[
@@ -85,12 +66,6 @@ class Line(BaseModel):
         description="For meals without receipts, the length of the delay in hours; "
         "otherwise 0"
     )
-
-
-class TodoItem(BaseModel):
-    text: str
-    status: Literal["todo", "in_progress", "done", "handler"]
-    claim_id: str | None
 
 
 @tool
@@ -207,72 +182,3 @@ CLAIM_TOOLS = [
     work_out_payout,
     record_decision,
 ]
-
-
-def waiting_claims() -> list[dict[str, Any]]:
-    """Return the claims waiting in the queue, oldest in the queue first."""
-    return [c for c in api.claims() if c["status"] == "waiting"]
-
-
-def missed_claims(run: RunContext) -> list[str]:
-    """Return the waiting claims this run should still work within its cap."""
-    waiting = [c["claim_id"] for c in waiting_claims()]
-    back = [c for c in run.started if c in waiting]
-    room = run.claim_limit - len(run.started)
-    return back + [c for c in waiting if c not in run.started][: max(room, 0)]
-
-
-@tool
-def list_waiting_claims(runtime: ToolRuntime[RunContext]) -> dict[str, Any]:
-    """List the waiting claims and how many more claims this run may start."""
-    run = runtime.context
-    fields = ("claim_id", "claim_type", "summary", "submitted_on", "amount_claimed")
-    return {
-        "may_start": run.claim_limit - len(run.started),
-        "started_this_run": run.started,
-        "waiting": [{k: c[k] for k in (*fields, "attempts")} for c in waiting_claims()],
-    }
-
-
-@tool
-def update_todos(todos: list[TodoItem], runtime: ToolRuntime[RunContext]) -> str:
-    """Replace the run's to-do list, which the handlers watch."""
-    api.save_todos(runtime.context.run_id, [t.model_dump() for t in todos])
-    return f"Saved {len(todos)} to-dos."
-
-
-@tool
-def work_claim(claim_id: str, runtime: ToolRuntime[RunContext]) -> str:
-    """Hand one waiting claim to a fresh claim agent; returns one line."""
-    run = runtime.context
-    status = api.claim(claim_id)["status"]
-    if status != "waiting":
-        return f"{claim_id} is {status}, not waiting, so it was not worked"
-    if claim_id not in run.started:
-        if len(run.started) >= run.claim_limit:
-            return (
-                f"Refused: this run may start {run.claim_limit} claims and has "
-                f"started them all, so {claim_id} stays waiting"
-            )
-        run.started.append(claim_id)
-    line = run.work(claim_id)
-    status = api.claim(claim_id)["status"]
-    return f"{line}. Mark its to-do {TODO_FOR_STATUS[status]}."
-
-
-@tool
-def finish_run(summary: str, runtime: ToolRuntime[RunContext]) -> str:
-    """Finish the run with a short summary for the handlers."""
-    run = runtime.context
-    missed = missed_claims(run)
-    if missed:
-        return (
-            "Refused: these claims are waiting within this run's cap: "
-            f"{', '.join(missed)}. Work them before you finish."
-        )
-    api.finish_run(run.run_id, summary)
-    run.finished = True
-    return "The run is finished."
-
-
-QUEUE_TOOLS = [list_waiting_claims, update_todos, work_claim, finish_run]

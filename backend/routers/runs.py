@@ -1,77 +1,88 @@
-"""Runs of the queue: each run's cap, to-do list, status and summary."""
+"""Dispatches, and what every run of the dispatcher shares: reading, finishing and
+stopping a run, and the settings for starting one."""
 
 from typing import Any
 
-from fastapi import APIRouter, HTTPException
-from sqlalchemy import Connection, func, insert, select, update
+from fastapi import APIRouter
+from sqlalchemy import func, select, update
 
 from backend.db import DB, now
-from backend.schemas import RunFinish, RunStart, Todo
-from backend.tables import runs
+from backend.run_records import create_run, run_record, run_row
+from backend.schemas import DEFAULT_CONCURRENCY, MAX_CONCURRENCY, DispatchCreate
+from backend.tables import claims, runs
 
-router = APIRouter(prefix="/api/runs")
+WORKED = ("in_progress", "waiting")
 
-
-def run_record(conn: Connection, run_id: int) -> dict[str, Any]:
-    """Return one run with its to-do list, or raise a 404."""
-    row = conn.execute(select(runs).where(runs.c.run_id == run_id)).first()
-    if row is None:
-        raise HTTPException(404, f"No run {run_id}")
-    return dict(row._mapping)
+router = APIRouter(prefix="/api")
 
 
-@router.post("", operation_id="start_run")
-def start_run(start: RunStart, conn: DB) -> dict[str, Any]:
-    """Start a run of the queue, capped at a number of claims."""
-    run_id = conn.execute(
-        insert(runs)
-        .values(
-            claim_limit=start.claim_limit,
-            status="running",
-            todos=[],
-            summary="",
-            started_at=now(),
-        )
-        .returning(runs.c.run_id)
-    ).scalar_one()
-    conn.commit()
-    return run_record(conn, run_id)
-
-
-@router.get("/latest", operation_id="get_latest_run")
-def get_latest_run(conn: DB) -> dict[str, Any] | None:
-    """Get the most recent run with its to-do list, or null before the first."""
-    run_id = conn.scalar(select(func.max(runs.c.run_id)))
-    return None if run_id is None else run_record(conn, run_id)
-
-
-@router.get("/{run_id}", operation_id="get_run")
-def get_run(run_id: int, conn: DB) -> dict[str, Any]:
-    """Get one run with its to-do list."""
-    return run_record(conn, run_id)
-
-
-@router.put("/{run_id}/todos", operation_id="update_todos")
-def update_todos(run_id: int, todos: list[Todo], conn: DB) -> dict[str, Any]:
-    """Replace a run's to-do list."""
-    run_record(conn, run_id)
-    conn.execute(
-        update(runs)
-        .where(runs.c.run_id == run_id)
-        .values(todos=[t.model_dump() for t in todos])
+@router.post("/dispatches", operation_id="create_dispatch")
+def create_dispatch(start: DispatchCreate, conn: DB) -> dict[str, Any]:
+    """Create a dispatch of every claim in progress and every waiting claim,
+    oldest submitted first."""
+    rows = conn.execute(
+        select(claims.c.claim_id, claims.c.data)
+        .where(claims.c.status.in_(WORKED))
+        .order_by(claims.c.position)
+    )
+    oldest_first = sorted(rows, key=lambda row: row.data["submitted_on"])
+    run_id = create_run(
+        conn,
+        [row.claim_id for row in oldest_first],
+        kind="dispatch",
+        eval_set=None,
+        tiny=False,
+        **start.model_dump(),
     )
     conn.commit()
     return run_record(conn, run_id)
 
 
-@router.post("/{run_id}/finish", operation_id="finish_run")
-def finish_run(run_id: int, finish: RunFinish, conn: DB) -> dict[str, Any]:
-    """Finish a run with a summary for the handlers."""
-    run_record(conn, run_id)
+@router.get("/dispatches/latest", operation_id="get_latest_dispatch")
+def get_latest_dispatch(conn: DB) -> dict[str, Any] | None:
+    """Get the latest dispatch with its claims and summary, or null before the
+    first."""
+    run_id = conn.scalar(
+        select(func.max(runs.c.run_id)).where(runs.c.kind == "dispatch")
+    )
+    return None if run_id is None else run_record(conn, run_id)
+
+
+@router.get("/runs/settings", operation_id="get_run_settings")
+def get_run_settings() -> dict[str, int]:
+    """Get the most claim agents a run may have at once, and the default."""
+    return {
+        "max_concurrency": MAX_CONCURRENCY,
+        "default_concurrency": DEFAULT_CONCURRENCY,
+    }
+
+
+@router.post("/runs/stop", operation_id="stop_runs")
+def stop_runs(conn: DB) -> dict[str, int]:
+    """Mark every run still running as stopped."""
+    stopped = conn.execute(
+        update(runs)
+        .where(runs.c.status == "running")
+        .values(status="stopped", finished_at=now())
+    ).rowcount
+    conn.commit()
+    return {"stopped": stopped}
+
+
+@router.get("/runs/{run_id}", operation_id="get_run")
+def get_run(run_id: int, conn: DB) -> dict[str, Any]:
+    """Get one run with its claims, its model cost and time, and its summary."""
+    return run_record(conn, run_id)
+
+
+@router.post("/runs/{run_id}/finish", operation_id="finish_run")
+def finish_run(run_id: int, conn: DB) -> dict[str, Any]:
+    """Close a run once the dispatcher has worked every one of its claims."""
+    run_row(conn, run_id)
     conn.execute(
         update(runs)
         .where(runs.c.run_id == run_id)
-        .values(status="finished", summary=finish.summary, finished_at=now())
+        .values(status="finished", finished_at=now())
     )
     conn.commit()
     return run_record(conn, run_id)

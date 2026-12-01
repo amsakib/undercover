@@ -76,7 +76,7 @@ def test_get_plan(client):
 
 def test_get_instructions(client):
     assert "UnderCover Agent" in client.get("/api/instructions/claim").json()["text"]
-    assert client.get("/api/instructions/queue").json()["text"]
+    assert client.get("/api/instructions/queue").status_code == 422
     assert client.get("/api/instructions/other").status_code == 422
 
 
@@ -96,10 +96,9 @@ def test_unknown_ids_are_404(client):
 
 
 def test_instructions_give_goals_not_scripts(client):
-    for name in ("queue", "claim"):
-        text = client.get(f"/api/instructions/{name}").json()["text"]
-        assert "## Your goal" in text
-        assert not any(line[:1].isdigit() for line in text.splitlines()), name
+    text = client.get("/api/instructions/claim").json()["text"]
+    assert "## Your goal" in text
+    assert not any(line[:1].isdigit() for line in text.splitlines())
 
 
 def test_queue_shows_the_customer_and_no_decision_yet(client):

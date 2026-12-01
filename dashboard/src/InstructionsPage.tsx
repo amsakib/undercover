@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { api, type InstructionsName } from "./api";
 
 const TITLES: Record<InstructionsName, string> = {
-  queue: "Running the queue",
   claim: "Working a claim",
 };
 
@@ -34,7 +33,6 @@ export function InstructionsPage() {
         <h1>Agent instructions</h1>
         <span className="muted">Read only</span>
       </div>
-      <Instructions name="queue" />
       <Instructions name="claim" />
     </>
   );

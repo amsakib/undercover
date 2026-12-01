@@ -2,7 +2,7 @@
 
 The claims pilot from `docs/SPEC.md` is built, to the plan in `docs/PLAN.md`. The agent's harness from `docs/HARNESS.md` is built on top of it, to the plan in `docs/PLAN_HARNESS.md`. Durable state from `docs/DURABLE.md` is built on top of that, to the plan in `docs/PLAN_DURABLE.md`: the payout rules in the backend, tracing in Langfuse, the records on Supabase, a claim agent that waits for a sign-off and carries on after a restart, and nothing decided or paid twice.
 
-The swarm from `docs/SWARM.md` is being built, to the plan in `docs/PLAN_SWARM.md`. Done so far: phase 1, GPT-6 Luna by default and the cost and time of every claim (`model_calls` and `work_periods`, recorded with their run).
+The swarm from `docs/SWARM.md` is being built, to the plan in `docs/PLAN_SWARM.md`. Done so far: phase 1, GPT-6 Luna by default and the cost and time of every claim (`model_calls` and `work_periods`, recorded with their run); phase 2, the dispatcher (`agent/dispatcher.py`) in place of the queue agent, with `harness.work` as the one way into the claim agent, a saver per claim run on one pool of 4 connections, and dispatches as runs with their claims and a summary built from the records. The queue agent, its to-do list and `uv run -m agent` without a claim id are gone; the sections below still describe them until phase 6.
 
 ## Built
 
