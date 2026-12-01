@@ -43,4 +43,5 @@ When the last phase is done, run `npm run check`, review the whole change once m
 - Keep `docs/STATUS.md` up to date.
 - Never push.
 - Don't open `data/evals/` unless you're asked to.
+- Live checks with a real model use the runs a brief names, such as a dispatch from the dashboard and evaluations on the scoreboard, after one `npm run seed`, rather than capped or open-ended runs. Free models share one rate limit (`MODEL_REQUESTS_PER_MINUTE`) and a daily request cap, so keep to those runs.
 - Everything must work on Windows: write `package.json` scripts as `uv run` commands or `.mjs` files.
