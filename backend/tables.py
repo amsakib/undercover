@@ -30,9 +30,12 @@ claims = Table(
     Column("attempts", Integer),
     Column("customer_id", Text),
     Column("thread_id", Text),
+    Column("evaluation_id", Integer),
+    Column("copy_of", Text),
     Column("data", JSON),
 )
 policies = record("policies", "policy_id")
+held_out_claims = record("held_out_claims", "claim_id")
 customers = record("customers", "customer_id")
 plans = record("plans", "plan")
 handlers = record("handlers", "handler_id")
@@ -105,6 +108,17 @@ run_claims = Table(
     Column("run_id", Integer, primary_key=True),
     Column("claim_id", Text, primary_key=True),
     Column("position", Integer),
+)
+answer_key = Table(
+    "answer_key",
+    metadata,
+    Column("eval_set", Text, primary_key=True),
+    Column("claim_id", Text, primary_key=True),
+    Column("position", Integer),
+    Column("decision", Text),
+    Column("payout", Float),
+    Column("reason", Text),
+    Column("tiny", Boolean),
 )
 model_calls = Table(
     "model_calls",

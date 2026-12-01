@@ -63,6 +63,20 @@ class DispatchCreate(BaseModel):
     reasoning_effort: str
 
 
+EvalSet = Literal["evaluation", "held_out"]
+
+
+class EvaluationStart(BaseModel):
+    concurrency: Concurrency
+    eval_set: EvalSet
+    tiny: bool
+
+
+class EvaluationCreate(EvaluationStart):
+    model: str
+    reasoning_effort: str
+
+
 Benefit = Literal[
     "trip_cancellation",
     "trip_interruption",

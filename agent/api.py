@@ -112,6 +112,10 @@ def create_dispatch(settings: dict[str, Any]) -> dict[str, Any]:
     return request("POST", "/dispatches", json=settings)
 
 
+def create_evaluation(settings: dict[str, Any]) -> dict[str, Any]:
+    return request("POST", "/evaluations", json=settings)
+
+
 def run(run_id: int) -> dict[str, Any]:
     return request("GET", f"/runs/{run_id}")
 

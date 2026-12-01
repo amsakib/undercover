@@ -7,10 +7,12 @@ from typing import Any
 from sqlalchemy import Connection, insert
 
 from backend.tables import (
+    answer_key,
     claims,
     customers,
     documents,
     handlers,
+    held_out_claims,
     plans,
     policies,
     sections,
@@ -19,6 +21,10 @@ from backend.tables import (
 
 DATA = Path(__file__).parent.parent / "data"
 DOCUMENTS = {"wording": "policy_wording.md", "manual": "claims_manual.md"}
+ANSWER_KEYS = {
+    "evaluation": "evals/decisions.json",
+    "held_out": "evals/held_out_decisions.json",
+}
 
 
 def load(name: str) -> Any:
@@ -49,6 +55,34 @@ def seed_document(conn: Connection, document: str, text: str) -> None:
     conn.execute(insert(sections), rows)
 
 
+def seed_evals(conn: Connection) -> None:
+    """Store the held-out claims, out of the queue, and the handlers' decisions on
+    both labelled sets, which only the scoring reads."""
+    conn.execute(
+        insert(held_out_claims),
+        [
+            {"claim_id": c["claim_id"], "data": c}
+            for c in load("evals/held_out_claims.json")
+        ],
+    )
+    conn.execute(
+        insert(answer_key),
+        [
+            {
+                "eval_set": eval_set,
+                "claim_id": d["claim_id"],
+                "position": i,
+                "decision": d["decision"],
+                "payout": d["payout"],
+                "reason": d["reason"],
+                "tiny": d.get("tiny", False),
+            }
+            for eval_set, file in ANSWER_KEYS.items()
+            for i, d in enumerate(load(file))
+        ],
+    )
+
+
 def seed(conn: Connection) -> None:
     """Fill an empty database from the queue and records in data/."""
     conn.execute(
@@ -61,6 +95,8 @@ def seed(conn: Connection) -> None:
                 "attempts": 0,
                 "customer_id": c["customer_id"],
                 "thread_id": None,
+                "evaluation_id": None,
+                "copy_of": None,
                 "data": c,
             }
             for i, c in enumerate(load("claims.json"))
@@ -79,6 +115,7 @@ def seed(conn: Connection) -> None:
     )
     for document, file in DOCUMENTS.items():
         seed_document(conn, document, (DATA / file).read_text(encoding="utf-8"))
+    seed_evals(conn)
     conn.execute(
         insert(settings),
         [

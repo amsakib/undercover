@@ -2,10 +2,18 @@
 
 from fastapi import FastAPI
 
-from backend.routers import claims, documents, payouts, reference, runs, usage
+from backend.routers import (
+    claims,
+    documents,
+    evaluations,
+    payouts,
+    reference,
+    runs,
+    usage,
+)
 
 app = FastAPI(title="UnderCover")
-for module in (claims, documents, payouts, reference, runs, usage):
+for module in (claims, documents, evaluations, payouts, reference, runs, usage):
     app.include_router(module.router)
 
 

@@ -195,16 +195,16 @@ Copies of a labelled set worked through the same dispatcher and scored by the ba
 
 Success criteria:
 
-- [ ] Test: seeding stores 25 held-out claims, none in the queue, and 50 answers, five `tiny` in each set; reseeding empties the evaluations and the runs
-- [ ] Test: an evaluation of the evaluation set on a stub model leaves `list_claims` exactly as it was (statuses, attempts, decisions), and its 25 copies are new ids with `evaluation_id` set and the new id in their records
-- [ ] Test: in an evaluation, an approval over the limit counts as finished, its thread is gone from the checkpointer, and a later dispatch doesn't carry it on
-- [ ] Test: `get_claim` on a copy has every field of the claim and nothing from the answer key (no handler's decision, payout, reason or `tiny`)
-- [ ] Test: `sign_off` on a copy held for sign-off is a 409 and changes nothing
-- [ ] Test: the measures of a five-claim evaluation, played out through the API with a right approval, a wrong amount, a wrongful decline, a wrongful approval and a claim left undecided, match ones worked out by hand in the test: `decision_accuracy`, `accuracy`, cost of mistakes, straight-through rate, cost and time per claim, and the run's time
-- [ ] Test: the service's `POST /evaluations` with the held-out set, `tiny`, N=5 works five copies; while it runs, a dispatch start is a 409
-- [ ] Test: an evaluation stopped partway shows as stopped in `list_evaluations`
-- [ ] With `.env` moved out of the way, `npm run check:python` passes with coverage at or above 80%
-- [ ] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
+- [x] Test: seeding stores 25 held-out claims, none in the queue, and 50 answers, five `tiny` in each set; reseeding empties the evaluations and the runs
+- [x] Test: an evaluation of the evaluation set on a stub model leaves `list_claims` exactly as it was (statuses, attempts, decisions), and its 25 copies are new ids with `evaluation_id` set and the new id in their records
+- [x] Test: in an evaluation, an approval over the limit counts as finished, its thread is gone from the checkpointer, and a later dispatch doesn't carry it on
+- [x] Test: `get_claim` on a copy has every field of the claim and nothing from the answer key (no handler's decision, payout, reason or `tiny`)
+- [x] Test: `sign_off` on a copy held for sign-off is a 409 and changes nothing
+- [x] Test: the measures of a five-claim evaluation, played out through the API with a right approval, a wrong amount, a wrongful decline, a wrongful approval and a claim left undecided, match ones worked out by hand in the test: `decision_accuracy`, `accuracy`, cost of mistakes, straight-through rate, cost and time per claim, and the run's time
+- [x] Test: the service's `POST /evaluations` with the held-out set, `tiny`, N=5 works five copies; while it runs, a dispatch start is a 409
+- [x] Test: an evaluation stopped partway shows as stopped in `list_evaluations`
+- [x] With `.env` moved out of the way, `npm run check:python` passes with coverage at or above 80%
+- [x] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
 
 ## Phase 5: The scoreboard
 

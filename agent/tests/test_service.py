@@ -146,7 +146,7 @@ def test_a_dispatch_skips_a_claim_being_resumed(monkeypatch):
 def test_every_operation_is_named_documented_and_has_no_optional_inputs():
     paths = TestClient(service.app).get("/openapi.json").json()["paths"]
     operations = [op for path in paths.values() for op in path.values()]
-    assert len(operations) == 3
+    assert len(operations) == 4
     for op in operations:
         assert op["operationId"]
         assert op["summary"] or op["description"]

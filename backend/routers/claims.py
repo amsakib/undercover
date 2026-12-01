@@ -54,8 +54,9 @@ def approval_limit(conn: Connection) -> float:
 
 @router.get("", operation_id="list_claims")
 def list_claims(conn: DB) -> list[dict[str, Any]]:
-    """List the claims queue in order: each claim's status, the customer's name
-    for the handlers, and the decision once there is one."""
+    """List the claims queue in order, without evaluations' copies: each claim's
+    status, the customer's name for the handlers, and the decision once there is
+    one."""
     rows = conn.execute(
         select(
             claims.c.status,
@@ -68,6 +69,7 @@ def list_claims(conn: DB) -> list[dict[str, Any]]:
         )
         .join(customers, customers.c.customer_id == claims.c.customer_id)
         .outerjoin(decisions, decisions.c.claim_id == claims.c.claim_id)
+        .where(claims.c.evaluation_id.is_(None))
         .order_by(claims.c.position)
     )
     fields = ("claim_id", "claim_type", "summary", "submitted_on", "amount_claimed")
@@ -112,6 +114,7 @@ def get_claim(claim_id: str, conn: DB) -> dict[str, Any]:
             claims.c.status,
             claims.c.attempts,
             claims.c.thread_id,
+            claims.c.evaluation_id,
             *labelled(decisions, "decision_"),
             *labelled(payments, "payment_"),
         )
@@ -126,6 +129,7 @@ def get_claim(claim_id: str, conn: DB) -> dict[str, Any]:
         "status": row.status,
         "attempts": row.attempts,
         "thread_id": row.thread_id,
+        "evaluation_id": row.evaluation_id,
         "decision": part(row, "decision_", "decision"),
         "payment": part(row, "payment_", "amount"),
     }
@@ -244,8 +248,11 @@ def pay_claim(claim_id: str, payment: Payment, conn: DB) -> dict[str, Any]:
 def sign_off(
     claim_id: str, sign: SignOff, conn: DB, background: BackgroundTasks
 ) -> dict[str, Any]:
-    """Sign off an approved payout over the limit, so the agent can pay it."""
+    """Sign off an approved payout over the limit, so the agent can pay it; an
+    evaluation's copy is never signed off."""
     require_status(conn, claim_id, "awaiting_signoff")
+    if get_claim(claim_id, conn)["evaluation_id"] is not None:
+        raise HTTPException(409, f"Claim {claim_id} is an evaluation's copy")
     fetch(conn, handlers, sign.handler_id)
     conn.execute(
         update(decisions)

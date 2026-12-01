@@ -45,3 +45,12 @@ def start(path: str, body: dict[str, Any]) -> None:
 def start_dispatch(concurrency: int) -> None:
     """Ask the agent's service to start a dispatch with N claim agents at once."""
     start("/dispatches", {"concurrency": concurrency})
+
+
+def start_evaluation(concurrency: int, eval_set: str, tiny: bool) -> None:
+    """Ask the agent's service to start an evaluation of a labelled set, whole or
+    only its tiny claims."""
+    start(
+        "/evaluations",
+        {"concurrency": concurrency, "eval_set": eval_set, "tiny": tiny},
+    )
