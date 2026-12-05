@@ -5,7 +5,7 @@ import threading
 
 from fastapi.testclient import TestClient
 
-from agent import api, dispatcher, harness, service
+from agent import api, connections, dispatcher, harness, service
 from agent.tests.stubs import claim, decision, declines, stub
 
 SETTINGS = {"model": "stub", "reasoning_effort": "none"}
@@ -44,7 +44,7 @@ def test_an_approval_held_for_sign_off_counts_as_finished(monkeypatch):
     assert finished["summary"]["in_progress"] == []
     assert len(finished["summary"]["awaiting_signoff"]) == 5
     config = harness.thread_config(held["thread_id"])
-    assert harness.checkpointer().get_tuple(config) is None
+    assert connections.checkpointer().get_tuple(config) is None
 
     later = api.create_dispatch({**SETTINGS, "concurrency": 3})
     assert held["claim_id"] not in [c["claim_id"] for c in later["claims"]]

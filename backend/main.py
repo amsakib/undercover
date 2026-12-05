@@ -6,6 +6,7 @@ from backend.routers import (
     claims,
     documents,
     evaluations,
+    handlers,
     payouts,
     reference,
     runs,
@@ -13,7 +14,16 @@ from backend.routers import (
 )
 
 app = FastAPI(title="UnderCover")
-for module in (claims, documents, evaluations, payouts, reference, runs, usage):
+for module in (
+    claims,
+    documents,
+    evaluations,
+    handlers,
+    payouts,
+    reference,
+    runs,
+    usage,
+):
     app.include_router(module.router)
 
 

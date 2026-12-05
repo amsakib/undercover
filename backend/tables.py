@@ -38,7 +38,13 @@ policies = record("policies", "policy_id")
 held_out_claims = record("held_out_claims", "claim_id")
 customers = record("customers", "customer_id")
 plans = record("plans", "plan")
-handlers = record("handlers", "handler_id")
+handlers = Table(
+    "handlers",
+    metadata,
+    Column("handler_id", Text, primary_key=True),
+    Column("email", Text, unique=True),
+    Column("data", JSON),
+)
 settings = record("settings", "key")
 
 decisions = Table(

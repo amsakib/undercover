@@ -7,13 +7,10 @@ the agent was away, carries on from where it got to. `work` is the one way in:
 the dispatcher, the command line and the agent's service all call it.
 """
 
-import atexit
 import contextvars
 import json
-import os
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
-from functools import cache
 from typing import Annotated, Any, TypedDict
 from uuid import uuid4
 
@@ -27,32 +24,19 @@ from langchain_core.messages import (
     SystemMessage,
     ToolMessage,
 )
-from langchain_core.rate_limiters import InMemoryRateLimiter
 from langchain_core.runnables import RunnableConfig
-from langchain_openai import ChatOpenAI
-from langfuse.langchain import CallbackHandler
-from langgraph.checkpoint.base import BaseCheckpointSaver
-from langgraph.checkpoint.memory import InMemorySaver
-from langgraph.checkpoint.postgres import PostgresSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.prebuilt import ToolNode
 from langgraph.runtime import Runtime
 from langgraph.types import Command, RetryPolicy, interrupt
-from psycopg import Connection
-from psycopg.rows import DictRow, dict_row
-from psycopg_pool import ConnectionPool
-from pydantic import SecretStr
 
-from agent import api
+from agent import api, connections
 from agent.tools import CLAIM_TOOLS, ClaimContext
 
-OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 DEFAULT_MODEL = "openai/gpt-6-luna"
 DEFAULT_EFFORT = "low"
-NO_EFFORT = "none"
-MODEL_TIMEOUT = 120
 MAX_MODEL_CALLS = 30
 RETRIES = 2
 RETRY_DELAY = 2.0
@@ -61,9 +45,6 @@ RATE_LIMIT_DELAY = 10.0
 MAX_DELAY = 60.0
 STEP_TEXT_LIMIT = 1000
 REASON_LIMIT = 200
-SCHEMA = "undercover"
-POOL_SIZE = 4
-POOL_TIMEOUT = 600.0
 PASSED_ON = (ModelRateLimitError, ModelTimeoutError)
 
 ClaimGraph = CompiledStateGraph[Any, ClaimContext, Any, Any]
@@ -83,94 +64,15 @@ class ClaimState(TypedDict):
     decision: dict[str, Any]
 
 
-@cache
-def rate_limiter(requests_per_minute: float) -> InMemoryRateLimiter:
-    """Return the one rate limiter that every agent in this process shares."""
-    return InMemoryRateLimiter(requests_per_second=requests_per_minute / 60)
-
-
 def model_settings() -> dict[str, str]:
-    """The model the agent uses and its reasoning effort, as a run records them.
-
-    GPT-6 Luna with low effort by default; a model named in MODEL_NAME runs with
-    no reasoning effort set, recorded as none.
-    """
-    name = os.getenv("MODEL_NAME")
-    if name:
-        return {"model": name, "reasoning_effort": NO_EFFORT}
-    return {"model": DEFAULT_MODEL, "reasoning_effort": DEFAULT_EFFORT}
+    """The model the claim agent uses and its reasoning effort, as a run records
+    them."""
+    return connections.model_settings(DEFAULT_MODEL, DEFAULT_EFFORT)
 
 
-def model() -> ChatOpenAI:
-    """Return the model in model_settings(), sharing the process's rate limiter."""
-    settings = model_settings()
-    effort = settings["reasoning_effort"]
-    per_minute = os.getenv("MODEL_REQUESTS_PER_MINUTE")
-    return ChatOpenAI(
-        model=settings["model"],
-        base_url=OPENROUTER_BASE_URL,
-        api_key=SecretStr(os.environ["OPENROUTER_API_KEY"]),
-        reasoning_effort=None if effort == NO_EFFORT else effort,
-        timeout=MODEL_TIMEOUT,
-        max_retries=0,
-        rate_limiter=rate_limiter(float(per_minute)) if per_minute else None,
-    )
-
-
-def build_pool(url: str) -> ConnectionPool[Connection[DictRow]]:
-    """A pool of at most POOL_SIZE connections, where a claim agent waits for a
-    free connection rather than fails."""
-    return ConnectionPool(
-        url,
-        min_size=1,
-        max_size=POOL_SIZE,
-        timeout=POOL_TIMEOUT,
-        open=False,
-        kwargs={
-            "autocommit": True,
-            "prepare_threshold": 0,
-            "row_factory": dict_row,
-            "options": f"-c search_path={SCHEMA}",
-        },
-    )
-
-
-@cache
-def pool() -> ConnectionPool[Connection[DictRow]]:
-    """The process's one pool on Supabase, opened with the checkpoint tables."""
-    opened = build_pool(os.environ["DATABASE_URL"])
-    opened.open()
-    atexit.register(opened.close)
-    with opened.connection() as conn:
-        conn.execute(f"CREATE SCHEMA IF NOT EXISTS {SCHEMA}")
-    PostgresSaver(opened).setup()
-    return opened
-
-
-@cache
-def memory() -> InMemorySaver:
-    """The one checkpointer in memory, when there is no DATABASE_URL."""
-    return InMemorySaver()
-
-
-def checkpointer() -> BaseCheckpointSaver[Any]:
-    """A checkpointer for one claim run: a saver of its own on the shared pool,
-    since a saver holds a lock around every read and write, or the one in memory.
-    """
-    if not os.getenv("DATABASE_URL"):
-        return memory()
-    return PostgresSaver(pool())
-
-
-def traced(session_id: str, run_id: int | None) -> RunnableConfig:
-    """Trace a claim's thread in Langfuse under its own session, tagged with its
-    run, when Langfuse's keys are set."""
-    if not os.getenv("LANGFUSE_PUBLIC_KEY"):
-        return {}
-    metadata: dict[str, Any] = {"langfuse_session_id": session_id}
-    if run_id is not None:
-        metadata["langfuse_tags"] = [f"run-{run_id}"]
-    return {"callbacks": [CallbackHandler()], "metadata": metadata}
+def model() -> BaseChatModel:
+    """The claim agent's model."""
+    return connections.chat_model(DEFAULT_MODEL, DEFAULT_EFFORT)
 
 
 def new_thread(claim_id: str) -> str:
@@ -179,8 +81,13 @@ def new_thread(claim_id: str) -> str:
 
 
 def thread_config(thread_id: str, run_id: int | None = None) -> RunnableConfig:
-    """The config for one run of a claim's thread, traced in its session."""
-    return {**traced(thread_id, run_id), "configurable": {"thread_id": thread_id}}
+    """The config for one run of a claim's thread, traced in its session and
+    tagged with its run."""
+    tags = [] if run_id is None else [f"run-{run_id}"]
+    return {
+        **connections.traced(thread_id, tags),
+        "configurable": {"thread_id": thread_id},
+    }
 
 
 def clock() -> datetime:
@@ -297,7 +204,7 @@ def claim_graph(llm: BaseChatModel) -> ClaimGraph:
     )
     builder.add_edge("sign_off", "pay")
     builder.add_edge("pay", END)
-    return builder.compile(checkpointer=checkpointer())
+    return builder.compile(checkpointer=connections.checkpointer())
 
 
 def steps(message: BaseMessage) -> list[tuple[str, str]]:
@@ -411,7 +318,7 @@ def failure(claim: dict[str, Any], reason: str) -> str:
 
 def release(claim: dict[str, Any], reason: str) -> str:
     """Put a claim that failed before its decision back, to start afresh."""
-    checkpointer().delete_thread(claim["thread_id"])
+    connections.checkpointer().delete_thread(claim["thread_id"])
     released = api.release(claim["claim_id"], reason)
     return failure(released, reason)
 
@@ -486,7 +393,7 @@ def work(
             inputs = carry_on_input(graph, claim)
         run_graph(graph, ClaimContext(claim_id, run_id), thread_id, inputs)
         if not keep_waiting and graph.get_state(thread_config(thread_id)).interrupts:
-            checkpointer().delete_thread(thread_id)
+            connections.checkpointer().delete_thread(thread_id)
 
     return attempt(claim_id, start)
 

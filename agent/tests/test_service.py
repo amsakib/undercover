@@ -13,7 +13,10 @@ def held(claim_id):
 
 
 def sign_off(claim_id):
-    api.request("POST", f"/claims/{claim_id}/sign-off", json={"handler_id": "HND-02"})
+    api.request(
+        "POST",
+        f"/claims/{claim_id}/sign-off",
+    )
 
 
 def test_resume_pays_a_signed_off_claim_once(monkeypatch):
@@ -26,7 +29,7 @@ def test_resume_pays_a_signed_off_claim_once(monkeypatch):
         client.post("/claims/CLM-1004/resume")
     result = claim("CLM-1004")
     assert result["status"] == "decided"
-    assert result["payment"]["signed_off_by"] == "HND-02"
+    assert result["payment"]["signed_off_by"] == "HND-01"
 
 
 def test_resume_leaves_a_claim_waiting_for_sign_off(monkeypatch):

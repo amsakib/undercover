@@ -85,7 +85,7 @@ def test_a_copy_cannot_be_signed_off(client):
     copy_id = run["claims"][0]["claim_id"]
     decide(client, copy_id, "approve", 1250)
     response = client.post(
-        f"/api/claims/{copy_id}/sign-off", json={"handler_id": "HND-01"}
+        f"/api/claims/{copy_id}/sign-off",
     )
     assert response.status_code == 409
     held = client.get(f"/api/claims/{copy_id}").json()

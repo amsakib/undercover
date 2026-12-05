@@ -21,7 +21,7 @@ from typing import Any
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from agent import api, dispatcher, harness
+from agent import api, connections, dispatcher, harness
 
 BACKEND_WAIT_SECONDS = 30
 
@@ -101,7 +101,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     once, and let them finish what they are on at shutdown."""
     workers = Workers()
     app.state.workers = workers
-    workers.resumes.submit(harness.checkpointer)
+    workers.resumes.submit(connections.checkpointer)
     workers.resumes.submit(start_up, workers)
     yield
     workers.resumes.shutdown(wait=True, cancel_futures=True)

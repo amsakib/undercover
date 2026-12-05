@@ -36,11 +36,12 @@ def test_only_api_talks_to_the_backend():
 def test_modules_depend_in_one_direction():
     allowed = {
         "api.py": set(),
+        "connections.py": set(),
         "tools.py": {"api"},
-        "harness.py": {"api", "tools"},
+        "harness.py": {"api", "connections", "tools"},
         "dispatcher.py": {"api", "harness"},
         "__main__.py": {"api", "harness"},
-        "service.py": {"api", "harness", "dispatcher"},
+        "service.py": {"api", "connections", "harness", "dispatcher"},
     }
     assert {p.name for p in MODULES} == set(allowed)
     for path in MODULES:

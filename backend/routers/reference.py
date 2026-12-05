@@ -1,14 +1,13 @@
-"""The records the agent decides from: policies, claim history, plans, handlers
-and the agent's instructions."""
+"""The records the agent decides from: policies, claim history, plans and the
+agent's instructions."""
 
 from pathlib import Path
 from typing import Any, Literal
 
 from fastapi import APIRouter
-from sqlalchemy import select
 
 from backend.db import DB, fetch, setting
-from backend.tables import customers, handlers, plans, policies
+from backend.tables import customers, plans, policies
 
 INSTRUCTIONS = Path(__file__).parent.parent / "instructions"
 
@@ -35,12 +34,6 @@ def get_plan(plan: str, conn: DB) -> dict[str, Any]:
         "deductible_applies_to": setting(conn, "deductible_applies_to"),
         "add_ons": setting(conn, "add_ons"),
     }
-
-
-@router.get("/handlers", operation_id="list_handlers")
-def list_handlers(conn: DB) -> list[dict[str, Any]]:
-    """List the claims handlers."""
-    return list(conn.scalars(select(handlers.c.data).order_by(handlers.c.handler_id)))
 
 
 @router.get("/instructions/{name}", operation_id="get_instructions")

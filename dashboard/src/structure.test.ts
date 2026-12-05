@@ -14,3 +14,12 @@ it("calls the backend only from api.ts", () => {
     expect(text, name).not.toMatch(/fetch\(|["`]\/api\//);
   }
 });
+
+it("reaches Supabase only from auth.ts", () => {
+  const dir = import.meta.dirname;
+  for (const name of readdirSync(dir).filter((n) => /\.tsx?$/.test(n))) {
+    const text = readFileSync(join(dir, name), "utf-8");
+    if (name !== "auth.ts")
+      expect(text, name).not.toMatch(/@supabase\/supabase-js/);
+  }
+});

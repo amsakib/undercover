@@ -14,7 +14,6 @@ function routes(claim: Claim, steps: Step[] = []) {
     "GET /api/claims/CLM-1001": claim,
     "GET /api/policies/POL-2001": POLICY,
     "GET /api/claims/CLM-1001/steps": steps,
-    "GET /api/handlers": [],
   };
 }
 

@@ -9,7 +9,7 @@ from langchain_core.messages import AIMessage
 from langchain_core.rate_limiters import InMemoryRateLimiter
 from langchain_core.runnables import RunnableLambda
 
-from agent import harness
+from agent import connections, harness
 from agent.tests.stubs import (
     StubModel,
     call,
@@ -143,30 +143,38 @@ def test_model_name(monkeypatch):
     monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
     monkeypatch.delenv("MODEL_NAME", raising=False)
     monkeypatch.delenv("MODEL_REQUESTS_PER_MINUTE", raising=False)
-    default = harness.model()
+    default = connections.chat_model("openai/gpt-6-luna", "low")
     assert default.model_name == "openai/gpt-6-luna"
     assert default.reasoning_effort == "low"
     assert default.rate_limiter is None
-    assert harness.model_settings() == {
+    assert connections.model_settings("openai/gpt-6-luna", "low") == {
         "model": "openai/gpt-6-luna",
         "reasoning_effort": "low",
     }
     monkeypatch.setenv("MODEL_NAME", "openrouter/free")
-    assert harness.model().model_name == "openrouter/free"
-    assert harness.model().reasoning_effort is None
-    assert harness.model_settings() == {
+    free = connections.chat_model("openai/gpt-6-luna", "low")
+    assert free.model_name == "openrouter/free"
+    assert free.reasoning_effort is None
+    assert connections.model_settings("openai/gpt-6-luna", "low") == {
         "model": "openrouter/free",
-        "reasoning_effort": "none",
+        "reasoning_effort": "default",
     }
 
 
 def test_rate_limiter_is_shared(monkeypatch):
     monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
     monkeypatch.setenv("MODEL_REQUESTS_PER_MINUTE", "18")
-    first, second = harness.model(), harness.model()
+    first = connections.chat_model("openai/gpt-6-luna", "low")
+    second = connections.chat_model("deepseek/deepseek-v4.1-flash", "high")
     assert first.rate_limiter is second.rate_limiter
     assert isinstance(first.rate_limiter, InMemoryRateLimiter)
     assert first.rate_limiter.requests_per_second == pytest.approx(0.3)
+
+
+def test_the_harness_reaches_outside_services_only_through_connections():
+    text = (ROOT / "agent" / "harness.py").read_text()
+    for name in ("ChatOpenAI", "ConnectionPool", "CallbackHandler", "PostgresSaver"):
+        assert name not in text
 
 
 def test_work_claim_reports_the_decision():
@@ -297,16 +305,16 @@ def test_payout_tool_returns_the_backends_calculation():
 
 def test_no_tracing_without_langfuse_keys(monkeypatch):
     monkeypatch.delenv("LANGFUSE_PUBLIC_KEY", raising=False)
-    assert harness.traced("CLM-1001-abc", 7) == {}
+    assert connections.traced("CLM-1001-abc", ["run-7"]) == {}
 
 
 def test_tracing_in_one_session_per_thread(monkeypatch):
     monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "pk-lf-test")
     monkeypatch.setenv("LANGFUSE_SECRET_KEY", "sk-lf-test")
     monkeypatch.setenv("LANGFUSE_BASE_URL", "http://127.0.0.1:9")
-    config: Any = harness.traced("CLM-1001-abc", None)
+    config: Any = connections.traced("CLM-1001-abc", [])
     assert config["metadata"] == {"langfuse_session_id": "CLM-1001-abc"}
-    assert isinstance(config["callbacks"][0], harness.CallbackHandler)
+    assert isinstance(config["callbacks"][0], connections.CallbackHandler)
 
 
 def test_a_claim_in_a_run_is_tagged_with_it(monkeypatch):

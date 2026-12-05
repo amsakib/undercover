@@ -1,4 +1,8 @@
 import { useEffect, useState } from "react";
+import { api, type Handler } from "./api";
+import { onSessionChange, signOut } from "./auth";
+import { HandlerContext } from "./handler";
+import { SignInPage } from "./SignInPage";
 import { ClaimPage } from "./ClaimPage";
 import { EvaluationPage } from "./EvaluationPage";
 import { ScoreboardPage } from "./ScoreboardPage";
@@ -30,10 +34,49 @@ function Page({ hash }: Readonly<{ hash: string }>) {
   return <QueuePage />;
 }
 
+type Session =
+  | { state: "checking" }
+  | { state: "signed_out"; notice: string }
+  | { state: "signed_in"; handler: Handler };
+
+function useSession(): Session {
+  const [session, setSession] = useState<Session>({ state: "checking" });
+  useEffect(
+    () =>
+      onSessionChange((signedIn) => {
+        if (!signedIn) {
+          setSession({ state: "signed_out", notice: "" });
+          return;
+        }
+        api
+          .me()
+          .then((handler) => {
+            setSession({ state: "signed_in", handler });
+          })
+          .catch(() => {
+            setSession({
+              state: "signed_out",
+              notice:
+                "You signed in, but you aren't set up as a claims handler. Ask your team lead to add you.",
+            });
+            void signOut();
+          });
+      }),
+    [],
+  );
+  return session;
+}
+
 export function App() {
   const hash = useHash();
+  const session = useSession();
+  if (session.state === "checking")
+    return <p className="panel signin">Checking who is signed in.</p>;
+  if (session.state === "signed_out")
+    return <SignInPage notice={session.notice} />;
+  const { handler } = session;
   return (
-    <>
+    <HandlerContext value={handler}>
       <header className="topbar">
         <a className="brand" href="#/">
           UnderCover <span className="tagline">Claims</span>
@@ -43,10 +86,24 @@ export function App() {
           <a href="#/scoreboard">Scoreboard</a>
           <a href="#/instructions">Instructions</a>
         </nav>
+        <div className="signed-in">
+          <span>
+            {handler.name} <span className="muted">{handler.role}</span>
+          </span>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => {
+              void signOut();
+            }}
+          >
+            Sign out
+          </button>
+        </div>
       </header>
       <main>
         <Page hash={hash} />
       </main>
-    </>
+    </HandlerContext>
   );
 }

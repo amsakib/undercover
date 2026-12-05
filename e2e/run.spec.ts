@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { AGENT, decide } from "./helpers";
+import { AGENT, DANA, decide, signIn } from "./helpers";
 
 interface Run {
   run_id: number;
@@ -18,7 +18,7 @@ test("a dispatch played out through the API shows its claims and summary", async
   const ids = run.claims.map((c) => c.claim_id);
   expect(ids).toContain("CLM-1022");
 
-  await page.goto("/");
+  await signIn(page, DANA, "/");
   const panel = page.getByRole("region", { name: "Dispatch" });
   await expect(
     panel.getByRole("heading", { name: "Current dispatch" }),
@@ -53,7 +53,7 @@ test("starting a dispatch on the queue page reaches the agent's service with N",
   page,
   request,
 }) => {
-  await page.goto("/");
+  await signIn(page, DANA, "/");
   const form = page.getByRole("form", { name: "Start a dispatch" });
   const agents = form.getByRole("spinbutton", { name: /Claim agents at once/ });
   await expect(agents).toHaveValue("3");

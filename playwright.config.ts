@@ -1,4 +1,5 @@
 import { defineConfig } from "@playwright/test";
+import { AUTH, PASSWORD } from "./e2e/helpers";
 
 export default defineConfig({
   testDir: "e2e",
@@ -12,14 +13,24 @@ export default defineConfig({
       reuseExistingServer: false,
     },
     {
+      command: "uv run e2e/auth.py",
+      url: `${AUTH}/health`,
+      env: { HANDLER_PASSWORD: PASSWORD },
+      reuseExistingServer: false,
+    },
+    {
       command: "uv run e2e/backend.py",
       url: "http://127.0.0.1:8100/api/health",
       reuseExistingServer: false,
     },
     {
-      command: "npx vite dashboard --port 5174 --strictPort",
+      command: "npx vite dashboard --mode e2e --port 5174 --strictPort",
       url: "http://localhost:5174",
-      env: { BACKEND_URL: "http://127.0.0.1:8100" },
+      env: {
+        BACKEND_URL: "http://127.0.0.1:8100",
+        VITE_SUPABASE_URL: AUTH,
+        VITE_SUPABASE_PUBLISHABLE_KEY: "e2e",
+      },
       reuseExistingServer: false,
     },
   ],

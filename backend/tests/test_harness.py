@@ -107,7 +107,9 @@ def test_decided_claim_is_never_decided_or_paid_twice(client):
 def test_a_different_decision_on_a_held_claim_is_refused(client, signed_off):
     decide(client, "CLM-1001", payout=1250.0)
     if signed_off:
-        client.post("/api/claims/CLM-1001/sign-off", json={"handler_id": "HND-01"})
+        client.post(
+            "/api/claims/CLM-1001/sign-off",
+        )
     assert decide(client, "CLM-1001", "refer", 0).status_code == 409
     assert decide(client, "CLM-1001", payout=1250.0).status_code == 200
 

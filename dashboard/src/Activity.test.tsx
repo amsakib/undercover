@@ -9,7 +9,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import type { Claim, Step } from "./api";
 import { ClaimPage } from "./ClaimPage";
 import { InstructionsPage } from "./InstructionsPage";
-import { CLAIM, mockApi, POLICY } from "./testApi";
+import { CLAIM, DANA, MARCUS, mockApi, POLICY, renderAs } from "./testApi";
 
 afterEach(() => {
   cleanup();
@@ -51,15 +51,6 @@ const OVER_LIMIT: Claim = {
     signed_off_at: null,
   },
 };
-
-const HANDLERS = [
-  {
-    handler_id: "HND-01",
-    name: "Dana Whitfield",
-    role: "Senior Claims Handler",
-  },
-  { handler_id: "HND-02", name: "Marcus Oyelaran", role: "Claims Handler" },
-];
 
 it("shows the agent's steps in order", async () => {
   mockApi({
@@ -108,37 +99,52 @@ it("polls while the claim is in progress and stops after", async () => {
   expect(fetchMock.mock.calls).toHaveLength(calls);
 });
 
-it("lets a handler sign off a payout over the limit for the agent to pay", async () => {
+it("lets Dana sign off a payout over the limit for the agent to pay", async () => {
   const fetchMock = mockApi({
     "GET /api/claims/CLM-1001": OVER_LIMIT,
     "GET /api/policies/POL-2001": POLICY,
     "GET /api/claims/CLM-1001/steps": [],
-    "GET /api/handlers": HANDLERS,
     "POST /api/claims/CLM-1001/sign-off": {
       ...OVER_LIMIT,
       status: "in_progress",
       decision: {
         ...OVER_LIMIT.decision,
-        signed_off_by: "HND-02",
+        signed_off_by: "HND-01",
         signed_off_at: "2026-11-26T12:05:00+00:00",
       },
     },
   });
-  render(<ClaimPage claimId="CLM-1001" />);
+  renderAs(DANA, <ClaimPage claimId="CLM-1001" />);
   expect(await screen.findByText("Sign-off needed")).toBeDefined();
-  await screen.findByRole("option", {
-    name: "Marcus Oyelaran, Claims Handler",
-  });
-  fireEvent.change(screen.getByRole("combobox"), {
-    target: { value: "HND-02" },
-  });
-  fireEvent.click(screen.getByRole("button", { name: "Sign off $1,250.00" }));
-  expect(await screen.findByText(/^Signed off by HND-02 on/)).toBeDefined();
+  expect(screen.queryByRole("combobox")).toBeNull();
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: "Sign off $1,250.00 as Dana Whitfield",
+    }),
+  );
+  expect(await screen.findByText(/^Signed off by HND-01 on/)).toBeDefined();
   expect(screen.getAllByText("In progress").length).toBeGreaterThan(0);
   expect(screen.getByText("Not paid yet")).toBeDefined();
   expect(screen.queryByText("Sign-off needed")).toBeNull();
   const post = fetchMock.mock.calls.find(([, init]) => init?.method === "POST");
-  expect(post?.[1]?.body).toBe(JSON.stringify({ handler_id: "HND-02" }));
+  expect(post?.[1]?.body).toBe("{}");
+});
+
+it("tells Marcus why he can't sign off, with the button disabled", async () => {
+  mockApi({
+    "GET /api/claims/CLM-1001": OVER_LIMIT,
+    "GET /api/policies/POL-2001": POLICY,
+    "GET /api/claims/CLM-1001/steps": [],
+  });
+  renderAs(MARCUS, <ClaimPage claimId="CLM-1001" />);
+  const button = await screen.findByRole("button", {
+    name: "Sign off $1,250.00",
+  });
+  expect((button as HTMLButtonElement).disabled).toBe(true);
+  expect(
+    screen.getByText(/sign off payouts over the limit can do this/),
+  ).toBeDefined();
+  expect(screen.queryByRole("combobox")).toBeNull();
 });
 
 it("says when the sign-off fails", async () => {
@@ -146,17 +152,15 @@ it("says when the sign-off fails", async () => {
     "GET /api/claims/CLM-1001": OVER_LIMIT,
     "GET /api/policies/POL-2001": POLICY,
     "GET /api/claims/CLM-1001/steps": [],
-    "GET /api/handlers": HANDLERS,
   });
-  render(<ClaimPage claimId="CLM-1001" />);
-  await screen.findByRole("option", {
-    name: "Dana Whitfield, Senior Claims Handler",
-  });
-  fireEvent.click(screen.getByRole("button", { name: "Sign off $1,250.00" }));
+  renderAs(DANA, <ClaimPage claimId="CLM-1001" />);
+  fireEvent.click(
+    await screen.findByRole("button", {
+      name: "Sign off $1,250.00 as Dana Whitfield",
+    }),
+  );
   expect(
-    await screen.findByText(
-      "The sign-off did not go through. Please try again.",
-    ),
+    await screen.findByText(/The sign-off did not go through/),
   ).toBeDefined();
 });
 

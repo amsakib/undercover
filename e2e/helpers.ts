@@ -1,6 +1,18 @@
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
 
 export const AGENT = "http://127.0.0.1:8003";
+export const AUTH = "http://127.0.0.1:8004";
+export const PASSWORD = "e2e-handler-password";
+export const DANA = "dana.whitfield@undercover.example";
+export const MARCUS = "marcus.oyelaran@undercover.example";
+
+export async function signIn(page: Page, email = DANA, path = "/") {
+  await page.goto(path);
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+}
 
 export function queue(page: Page) {
   return page.getByRole("table", { name: "Claims queue" });
