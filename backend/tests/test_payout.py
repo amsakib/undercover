@@ -1,10 +1,7 @@
 import pytest
-from sqlalchemy import update
 
-from backend.db import engine
 from backend.payout import Rules, work_out_payout
 from backend.schemas import Benefit, Line
-from backend.tables import settings
 
 ECONOMY = {
     "per_item_limit": 150.0,
@@ -132,14 +129,8 @@ def test_work_out_payout_for_a_claim(client):
 
 
 def test_needs_sign_off_follows_the_stored_limit(client):
-    company = {
-        "payout_approval_limit": 500.0,
-        "meal_allowance_without_receipts": {"amount": 35.0},
-    }
-    with engine().begin() as conn:
-        conn.execute(
-            update(settings).where(settings.c.key == "company").values(data=company)
-        )
+    current = client.get("/api/settings").json()["settings"]
+    client.post("/api/settings", json={**current, "approval_limit": 500.0})
     result = client.post("/api/claims/CLM-1001/payout", json=BODY).json()
     assert result["needs_sign_off"] is True
 

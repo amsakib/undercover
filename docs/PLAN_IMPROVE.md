@@ -255,18 +255,18 @@ Success criteria:
 
 Success criteria:
 
-- [ ] Test: after seeding, version 1 is current with `claim.md`'s text, `openai/gpt-6-luna` and `low`, and recipe version 1 is the lab's recipe; reseeding takes both back to version 1
-- [ ] Test: a dispatch and a Scoreboard evaluation record the current version; with a second version made current in the test, the next dispatch records it and its claim agents get its instructions (the stub model sees them as its system message) and its model
-- [ ] Test: `get_version_for_agent` returns exactly `instructions`, `model` and `reasoning_effort`; `api.py` has no call that returns a version's scores
-- [ ] Test: `diffs.diff` on two texts written in the test gives the added, removed and unchanged lines expected, with long unchanged runs folded
-- [ ] Test: `change_settings` by Dana records the change with her id and the time and returns the new values; by Marcus it is a 403 and changes nothing; with no token, a 401; a negative limit or a noise of 2 is a 422
-- [ ] Test: a decision of $1,200 under the $1,000 limit waits for sign-off; with the limit raised to $1,500, the next decision of $1,200 is decided and paid, and the claim held before still waits for sign-off and can't be paid without one
-- [ ] Test: with `MODEL_NAME` set, the models allowed are that model alone at `default` with prices of 0
-- [ ] Vitest: the Configuration page shows the current version and the versions table, and a version's diff with additions and removals marked; the Settings page shows every setting, the models allowed with their efforts and prices, and the changes; Marcus sees it read only with the reason; Dana's save opens the confirmation dialog first
-- [ ] Vitest: the appearance switch sets `data-theme` on `<html>`, is remembered in `localStorage`, and "Same as the computer" follows `matchMedia`
-- [ ] Playwright (`e2e/settings.spec.ts`): Dana changes the spending limit, confirms, and sees the new value and her name in the changes; switching to dark mode changes the page background to `#04232E` and stays dark after a reload; the Configuration page shows version 1
-- [ ] With `.env` moved out of the way, `npm run check` passes
-- [ ] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
+- [x] Test: after seeding, version 1 is current with `claim.md`'s text, `openai/gpt-6-luna` and `low`, and recipe version 1 is the lab's recipe; reseeding takes both back to version 1
+- [x] Test: a dispatch and a Scoreboard evaluation record the current version; with a second version made current in the test, the next dispatch records it and its claim agents get its instructions (the stub model sees them as its system message) and its model
+- [x] Test: `get_version_for_agent` returns exactly `instructions`, `model` and `reasoning_effort`; `api.py` has no call that returns a version's scores
+- [x] Test: `diffs.diff` on two texts written in the test gives the added, removed and unchanged lines expected, with long unchanged runs folded
+- [x] Test: `change_settings` by Dana records the change with her id and the time and returns the new values; by Marcus it is a 403 and changes nothing; with no token, a 401; a negative limit or a noise of 2 is a 422
+- [x] Test: a decision of $1,200 under the $1,000 limit waits for sign-off; with the limit raised to $1,500, the next decision of $1,200 is decided and paid, and the claim held before still waits for sign-off and can't be paid without one
+- [x] Test: with `MODEL_NAME` set, the models allowed are that model alone at `default` with prices of 0
+- [x] Vitest: the Configuration page shows the current version and the versions table, and a version's diff with additions and removals marked; the Settings page shows every setting, the models allowed with their efforts and prices, and the changes; Marcus sees it read only with the reason; Dana's save opens the confirmation dialog first
+- [x] Vitest: the appearance switch sets `data-theme` on `<html>`, is remembered in `localStorage`, and "Same as the computer" follows `matchMedia`
+- [x] Playwright (`e2e/settings.spec.ts`): Dana changes the spending limit, confirms, and sees the new value and her name in the changes; switching to dark mode changes the page background to `#04232E` and stays dark after a reload; the Configuration page shows version 1
+- [x] With `.env` moved out of the way, `npm run check` passes
+- [x] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
 
 ## Phase 3: The judge
 

@@ -15,11 +15,12 @@ def work_one(claim_id: str) -> None:
     """Carry on with claims in progress, then work one claim, trying it a second
     time if it fails once."""
     try:
+        assignment = harness.current_assignment()
         for claim in harness.in_progress():
-            print(harness.work(claim["claim_id"], None, True))
-        print(harness.work(claim_id, None, True))
+            print(harness.work(claim["claim_id"], assignment))
+        print(harness.work(claim_id, assignment))
         if api.claim(claim_id)["status"] == "waiting":
-            print(harness.work(claim_id, None, True))
+            print(harness.work(claim_id, assignment))
     except harness.PASSED_ON as error:
         print(f"Stopped by the model provider: {error}. The claim stays in progress.")
 

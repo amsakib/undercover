@@ -48,7 +48,7 @@ def test_approve_over_limit_waits_for_sign_off():
     result = claim("CLM-1001")
     assert result["status"] == "awaiting_signoff"
     assert result["payment"] is None
-    graph = harness.claim_graph(stub())
+    graph = harness.claim_graph(stub(), "")
     state = graph.get_state(harness.thread_config(result["thread_id"]))
     assert state.next == ("sign_off",)
     assert state.interrupts[0].value == {"claim_id": "CLM-1001", "payout": 1250}
@@ -321,7 +321,7 @@ def test_a_claim_in_a_run_is_tagged_with_it(monkeypatch):
     monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "pk-lf-test")
     monkeypatch.setenv("LANGFUSE_SECRET_KEY", "sk-lf-test")
     monkeypatch.setenv("LANGFUSE_BASE_URL", "http://127.0.0.1:9")
-    config: Any = harness.thread_config("CLM-1001-abc", 7)
+    config: Any = harness.thread_config("CLM-1001-abc", ("run-7",))
     assert config["metadata"] == {
         "langfuse_session_id": "CLM-1001-abc",
         "langfuse_tags": ["run-7"],

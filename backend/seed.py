@@ -6,6 +6,7 @@ from typing import Any
 
 from sqlalchemy import Connection, insert
 
+from backend.clock import now
 from backend.tables import (
     answer_key,
     claims,
@@ -15,11 +16,17 @@ from backend.tables import (
     held_out_claims,
     plans,
     policies,
+    recipes,
     sections,
     settings,
+    versions,
 )
 
 DATA = Path(__file__).parent.parent / "data"
+INSTRUCTIONS = Path(__file__).parent / "instructions"
+FIRST_MODEL = "openai/gpt-6-luna"
+FIRST_EFFORT = "low"
+FOUNDER = "UnderCover"
 DOCUMENTS = {"wording": "policy_wording.md", "manual": "claims_manual.md"}
 ANSWER_KEYS = {
     "evaluation": "evals/decisions.json",
@@ -83,6 +90,34 @@ def seed_evals(conn: Connection) -> None:
     )
 
 
+def seed_versions(conn: Connection) -> None:
+    """Make version 1 of the claim agent's configuration, the current one, and of
+    the improver's recipe."""
+    first = {
+        "version": 1,
+        "reason": "The claim agent as it was before the improver",
+        "proposed_by": FOUNDER,
+        "approved_by": None,
+        "approved_at": None,
+        "created_at": now(),
+        "round_id": None,
+    }
+    conn.execute(
+        insert(versions).values(
+            **first,
+            instructions=(INSTRUCTIONS / "claim.md").read_text(encoding="utf-8"),
+            model=FIRST_MODEL,
+            reasoning_effort=FIRST_EFFORT,
+            status="current",
+        )
+    )
+    conn.execute(
+        insert(recipes).values(
+            **first, text=(INSTRUCTIONS / "recipe.md").read_text(encoding="utf-8")
+        )
+    )
+
+
 def seed(conn: Connection) -> None:
     """Fill an empty database from the queue and records in data/."""
     conn.execute(
@@ -122,10 +157,17 @@ def seed(conn: Connection) -> None:
     for document, file in DOCUMENTS.items():
         seed_document(conn, document, (DATA / file).read_text(encoding="utf-8"))
     seed_evals(conn)
+    seed_versions(conn)
+    company = load("company.json")
+    limit = company.pop("payout_approval_limit")
     conn.execute(
         insert(settings),
         [
-            {"key": "company", "data": load("company.json")},
+            {"key": "company", "data": company},
+            {
+                "key": "platform",
+                "data": {"approval_limit": limit, **load("improvement.json")},
+            },
             {"key": "add_ons", "data": plan_data["add_ons"]},
             {
                 "key": "deductible_applies_to",

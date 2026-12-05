@@ -8,6 +8,7 @@ import pytest
 from agent import api, connections, harness
 from agent.tests.stubs import (
     StubModel,
+    assignment,
     call,
     claim,
     decision,
@@ -122,7 +123,7 @@ def test_a_claim_with_no_saved_step_starts_its_thread():
 
 
 def test_an_evaluation_clears_a_held_claims_saved_progress():
-    harness.work("CLM-1001", 7, False, stub(decision("approve", 1250)))
+    harness.work("CLM-1001", assignment(7, False), stub(decision("approve", 1250)))
     held = claim("CLM-1001")
     assert held["status"] == "awaiting_signoff"
     config = harness.thread_config(held["thread_id"])

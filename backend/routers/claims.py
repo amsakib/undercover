@@ -8,7 +8,9 @@ from sqlalchemy import Connection, Label, Row, Table, insert, select, update
 
 from backend import agent_service
 from backend.auth import Approver
-from backend.db import DB, now, setting
+from backend.business_settings import approval_limit
+from backend.clock import now
+from backend.db import DB
 from backend.schemas import ClaimStart, Decision, Payment, Release, Step
 from backend.tables import claims, customers, decisions, payments, steps
 
@@ -46,11 +48,6 @@ def add_step(conn: Connection, claim_id: str, kind: str, text: str) -> None:
     conn.execute(
         insert(steps).values(claim_id=claim_id, kind=kind, text=text, at=now())
     )
-
-
-def approval_limit(conn: Connection) -> float:
-    """Return the payout above which a handler must sign off."""
-    return setting(conn, "company")["payout_approval_limit"]
 
 
 @router.get("", operation_id="list_claims")
@@ -193,6 +190,7 @@ def record_decision(claim_id: str, decision: Decision, conn: DB) -> dict[str, An
     require_status(conn, claim_id, "in_progress")
     if decision.decision != "approve" and payout != 0:
         raise HTTPException(409, "A decline or a referral has a payout of 0")
+    limit = approval_limit(conn)
     conn.execute(
         insert(decisions).values(
             claim_id=claim_id,
@@ -201,11 +199,12 @@ def record_decision(claim_id: str, decision: Decision, conn: DB) -> dict[str, An
             reasons=decision.reasons,
             policy_section=decision.policy_section,
             decided_at=now(),
+            approval_limit=limit,
         )
     )
     if decision.decision != "approve":
         set_claim(conn, claim_id, status="decided")
-    elif payout > approval_limit(conn):
+    elif payout > limit:
         set_claim(conn, claim_id, status="awaiting_signoff")
     conn.commit()
     return get_claim(claim_id, conn)
@@ -225,7 +224,7 @@ def pay_claim(claim_id: str, payment: Payment, conn: DB) -> dict[str, Any]:
         )
     if claim["payment"] is not None:
         return claim
-    limit = approval_limit(conn)
+    limit = decision["approval_limit"]
     if decision["payout"] > limit and not decision["signed_off_by"]:
         raise HTTPException(
             409, f"A payout over {limit:,.2f} waits for a handler's sign-off"

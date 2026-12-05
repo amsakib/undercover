@@ -29,7 +29,13 @@ def no_waiting(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def no_outside_services(monkeypatch):
-    for name in ("DATABASE_URL", "LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY"):
+    for name in (
+        "DATABASE_URL",
+        "LANGFUSE_PUBLIC_KEY",
+        "LANGFUSE_SECRET_KEY",
+        "MODEL_NAME",
+        "MODEL_REQUESTS_PER_MINUTE",
+    ):
         monkeypatch.delenv(name, raising=False)
 
 

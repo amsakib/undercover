@@ -22,43 +22,47 @@ MAX_DELAY = 120.0
 
 
 class ClaimJob(TypedDict):
-    """One claim for a claim agent to work, in its run."""
+    """One claim for a claim agent to work, to its run's assignment."""
 
     claim_id: str
-    run_id: int
-    keep_waiting: bool
+    assignment: harness.Assignment
 
 
 class Dispatch(TypedDict):
-    """A run of the dispatcher: its claims and one line on each."""
+    """A run of the dispatcher: its claims, what each claim agent works to, and
+    one line on each claim."""
 
     run_id: int
     keep_waiting: bool
     skip: list[str]
     claims: list[str]
+    assignment: harness.Assignment
     results: Annotated[list[str], operator.add]
 
 
 def list_claims(state: Dispatch) -> dict[str, Any]:
-    """The run's claims, leaving out any the service is resuming."""
+    """The run's claims, leaving out any the service is resuming, and its version
+    of the configuration."""
     run = api.run(state["run_id"])
     return {
         "claims": [
             c["claim_id"] for c in run["claims"] if c["claim_id"] not in state["skip"]
-        ]
+        ],
+        "assignment": harness.Assignment(
+            run_id=run["run_id"],
+            round_id=run["round_id"],
+            keep_waiting=state["keep_waiting"],
+            version=api.version(run["version"]),
+        ),
     }
 
 
 def fan_out(state: Dispatch) -> list[Send]:
-    """Send each claim to a claim agent of its own."""
+    """Send each claim to a claim agent of its own, with the run's version."""
     return [
         Send(
             "work_claim",
-            ClaimJob(
-                claim_id=claim_id,
-                run_id=state["run_id"],
-                keep_waiting=state["keep_waiting"],
-            ),
+            ClaimJob(claim_id=claim_id, assignment=state["assignment"]),
         )
         for claim_id in state["claims"]
     ]
@@ -66,14 +70,10 @@ def fan_out(state: Dispatch) -> list[Send]:
 
 def work_claim(state: ClaimJob) -> dict[str, Any]:
     """Work one claim, and once more if it failed and went back to the queue."""
-    claim_id, run_id, keep_waiting = (
-        state["claim_id"],
-        state["run_id"],
-        state["keep_waiting"],
-    )
-    lines = [harness.work(claim_id, run_id, keep_waiting)]
+    claim_id, assignment = state["claim_id"], state["assignment"]
+    lines = [harness.work(claim_id, assignment)]
     if api.claim(claim_id)["status"] == "waiting":
-        lines.append(harness.work(claim_id, run_id, keep_waiting))
+        lines.append(harness.work(claim_id, assignment))
     return {"results": lines}
 
 

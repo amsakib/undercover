@@ -99,3 +99,22 @@ class PayoutRequest(BaseModel):
     benefit: Benefit
     lines: list[Line]
     paid_by_others: float = Field(ge=0)
+
+
+class Objectives(BaseModel):
+    accuracy: float = Field(ge=0, le=1)
+    grade: float = Field(ge=0, le=3)
+
+
+class Margins(Objectives):
+    cost_per_claim: float = Field(ge=0, le=10)
+    seconds_per_claim: float = Field(ge=0, le=10)
+
+
+class PlatformSettings(BaseModel):
+    approval_limit: float = Field(gt=0)
+    objectives: Objectives
+    noise: Margins
+    tolerance: Margins
+    spending_limit: float = Field(gt=0)
+    agents_at_once: Concurrency

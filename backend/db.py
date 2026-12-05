@@ -7,7 +7,6 @@ search path, so each query is written once for both databases.
 import os
 import threading
 from collections.abc import Iterator
-from datetime import UTC, datetime
 from functools import cache
 from pathlib import Path
 from typing import Annotated, Any
@@ -122,8 +121,3 @@ def fetch(conn: Connection, table: Table, value: str) -> Any:
 def setting(conn: Connection, key: str) -> Any:
     """Read one stored setting."""
     return conn.scalar(select(settings.c.data).where(settings.c.key == key))
-
-
-def now() -> str:
-    """Return the current time in UTC as ISO 8601."""
-    return datetime.now(UTC).isoformat(timespec="seconds")

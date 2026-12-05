@@ -2,11 +2,12 @@ import { useEffect, useState } from "react";
 import { api, type Handler } from "./api";
 import { onSessionChange, signOut } from "./auth";
 import { HandlerContext } from "./handler";
+import { SettingsPage } from "./SettingsPage";
 import { SignInPage } from "./SignInPage";
 import { ClaimPage } from "./ClaimPage";
+import { ConfigurationPage } from "./ConfigurationPage";
 import { EvaluationPage } from "./EvaluationPage";
 import { ScoreboardPage } from "./ScoreboardPage";
-import { InstructionsPage } from "./InstructionsPage";
 import { QueuePage } from "./QueuePage";
 
 function useHash(): string {
@@ -30,7 +31,8 @@ function Page({ hash }: Readonly<{ hash: string }>) {
   if (evaluation)
     return <EvaluationPage key={evaluation[1]} runId={Number(evaluation[1])} />;
   if (hash === "#/scoreboard") return <ScoreboardPage />;
-  if (hash === "#/instructions") return <InstructionsPage />;
+  if (hash === "#/configuration") return <ConfigurationPage />;
+  if (hash === "#/settings") return <SettingsPage />;
   return <QueuePage />;
 }
 
@@ -84,7 +86,8 @@ export function App() {
         <nav>
           <a href="#/">Queue</a>
           <a href="#/scoreboard">Scoreboard</a>
-          <a href="#/instructions">Instructions</a>
+          <a href="#/configuration">Configuration</a>
+          <a href="#/settings">Settings</a>
         </nav>
         <div className="signed-in">
           <span>
