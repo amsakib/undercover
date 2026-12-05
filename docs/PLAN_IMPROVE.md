@@ -325,14 +325,14 @@ Success criteria (every test on a stub model, a stub judge and an `InMemorySaver
 
 Success criteria:
 
-- [ ] Vitest: each stage shows as the brief lists it, with 1, 2 or 3 of 3 for the evaluations, and the page keeps its layout as it polls
-- [ ] Vitest: a change waiting for approval shows the reason, the model and effort before and after and the instructions' diff; approving and rejecting each open the confirmation dialog first; a rejection needs a reason
-- [ ] Vitest: for Marcus, start, stop, approve and reject are disabled with the reason
-- [ ] Vitest: the rounds list newest first with the scores before and after, the verdict and why, who decided what and when, and the cost; the chart draws a point for the accuracy and the grade of each version tried; the recipe's versions open to their diffs
-- [ ] Vitest: an empty page (no rounds yet) says how to start one; a failed load says what to do next
-- [ ] Playwright: Dana starts a round, which reaches the stand-in on port 8003 with her handler id; a round and a proposal played out through the API show the diff, and her approval after the confirmation reaches the stand-in as an approval from her
-- [ ] With `.env` moved out of the way, `npm run check` passes
-- [ ] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
+- [x] Vitest: each stage shows as the brief lists it, with 1, 2 or 3 of 3 for the evaluations, and the page keeps its layout as it polls
+- [x] Vitest: a change waiting for approval shows the reason, the model and effort before and after and the instructions' diff; approving and rejecting each open the confirmation dialog first; a rejection needs a reason
+- [x] Vitest: for Marcus, start, stop, approve and reject are disabled with the reason
+- [x] Vitest: the rounds list newest first with the scores before and after, the verdict and why, who decided what and when, and the cost; the chart draws a point for the accuracy and the grade of each version tried; the recipe's versions open to their diffs
+- [x] Vitest: an empty page (no rounds yet) says how to start one; a failed load says what to do next
+- [x] Playwright: Dana starts a round, which reaches the stand-in on port 8003 with her handler id; a round and a proposal played out through the API show the diff, and her approval after the confirmation reaches the stand-in as an approval from her
+- [x] With `.env` moved out of the way, `npm run check` passes
+- [x] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
 
 ## Phase 6: The look of the whole dashboard
 

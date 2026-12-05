@@ -703,3 +703,155 @@ legend {
   align-items: center;
   gap: 0.75rem;
 }
+
+.stepper {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.5rem;
+  list-style: none;
+  margin: 0.75rem 0 1rem;
+  padding: 0;
+  counter-reset: step;
+}
+
+.stepper li {
+  min-height: 4.5rem;
+  padding: 0.5rem 0.6rem;
+  border-radius: 8px;
+  background: var(--subtle);
+  color: var(--muted);
+  font-size: 0.85rem;
+  line-height: 1.3;
+  counter-increment: step;
+}
+
+.stepper li::before {
+  content: counter(step);
+  display: block;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-weight: 700;
+}
+
+.stepper .step-done {
+  color: var(--ink);
+}
+
+.stepper .step-done::before {
+  content: "✓";
+  color: var(--accent-text);
+}
+
+.stepper .step-here {
+  background: var(--cerulean);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.rounds {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.round {
+  padding: 1rem;
+  border-radius: 8px;
+  background: var(--subtle);
+}
+
+.round h3 {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.round-facts {
+  display: grid;
+  grid-template-columns: 11rem 1fr;
+  gap: 0.25rem 1rem;
+}
+
+.decisions {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
+.chart {
+  margin: 0;
+}
+
+.chart svg[role="img"] {
+  width: 100%;
+  max-width: 720px;
+  height: auto;
+  display: block;
+}
+
+.chart text {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 11px;
+  fill: var(--muted);
+}
+
+.chart-grid line {
+  stroke: var(--subtle);
+}
+
+.chart-point circle,
+.chart-point rect,
+.chart-legend circle {
+  fill: var(--sea-mist);
+}
+
+.chart-point.status-current circle,
+.chart-point.status-current rect,
+.chart-legend .status-current circle {
+  fill: var(--sea-green);
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+
+.chart-point.status-kept circle,
+.chart-point.status-kept rect,
+.chart-legend .status-kept circle {
+  fill: var(--cerulean);
+}
+
+.chart-point.status-rolled_back circle,
+.chart-point.status-rolled_back rect,
+.chart-legend .status-rolled_back circle {
+  fill: var(--raspberry);
+}
+
+.chart-point.status-tried circle,
+.chart-point.status-tried rect {
+  fill: var(--marigold);
+}
+
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-top: 0.5rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.chart-legend .legend-shape {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+
+.field textarea {
+  width: 100%;
+  font: inherit;
+  padding: 0.5rem;
+  border-radius: 6px;
+  border: 1px solid var(--sea-mist);
+  background: var(--panel);
+  color: var(--ink);
+}

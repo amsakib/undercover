@@ -1,10 +1,11 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 
 export function ConfirmDialog({
   open,
   title,
   confirm,
   danger = false,
+  disabled = false,
   onConfirm,
   onCancel,
   children,
@@ -13,11 +14,13 @@ export function ConfirmDialog({
   title: string;
   confirm: string;
   danger?: boolean;
+  disabled?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
   children: ReactNode;
 }>) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
 
   useEffect(() => {
     const element = dialog.current;
@@ -30,13 +33,13 @@ export function ConfirmDialog({
     <dialog
       ref={dialog}
       className="confirm"
-      aria-labelledby="confirm-title"
+      aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault();
         onCancel();
       }}
     >
-      <h2 id="confirm-title">{title}</h2>
+      <h2 id={titleId}>{title}</h2>
       <div className="confirm-body">{children}</div>
       <div className="actions">
         <button type="button" className="secondary" onClick={onCancel}>
@@ -45,6 +48,7 @@ export function ConfirmDialog({
         <button
           type="button"
           className={danger ? "danger" : undefined}
+          disabled={disabled}
           onClick={onConfirm}
         >
           {confirm}

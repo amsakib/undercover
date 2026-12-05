@@ -263,6 +263,80 @@ export interface SettingsRecord {
   changes: SettingsChange[];
 }
 
+export type RoundStage =
+  | "first_evaluations"
+  | "improver_working"
+  | "awaiting_change"
+  | "evaluating"
+  | "verdict"
+  | "awaiting_recipe"
+  | "finished"
+  | "stopped";
+
+export interface ChangeProposal {
+  kind: "change";
+  instructions: string;
+  model: string;
+  reasoning_effort: string;
+  reason: string;
+  before: { model: string; reasoning_effort: string };
+  diff: DiffLine[];
+}
+
+export interface RecipeProposal {
+  kind: "recipe";
+  recipe: string;
+  reason: string;
+  diff: DiffLine[];
+}
+
+export interface RoundDecision {
+  decision_id: number;
+  kind: "change" | "recipe";
+  decision: "approved" | "rejected";
+  reason: string;
+  decided_by: string;
+  decided_by_name: string | null;
+  decided_at: string;
+}
+
+export interface Round {
+  round_id: number;
+  recipe_version: number;
+  settings: PlatformSettings;
+  stage: RoundStage;
+  progress: number;
+  version_tried: number | null;
+  reason: string | null;
+  before: Measures | null;
+  after: Measures | null;
+  verdict: "kept" | "rolled_back" | null;
+  why: string | null;
+  proposal: ChangeProposal | RecipeProposal | null;
+  started_by: string;
+  started_by_name: string | null;
+  started_at: string;
+  finished_at: string | null;
+  decisions: RoundDecision[];
+  cost: number;
+}
+
+export interface Recipe {
+  version: number;
+  text: string;
+  reason: string;
+  proposed_by: string;
+  approved_by: string | null;
+  approved_by_name: string | null;
+  approved_at: string | null;
+  created_at: string;
+  round_id: number | null;
+}
+
+export interface RecipeDetail extends Recipe {
+  diff: DiffLine[];
+}
+
 export const POLL_MS = 2000;
 
 async function signedIn(): Promise<Record<string, string>> {
@@ -316,4 +390,14 @@ export const api = {
     request<Evaluation>(`/api/evaluations/${String(id)}`),
   startEvaluation: (start: EvaluationStart) =>
     post<{ status: string }>("/api/evaluations/start", start),
+  rounds: () => request<Round[]>("/api/rounds"),
+  startRound: () => post<{ status: string }>("/api/rounds/start", {}),
+  stopRound: (id: number) => post<Round>(`/api/rounds/${String(id)}/stop`, {}),
+  approve: (id: number) =>
+    post<{ status: string }>(`/api/rounds/${String(id)}/approve`, {}),
+  reject: (id: number, reason: string) =>
+    post<{ status: string }>(`/api/rounds/${String(id)}/reject`, { reason }),
+  recipes: () => request<Recipe[]>("/api/recipes"),
+  recipe: (version: number) =>
+    request<RecipeDetail>(`/api/recipes/${String(version)}`),
 };
