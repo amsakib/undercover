@@ -185,7 +185,7 @@ table {
 th,
 td {
   text-align: left;
-  padding: 0.5rem 0.6rem 0.5rem 0;
+  padding: 0.5rem 0.6rem;
   vertical-align: top;
 }
 
@@ -206,6 +206,10 @@ tbody tr + tr td {
 .num {
   text-align: right;
   white-space: nowrap;
+}
+
+th.num {
+  white-space: normal;
 }
 
 td.mono,
@@ -353,7 +357,7 @@ button {
   font: inherit;
   padding: 0.45rem 0.75rem;
   border-radius: 8px;
-  border: 1px solid var(--subtle);
+  border: 1px solid color-mix(in srgb, var(--ink) 35%, transparent);
   background: var(--panel);
   color: var(--ink);
 }
@@ -383,7 +387,7 @@ button:disabled {
 
 .kpis {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
   gap: 1rem;
   list-style: none;
   margin: 0;
@@ -396,28 +400,38 @@ button:disabled {
   gap: 0.25rem;
   background: var(--panel);
   border-radius: 12px;
-  border-top: 4px solid var(--sea-mist);
   padding: 1rem 1.25rem;
+  --kpi-color: var(--sea-mist);
+}
+
+.kpi[class*=" kpi-"] .kpi-label::before {
+  content: "";
+  display: inline-block;
+  width: 0.6rem;
+  height: 0.6rem;
+  margin-right: 0.4rem;
+  border-radius: 50%;
+  background: var(--kpi-color);
 }
 
 .kpi-waiting {
-  border-top-color: var(--marigold);
+  --kpi-color: var(--marigold);
 }
 
 .kpi-in_progress {
-  border-top-color: var(--cerulean);
+  --kpi-color: var(--cerulean);
 }
 
 .kpi-awaiting_signoff {
-  border-top-color: var(--coral);
+  --kpi-color: var(--coral);
 }
 
 .kpi-needs_handler {
-  border-top-color: var(--raspberry);
+  --kpi-color: var(--raspberry);
 }
 
 .kpi-decided {
-  border-top-color: var(--sea-green);
+  --kpi-color: var(--sea-green);
 }
 
 .kpi-value {
@@ -773,7 +787,6 @@ legend {
 
 .chart svg[role="img"] {
   width: 100%;
-  max-width: 720px;
   height: auto;
   display: block;
 }
@@ -852,4 +865,32 @@ legend {
 
 .heading-with-badge h3 {
   margin: 0;
+}
+
+th:first-child,
+td:first-child {
+  padding-left: 0;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.decision-amount {
+  display: inline-block;
+  min-width: 6.5rem;
+  text-align: right;
+}
+
+.kpi-value {
+  font-size: clamp(1.25rem, 2vw, 1.75rem);
+  overflow-wrap: anywhere;
+}
+
+.stepper .step-done {
+  background: color-mix(in srgb, var(--sea-green) 18%, var(--panel));
+}
+
+.stepper .step-done::before {
+  content: "✓ Done";
 }

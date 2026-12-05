@@ -78,6 +78,7 @@ function round(changes: Partial<Round> = {}): Round {
     finished_at: null,
     decisions: [],
     cost: 0.1234,
+    evaluation_sets: ["evaluation", "held_out", "held_out"],
     ...changes,
   };
 }

@@ -18,7 +18,7 @@ function stepLabel(round: Round, step: (typeof STEPS)[number]): string {
   if (step.stages.includes("stopped") && round.stage === "stopped")
     return "Stopped";
   if (!step.counted || !step.stages.includes(round.stage)) return step.label;
-  return `${step.label} ${String(round.progress)} of 3`;
+  return `${step.label} ${String(round.progress)} of ${String(round.evaluation_sets.length)}`;
 }
 
 export function Stepper({ round }: Readonly<{ round: Round }>) {

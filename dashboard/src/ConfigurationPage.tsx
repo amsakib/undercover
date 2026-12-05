@@ -21,8 +21,8 @@ function Scores({ row }: Readonly<{ row: VersionRow }>) {
     );
   return (
     <>
-      <td className="num">{percent(held.accuracy)}</td>
-      <td className="num">{grade(held.grade)}</td>
+      <td className="num mono">{percent(held.accuracy)}</td>
+      <td className="num mono">{grade(held.grade)}</td>
       <td className="num mono">{cost(held.cost_per_claim)}</td>
       <td className="num mono">{duration(held.seconds_per_claim)}</td>
     </>

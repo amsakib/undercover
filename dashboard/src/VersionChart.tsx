@@ -2,7 +2,7 @@ import type { VersionRow, VersionStatus } from "./api";
 import { percent } from "./format";
 import { grade } from "./measures";
 
-const WIDTH = 720;
+const WIDTH = 1040;
 const HEIGHT = 240;
 const LEFT = 56;
 const RIGHT = 56;

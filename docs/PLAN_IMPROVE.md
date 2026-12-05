@@ -350,17 +350,14 @@ Success criteria:
 
 ## Phase 7: Checked live, and the documents
 
-On Supabase with `npm run dev` and the default model (with `MODEL_NAME` and `MODEL_REQUESTS_PER_MINUTE` out of `.env`; see the student's choices). One `npm run seed` first, then only these runs. The browser steps use the Playwright MCP server, signing in with `HANDLER_PASSWORD`.
+On Supabase with `npm run dev` and the free model in `MODEL_NAME` (see the student's choices): the claim agent runs on the free model, and Jev, the one paid model, grades evaluations. One `npm run seed` first, then only these runs. As the brief says for free models, the two rounds aren't run live; the improver is checked by its tests on stub models, and the Improvement page in the browser on the end-to-end stand-ins. The browser steps use Claude in Chrome. Sign-in to the live app goes to the hosted Supabase project, so the student signs in there by hand; checks that need only the dashboard use the end-to-end stand-ins on localhost.
 
-- [ ] Signed in as Dana Whitfield, run two rounds from the Improvement page: reject the first proposal with a reason, approve the next one, and approve the rest. Each round shows on the page as it happens (first evaluations, the improver working, waiting for approval, evaluations 1 to 3 of 3, the verdict, the recipe waiting, finished)
-- [ ] Afterwards the rounds show the scores before and after, the verdict and the cost; the Configuration page shows the versions and their diffs; the recipe's versions show theirs
-- [ ] Through Langfuse's API, each round's improver traces are found in one session, `improvement-round-<id>`
-- [ ] Report how far version 1's two held-out runs differed on accuracy, the grade, cost per claim and time per claim, beside the noise and tolerance
-- [ ] Start a dispatch at N=25 on the current version, which records that version
-- [ ] Signed in as Marcus Oyelaran, a payout waiting for sign-off can't be signed off and the settings can't be changed, with the reason shown and the backend refusing; signed in as Dana Whitfield, the same payout is signed off and paid
-- [ ] Screenshots of every page in light and dark mode; a fresh subagent reviews them once, as a senior product designer would, against `docs/BRAND.md` and point 8 of the brief, and what it finds is fixed
-- [ ] Report what the live checks spent, from the records and from the OpenRouter key's usage; on GPT-6 Luna, under $1
-- [ ] `docs/SPEC.md` (the approval limit as a setting; the improver reading the evaluation set's decisions and reasons, the claim agent never seeing them and nothing in the agent reading the held-out set's; sign-in; the improver; what the team needs to see), `docs/TECH_STACK.md` (sign-in, versions, the judge, the improver, `connections.py`, settings), `docs/PROCESS.md` (rounds as live runs, `HANDLER_PASSWORD` for browser checks), `docs/CODE_STANDARDS.md` (rules 7 and 13 for the improver and its client, `connections.py` and the dashboard's Supabase client; rule 8 for `improver_api.py` and `auth.ts`), `docs/STATUS.md` (what's built, how to run it, what was checked live) and `data/README.md` (`improvement.json`, `models.json`, the handlers) describe the product as it now is
-- [ ] `npm run dev` starts everything on Windows too: every script a `uv run` command or a `.mjs` file
-- [ ] With `.env` moved out of the way, `npm run check` passes; the whole change is reviewed once more against `docs/CODE_STANDARDS.md`
-- [ ] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
+- [x] Start a dispatch at N=25 on the current version, which records that version and the free model at `default`
+- [x] A tiny held-out evaluation on the free model is graded by Jev, with the grade and the judge's cost on the Scoreboard
+- [x] Signed in as Marcus Oyelaran, a payout waiting for sign-off can't be signed off and the settings can't be changed, with the reason shown and the backend refusing; signed in as Dana Whitfield, the same payout is signed off and paid
+- [x] Screenshots of every page in light and dark mode; a fresh subagent reviews them once, as a senior product designer would, against `docs/BRAND.md` and point 8 of the brief, and what it finds is fixed
+- [x] Report what the live checks spent, from the records and from the OpenRouter key's usage
+- [x] `docs/SPEC.md` (the approval limit as a setting; the improver reading the evaluation set's decisions and reasons, the claim agent never seeing them and nothing in the agent reading the held-out set's; sign-in; the improver; what the team needs to see), `docs/TECH_STACK.md` (sign-in, versions, the judge, the improver, `connections.py`, settings), `docs/PROCESS.md` (rounds as live runs, signing in for browser checks), `docs/CODE_STANDARDS.md` (rules 7 and 13 for the improver and its client, `connections.py` and the dashboard's Supabase client; rule 8 for `improver_api.py` and `auth.ts`), `docs/STATUS.md` (what's built, how to run it, what was checked live, and that the rounds weren't run live on the free model) and `data/README.md` (`improvement.json`, `models.json`, the handlers) describe the product as it now is
+- [x] `npm run dev` starts everything on Windows too: every script a `uv run` command, an `npx` command or a `.mjs` file
+- [x] With `.env` moved out of the way, `npm run check` passes; the whole change is reviewed once more against `docs/CODE_STANDARDS.md`
+- [x] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
