@@ -7,6 +7,7 @@ import { SignInPage } from "./SignInPage";
 import { ClaimPage } from "./ClaimPage";
 import { ConfigurationPage } from "./ConfigurationPage";
 import { EvaluationPage } from "./EvaluationPage";
+import { ImprovementPage } from "./ImprovementPage";
 import { ScoreboardPage } from "./ScoreboardPage";
 import { QueuePage } from "./QueuePage";
 
@@ -31,6 +32,7 @@ function Page({ hash }: Readonly<{ hash: string }>) {
   if (evaluation)
     return <EvaluationPage key={evaluation[1]} runId={Number(evaluation[1])} />;
   if (hash === "#/scoreboard") return <ScoreboardPage />;
+  if (hash === "#/improvement") return <ImprovementPage />;
   if (hash === "#/configuration") return <ConfigurationPage />;
   if (hash === "#/settings") return <SettingsPage />;
   return <QueuePage />;
@@ -86,6 +88,7 @@ export function App() {
         <nav>
           <a href="#/">Queue</a>
           <a href="#/scoreboard">Scoreboard</a>
+          <a href="#/improvement">Improvement</a>
           <a href="#/configuration">Configuration</a>
           <a href="#/settings">Settings</a>
         </nav>
