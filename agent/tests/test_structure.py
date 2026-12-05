@@ -1,6 +1,7 @@
 """Guards on how the agent is put together, from docs/CODE_STANDARDS.md."""
 
 import ast
+import re
 from pathlib import Path
 
 AGENT = Path(__file__).parent.parent
@@ -23,14 +24,16 @@ def imports(path):
     }
 
 
-def test_only_api_talks_to_the_backend():
+CLIENTS = {"api.py", "improver_api.py"}
+
+
+def test_only_the_clients_talk_to_the_backend():
     for path in MODULES:
-        if path.name != "api.py":
+        if path.name not in CLIENTS:
             text = path.read_text()
             assert "httpx" not in text, path
-            for line in text.splitlines():
-                if '"/' in line:
-                    assert line.startswith("@app."), (path, line)
+            routes = re.sub(r"@app\.\w+\([^)]*\)", "", text)
+            assert '"/' not in routes, path
 
 
 def test_modules_depend_in_one_direction():
@@ -41,8 +44,36 @@ def test_modules_depend_in_one_direction():
         "harness.py": {"api", "connections", "tools"},
         "dispatcher.py": {"api", "harness"},
         "__main__.py": {"api", "harness"},
-        "service.py": {"api", "connections", "harness", "dispatcher"},
+        "improver_api.py": {"api"},
+        "improver.py": {
+            "api",
+            "connections",
+            "dispatcher",
+            "harness",
+            "improver_api",
+        },
+        "service.py": {"api", "connections", "harness", "dispatcher", "improver"},
     }
     assert {p.name for p in MODULES} == set(allowed)
     for path in MODULES:
         assert imports(path) <= allowed[path.name], path
+
+
+def test_only_the_improver_uses_its_client():
+    for path in MODULES:
+        if path.name != "improver.py":
+            assert "improver_api" not in imports(path), path
+    assert "httpx" not in (AGENT / "improver_api.py").read_text()
+
+
+def test_the_agent_cant_read_the_scoreboard():
+    """The claim agent's client has no way to an evaluation's scores, a round, the
+    improver's results, the judge's grades or the handlers' decisions."""
+    text = (AGENT / "api.py").read_text()
+    calls = re.findall(r'request\(\s*"(\w+)",\s*f?"([^"]*)"', text)
+    for method, path in calls:
+        for word in ("round", "result", "grade", "answer", "recipe", "settings"):
+            assert word not in path, path
+        if "evaluation" in path:
+            assert (method, path) == ("POST", "/evaluations"), path
+    assert ("GET", "/claims/{claim_id}") in calls

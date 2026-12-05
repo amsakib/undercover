@@ -11,8 +11,9 @@ from backend.auth import Approver
 from backend.business_settings import approval_limit
 from backend.clock import now
 from backend.db import DB
+from backend.round_records import spending
 from backend.schemas import ClaimStart, Decision, Payment, Release, Step
-from backend.tables import claims, customers, decisions, payments, steps
+from backend.tables import claims, customers, decisions, payments, runs, steps
 
 MAX_ATTEMPTS = 2
 
@@ -48,6 +49,23 @@ def add_step(conn: Connection, claim_id: str, kind: str, text: str) -> None:
     conn.execute(
         insert(steps).values(claim_id=claim_id, kind=kind, text=text, at=now())
     )
+
+
+def refuse_for_a_round_that_cant_go_on(conn: Connection, claim_id: str) -> None:
+    """A 409 for a claim of a round's evaluation once the round is stopped or has
+    spent its limit, so no new claim starts in it."""
+    round_id = conn.scalar(
+        select(runs.c.round_id)
+        .join(claims, claims.c.evaluation_id == runs.c.run_id)
+        .where(claims.c.claim_id == claim_id)
+    )
+    if round_id is None:
+        return
+    found = spending(conn, round_id)
+    if found["stopped"]:
+        raise HTTPException(409, f"Round {round_id} was stopped")
+    if found["left"] <= 0:
+        raise HTTPException(409, f"Round {round_id} has spent its limit")
 
 
 @router.get("", operation_id="list_claims")
@@ -137,6 +155,7 @@ def get_claim(claim_id: str, conn: DB) -> dict[str, Any]:
 def start_claim(claim_id: str, start: ClaimStart, conn: DB) -> dict[str, Any]:
     """Start work on a waiting claim on a new thread of the agent's."""
     require_status(conn, claim_id, "waiting")
+    refuse_for_a_round_that_cant_go_on(conn, claim_id)
     set_claim(conn, claim_id, status="in_progress", thread_id=start.thread_id)
     conn.commit()
     return get_claim(claim_id, conn)

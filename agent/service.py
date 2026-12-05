@@ -1,12 +1,15 @@
-"""The UnderCover Agent's service: starts dispatches and evaluations, and picks
-claims back up after a sign-off.
+"""The UnderCover Agent's service: starts dispatches, evaluations and rounds of
+improvement, carries a round on with a handler's decision, and picks claims back
+up after a sign-off.
 
 `npm run dev` starts it on port 8002 beside the backend and the dashboard. The
-backend calls it to start a run, which it works in the background on a worker of
-its own, one run at a time; and once a handler's sign-off is saved, which it
-works on a second worker, so a sign-off is paid within seconds even during a
-dispatch. On startup it marks any run left running as stopped and carries on
-with any claim signed off while it was down.
+backend calls it to start work, which it does in the background on a worker of
+its own, one thing at a time: a dispatch, an evaluation, or a stretch of a
+round's work, whose evaluations are part of it. A refusal says what is running.
+A sign-off is worked on a second worker, so it is paid within seconds even during
+a dispatch. On startup it marks any run or round left working as stopped, and
+carries on with any claim signed off while it was down; a round waiting for a
+handler stays waiting, to carry on from its saved progress.
 """
 
 import logging
@@ -16,12 +19,12 @@ from collections.abc import AsyncIterator, Callable
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from agent import api, connections, dispatcher, harness
+from agent import api, connections, dispatcher, harness, improver
 
 BACKEND_WAIT_SECONDS = 30
 
@@ -30,12 +33,14 @@ logger = logging.getLogger("uvicorn.error")
 
 @dataclass
 class Workers:
-    """The service's two workers, the lock held while a run is going, and the
-    claims being resumed after a sign-off, which a dispatch skips."""
+    """The service's two workers, the lock held while something is running and
+    what holds it, and the claims being resumed after a sign-off, which a
+    dispatch skips."""
 
     runs: ThreadPoolExecutor = field(default_factory=lambda: ThreadPoolExecutor(1))
     resumes: ThreadPoolExecutor = field(default_factory=lambda: ThreadPoolExecutor(1))
     running: threading.Lock = field(default_factory=threading.Lock)
+    holder: str = ""
     resuming: set[str] = field(default_factory=set)
 
 
@@ -46,6 +51,16 @@ class DispatchStart(BaseModel):
 class EvaluationStart(DispatchStart):
     eval_set: str
     tiny: bool
+
+
+class RoundStart(BaseModel):
+    handler_id: str
+
+
+class ProposalDecision(BaseModel):
+    decision: Literal["approve", "reject"]
+    reason: str
+    handler_id: str
 
 
 def current_model_settings() -> dict[str, str]:
@@ -65,39 +80,51 @@ def resume(workers: Workers, claim_id: str) -> None:
 
 
 def start_up(workers: Workers) -> None:
-    """Once the backend answers, mark any run left running as stopped and carry on
-    with the claims signed off while the service was down."""
+    """Once the backend answers, mark any run or round left working as stopped and
+    carry on with the claims signed off while the service was down."""
     for _ in range(BACKEND_WAIT_SECONDS):
         if api.backend_up():
             break
         time.sleep(1)
     api.stop_runs()
+    improver.stop_working_rounds()
     for claim in harness.signed_off():
         resume(workers, claim["claim_id"])
 
 
-def work_run(workers: Workers, create: Callable[[], dict[str, Any]]) -> None:
-    """Create a run through the backend and work it, then let the next one start.
+def take(workers: Workers, holder: str) -> None:
+    """Take the one-at-a-time lock for something, or refuse, saying what holds it."""
+    if not workers.running.acquire(blocking=False):
+        raise HTTPException(409, f"{workers.holder} is running")
+    workers.holder = holder
 
-    A run that ends with an error is marked as stopped.
+
+def hold(workers: Workers, work: Callable[[], Any]) -> None:
+    """Do a piece of work holding the lock, then let the next one start.
+
+    Work that ends with an error is logged, and any run left running is marked as
+    stopped.
     """
     try:
-        run = create()
-        logger.info("Run %s started", run["run_id"])
-        dispatcher.dispatch(run, set(workers.resuming))
-        logger.info("Run %s finished", run["run_id"])
+        work()
+        logger.info("%s finished", workers.holder)
     except Exception:
-        logger.exception("The run stopped with an error")
+        logger.exception("%s stopped with an error", workers.holder)
     finally:
         api.stop_runs()
         workers.running.release()
 
 
-def begin(workers: Workers, create: Callable[[], dict[str, Any]]) -> None:
-    """Start a run in the background, or refuse while one is going."""
-    if not workers.running.acquire(blocking=False):
-        raise HTTPException(409, "A dispatch or evaluation is already running")
-    workers.runs.submit(work_run, workers, create)
+def begin(workers: Workers, holder: str, work: Callable[[], Any]) -> None:
+    """Start a piece of work in the background, or refuse while another runs."""
+    take(workers, holder)
+    workers.runs.submit(hold, workers, work)
+
+
+def work_run(workers: Workers, create: Callable[[], dict[str, Any]]) -> None:
+    """Create a run through the backend and work it."""
+    run = create()
+    dispatcher.dispatch(run, set(workers.resuming))
 
 
 @asynccontextmanager
@@ -124,25 +151,63 @@ def health() -> dict[str, str]:
 
 @app.post("/dispatches", status_code=202, operation_id="start_dispatch")
 def start_dispatch(start: DispatchStart, request: Request) -> dict[str, str]:
-    """Start a dispatch with N claim agents at once; refused while a run is going."""
-    begin(
-        request.app.state.workers,
-        lambda: api.create_dispatch(
+    """Start a dispatch with N claim agents at once; refused while something runs."""
+    workers = request.app.state.workers
+
+    def create() -> dict[str, Any]:
+        return api.create_dispatch(
             {"concurrency": start.concurrency, **current_model_settings()}
-        ),
-    )
+        )
+
+    begin(workers, "A dispatch", lambda: work_run(workers, create))
     return {"status": "accepted"}
 
 
 @app.post("/evaluations", status_code=202, operation_id="start_evaluation")
 def start_evaluation(start: EvaluationStart, request: Request) -> dict[str, str]:
     """Start an evaluation of a labelled set with N claim agents at once; refused
-    while a run is going."""
+    while something runs."""
+    workers = request.app.state.workers
+
+    def create() -> dict[str, Any]:
+        return api.create_evaluation({**start.model_dump(), **current_model_settings()})
+
+    begin(workers, "An evaluation", lambda: work_run(workers, create))
+    return {"status": "accepted"}
+
+
+@app.post("/rounds", status_code=202, operation_id="start_round")
+def start_round(start: RoundStart, request: Request) -> dict[str, str]:
+    """Start a round of improvement for a handler; refused while something runs."""
     begin(
         request.app.state.workers,
-        lambda: api.create_evaluation(
-            {**start.model_dump(), **current_model_settings()}
-        ),
+        "A round of improvement",
+        lambda: improver.start_round(start.handler_id),
+    )
+    return {"status": "accepted"}
+
+
+@app.post(
+    "/rounds/{round_id}/decisions", status_code=202, operation_id="decide_proposal"
+)
+def decide_proposal(
+    round_id: int, decision: ProposalDecision, request: Request
+) -> dict[str, str]:
+    """Record a handler's decision on a round's proposal and carry the round on;
+    refused while something runs."""
+    workers = request.app.state.workers
+    take(workers, f"Round {round_id}")
+    try:
+        improver.record_decision(
+            round_id, decision.decision, decision.reason, decision.handler_id
+        )
+    except api.Refused as refusal:
+        workers.running.release()
+        raise HTTPException(409, str(refusal)) from refusal
+    workers.runs.submit(
+        hold,
+        workers,
+        lambda: improver.resume(round_id, decision.decision, decision.reason),
     )
     return {"status": "accepted"}
 
