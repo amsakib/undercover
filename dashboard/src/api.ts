@@ -319,6 +319,7 @@ export interface Round {
   finished_at: string | null;
   decisions: RoundDecision[];
   cost: number;
+  evaluation_sets: EvalSet[];
 }
 
 export interface Recipe {

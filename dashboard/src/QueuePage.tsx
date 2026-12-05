@@ -97,7 +97,7 @@ export function QueuePage() {
                     {claim.decision ? (
                       <span className="decision-cell">
                         <DecisionBadge decision={claim.decision.decision} />
-                        <span className="mono">
+                        <span className="mono decision-amount">
                           {money(claim.decision.payout)}
                         </span>
                       </span>

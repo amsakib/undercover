@@ -4,11 +4,13 @@ The data behind UnderCover Travel Insurance, a fictional insurer. Everything her
 
 ## The insurer's systems
 
-- `company.json`: company settings, including the $1,000 payout approval limit.
+- `company.json`: company settings, including the $1,000 payout approval limit, which the seed makes one of the platform's settings, changed afterwards on the Settings page.
 - `plans.json`: the three plans (Economy, Premium, First) with their limits, waiting periods and deductibles, and the three add-ons.
 - `policies.json`: one policy per trip, with the plan, the add-ons, the purchase date, the trip and the travelers.
 - `customers.json`: contact details and claim history, with the date and a one line summary of each earlier claim. This is personal data.
-- `handlers.json`: the claims handlers.
+- `handlers.json`: the claims handlers, each with the email they sign in with and whether they can sign off payouts over the limit. Only Dana Whitfield can, so only she can sign off those payouts, change the settings and run rounds of improvement.
+- `improvement.json`: the settings for rounds of improvement, as the team's lab set them: the objectives on the held-out set, the noise and tolerance of each measure, the spending limit for each round and how many claim agents work an evaluation at once. The seed makes them platform settings with the approval limit.
+- `models.json`: the models the improver may choose for the claim agent, each with its reasoning efforts and its price per million input and output tokens.
 - `claims.json`: the claims queue, twenty-five claims. Each has the customer's story, the items claimed and the supporting documents as text.
 
 ## The documents

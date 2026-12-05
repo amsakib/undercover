@@ -61,12 +61,12 @@ function StartEvaluation() {
 function EvaluationRow({ run }: Readonly<{ run: EvaluationRun }>) {
   return (
     <tr>
-      <td>
+      <td className="nowrap">
         <a href={`#/scoreboard/${String(run.run_id)}`}>
           Evaluation {run.run_id}
         </a>
       </td>
-      <td>
+      <td className="nowrap">
         {EVAL_SET_LABELS[run.eval_set]}
         {run.tiny && " (tiny)"}
       </td>

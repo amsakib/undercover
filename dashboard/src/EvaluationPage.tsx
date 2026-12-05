@@ -109,15 +109,13 @@ export function EvaluationPage({ runId }: Readonly<{ runId: number }>) {
 
   return (
     <>
+      <a href="#/scoreboard">Back to the scoreboard</a>
       <PageHeader
         title={`Evaluation ${String(run.run_id)}`}
         purpose={`${EVAL_SET_LABELS[run.eval_set]}${run.tiny ? " (tiny)" : ""} · ${String(run.concurrency)} at once · ${run.model} ${run.reasoning_effort}`}
       >
         <RunBadge status={run.status} />
       </PageHeader>
-      <p>
-        <a href="#/scoreboard">Back to the scoreboard</a>
-      </p>
       <ul className="kpis" aria-label="Measures">
         {MEASURES.map(({ key, label }) => (
           <li key={key} className="kpi">

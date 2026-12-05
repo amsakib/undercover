@@ -225,6 +225,7 @@ def round_record(conn: Connection, round_id: int) -> dict[str, Any]:
         "started_by_name": names.get(row["started_by"]),
         "decisions": decisions_of(conn, round_id),
         "cost": spent(conn, round_id),
+        "evaluation_sets": [s for s, n in RUNS_NEEDED.items() for _ in range(n)],
     }
 
 

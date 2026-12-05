@@ -39,7 +39,6 @@ EFFORT = "medium"
 MAX_MODEL_CALLS = 40
 INSTRUCTIONS = Path(__file__).parent / "instructions" / "improver.md"
 BEGIN = "Please carry out one round of your recipe."
-EVALUATIONS = ("evaluation", "held_out", "held_out")
 PROPOSALS = {"propose_change": "change", "propose_recipe": "recipe"}
 
 
@@ -56,7 +55,7 @@ def round_of(runtime: ToolRuntime[RoundContext]) -> int:
 
 
 def evaluate(
-    round_id: int, version: int, stage: str, eval_sets: tuple[str, ...]
+    found: dict[str, Any], version: int, stage: str, eval_sets: list[str]
 ) -> str | None:
     """Run a version's evaluations for a round one at a time, recording the stage
     and progress, and return the backend's refusal if it refuses one. Once the
@@ -65,8 +64,9 @@ def evaluate(
     Each evaluation's dispatcher runs in a fresh context, since a graph compiled
     without a checkpointer otherwise saves into its caller's thread.
     """
+    round_id = found["round_id"]
     configuration = api.version(version)
-    done = len(EVALUATIONS) - len(eval_sets)
+    done = len(found["evaluation_sets"]) - len(eval_sets)
     for number, eval_set in enumerate(eval_sets, start=done + 1):
         if stopped(round_id):
             return None
@@ -137,7 +137,7 @@ def run_evaluation(runtime: ToolRuntime[RoundContext]) -> str:
     version = found["version_tried"]
     if version is None or found["verdict"] is not None:
         return "There's no new version to evaluate. Propose a change first."
-    refusal = evaluate(round_id, version, "evaluating", EVALUATIONS)
+    refusal = evaluate(found, version, "evaluating", found["evaluation_sets"])
     if stopped(round_id):
         return "A handler stopped this round."
     decided = improver_api.record_verdict(round_id)
@@ -267,11 +267,9 @@ def start_round(handler_id: str) -> None:
     the improver."""
     found = improver_api.create_round(handler_id)
     round_id = found["round_id"]
-    needed = tuple(found["evaluations_needed"])
+    needed = found["evaluations_needed"]
     if needed:
-        refusal = evaluate(
-            round_id, found["current_version"], "first_evaluations", needed
-        )
+        refusal = evaluate(found, found["current_version"], "first_evaluations", needed)
         if refusal or stopped(round_id):
             improver_api.finish_round(round_id)
             return
