@@ -58,6 +58,7 @@ decisions = Table(
     Column("decided_at", Text),
     Column("signed_off_by", Text),
     Column("signed_off_at", Text),
+    Column("approval_limit", Float),
 )
 payments = Table(
     "payments",
@@ -105,6 +106,8 @@ runs = Table(
     Column("tiny", Boolean),
     Column("model", Text),
     Column("reasoning_effort", Text),
+    Column("version", Integer),
+    Column("round_id", Integer),
     Column("started_at", Text),
     Column("finished_at", Text),
 )
@@ -146,4 +149,40 @@ work_periods = Table(
     Column("started_at", Text),
     Column("finished_at", Text),
     Column("seconds", Float),
+)
+versions = Table(
+    "versions",
+    metadata,
+    Column("version", Integer, primary_key=True, autoincrement=False),
+    Column("instructions", Text),
+    Column("model", Text),
+    Column("reasoning_effort", Text),
+    Column("reason", Text),
+    Column("proposed_by", Text),
+    Column("approved_by", Text),
+    Column("approved_at", Text),
+    Column("created_at", Text),
+    Column("round_id", Integer),
+    Column("status", Text),
+)
+recipes = Table(
+    "recipes",
+    metadata,
+    Column("version", Integer, primary_key=True, autoincrement=False),
+    Column("text", Text),
+    Column("reason", Text),
+    Column("proposed_by", Text),
+    Column("approved_by", Text),
+    Column("approved_at", Text),
+    Column("created_at", Text),
+    Column("round_id", Integer),
+)
+settings_changes = Table(
+    "settings_changes",
+    metadata,
+    Column("change_id", Integer, primary_key=True, autoincrement=True),
+    Column("changed_by", Text),
+    Column("changed_at", Text),
+    Column("before", JSON),
+    Column("after", JSON),
 )

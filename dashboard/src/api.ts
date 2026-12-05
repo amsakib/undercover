@@ -175,7 +175,79 @@ export interface RunSettings {
   default_concurrency: number;
 }
 
-export type InstructionsName = "claim";
+export interface DiffLine {
+  kind: "same" | "added" | "removed" | "folded";
+  text: string;
+}
+
+export type VersionStatus = "current" | "kept" | "rolled_back" | "tried";
+
+export interface SetScores {
+  runs: number;
+  measures: (Measures & { grade?: number | null }) | null;
+}
+
+export interface Version {
+  version: number;
+  instructions: string;
+  model: string;
+  reasoning_effort: string;
+  reason: string;
+  proposed_by: string;
+  approved_by: string | null;
+  approved_by_name: string | null;
+  approved_at: string | null;
+  created_at: string;
+  round_id: number | null;
+  status: VersionStatus;
+}
+
+export interface VersionRow extends Version {
+  scores: Record<EvalSet, SetScores>;
+}
+
+export interface Configuration {
+  current: number;
+  versions: VersionRow[];
+}
+
+export interface VersionDetail extends Version {
+  before: { model: string; reasoning_effort: string } | null;
+  diff: DiffLine[];
+}
+
+export type MeasureName =
+  "accuracy" | "grade" | "cost_per_claim" | "seconds_per_claim";
+
+export interface PlatformSettings {
+  approval_limit: number;
+  objectives: { accuracy: number; grade: number };
+  noise: Record<MeasureName, number>;
+  tolerance: Record<MeasureName, number>;
+  spending_limit: number;
+  agents_at_once: number;
+}
+
+export interface ModelAllowed {
+  model: string;
+  reasoning_efforts: string[];
+  input_price: number;
+  output_price: number;
+}
+
+export interface SettingsChange {
+  changed_by: string;
+  changed_by_name: string | null;
+  changed_at: string;
+  before: PlatformSettings;
+  after: PlatformSettings;
+}
+
+export interface SettingsRecord {
+  settings: PlatformSettings;
+  models_allowed: ModelAllowed[];
+  changes: SettingsChange[];
+}
 
 export const POLL_MS = 2000;
 
@@ -215,8 +287,12 @@ export const api = {
   policy: (id: string) => request<Policy>(`/api/policies/${id}`),
   steps: (id: string) => request<Step[]>(`/api/claims/${id}/steps`),
   me: () => request<Handler>("/api/me"),
-  instructions: (name: InstructionsName) =>
-    request<{ text: string }>(`/api/instructions/${name}`),
+  configuration: () => request<Configuration>("/api/configuration"),
+  version: (version: number) =>
+    request<VersionDetail>(`/api/configuration/versions/${String(version)}`),
+  settings: () => request<SettingsRecord>("/api/settings"),
+  changeSettings: (settings: PlatformSettings) =>
+    post<SettingsRecord>("/api/settings", settings),
   signOff: (id: string) => post<Claim>(`/api/claims/${id}/sign-off`, {}),
   runSettings: () => request<RunSettings>("/api/runs/settings"),
   startDispatch: (concurrency: number) =>

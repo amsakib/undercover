@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 from langchain_core.exceptions import ModelRateLimitError
 
 from agent import api, dispatcher, harness, service
-from agent.tests.stubs import claim, decision, declines, stub, work
+from agent.tests.stubs import claim, decision, declines, on_model, stub, work
 
 
 def held(claim_id):
@@ -22,7 +22,7 @@ def sign_off(claim_id):
 def test_resume_pays_a_signed_off_claim_once(monkeypatch):
     held("CLM-1004")
     sign_off("CLM-1004")
-    monkeypatch.setattr(harness, "model", stub)
+    on_model(monkeypatch, stub)
     with TestClient(service.app) as client:
         response = client.post("/claims/CLM-1004/resume")
         assert response.status_code == 202
@@ -34,7 +34,7 @@ def test_resume_pays_a_signed_off_claim_once(monkeypatch):
 
 def test_resume_leaves_a_claim_waiting_for_sign_off(monkeypatch):
     held("CLM-1004")
-    monkeypatch.setattr(harness, "model", stub)
+    on_model(monkeypatch, stub)
     with TestClient(service.app) as client:
         assert client.post("/claims/CLM-1004/resume").status_code == 202
     assert claim("CLM-1004")["status"] == "awaiting_signoff"
@@ -46,7 +46,7 @@ def test_startup_stops_a_running_run_then_picks_up_a_signed_off_claim(monkeypatc
     )
     held("CLM-1004")
     sign_off("CLM-1004")
-    monkeypatch.setattr(harness, "model", stub)
+    on_model(monkeypatch, stub)
     with TestClient(service.app) as client:
         assert client.get("/health").json() == {"status": "ok"}
     assert api.run(run["run_id"])["status"] == "stopped"
@@ -62,7 +62,7 @@ def test_startup_waits_for_the_backend(monkeypatch):
 
 
 def test_a_rate_limit_is_logged(monkeypatch, caplog):
-    def limited(claim_id, run_id, keep_waiting):
+    def limited(claim_id, assignment):
         raise ModelRateLimitError("429 Too Many Requests")
 
     monkeypatch.setattr(harness, "work", limited)
@@ -73,14 +73,15 @@ def test_a_rate_limit_is_logged(monkeypatch, caplog):
 
 
 def test_a_dispatch_starts_at_once_and_works_the_queue(monkeypatch):
-    monkeypatch.setattr(harness, "model", declines)
+    on_model(monkeypatch, declines)
     with TestClient(service.app) as client:
         response = client.post("/dispatches", json={"concurrency": 5})
         assert response.status_code == 202
     run = api.request("GET", "/dispatches/latest")
     assert run["status"] == "finished"
     assert run["concurrency"] == 5
-    assert run["model"] == harness.model_settings()["model"]
+    assert run["model"] == "openai/gpt-6-luna"
+    assert run["version"] == 1
     assert run["summary"]["declined"] == 25
     assert {c["status"] for c in api.claims()} == {"decided"}
 
@@ -127,9 +128,9 @@ def test_a_dispatch_skips_a_claim_being_resumed(monkeypatch):
     worked = []
     real_work = harness.work
 
-    def recording(claim_id, run_id, keep_waiting, llm=None):
-        worked.append((claim_id, run_id))
-        return real_work(claim_id, run_id, keep_waiting, llm or declines())
+    def recording(claim_id, assignment, llm=None):
+        worked.append((claim_id, assignment.run_id))
+        return real_work(claim_id, assignment, llm or declines())
 
     monkeypatch.setattr(harness, "work", recording)
     monkeypatch.setattr(service, "start_up", lambda workers: None)

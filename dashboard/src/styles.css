@@ -14,6 +14,10 @@
   --subtle: #e3eaec;
   --link: #0b6e8f;
   --accent-text: #038a67;
+  --added: rgb(6 214 160 / 16%);
+  --removed: rgb(239 71 111 / 14%);
+  --warning-text: #8a5a00;
+  --danger-text: #b3123a;
 
   color-scheme: light;
   font-family: "Instrument Sans", system-ui, sans-serif;
@@ -23,18 +27,20 @@
   background: var(--page);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --page: #04232e;
-    --panel: #000000;
-    --ink: var(--sea-mist);
-    --muted: #8fa9b1;
-    --subtle: #0d3340;
-    --link: #6cc6e3;
-    --accent-text: #5ee8c2;
+:root[data-theme="dark"] {
+  --page: #04232e;
+  --panel: #000000;
+  --ink: var(--sea-mist);
+  --muted: #8fa9b1;
+  --subtle: #0d3340;
+  --link: #6cc6e3;
+  --accent-text: #5ee8c2;
+  --added: rgb(6 214 160 / 18%);
+  --removed: rgb(239 71 111 / 22%);
+  --warning-text: #ffd685;
+  --danger-text: #ff8fa8;
 
-    color-scheme: dark;
-  }
+  color-scheme: dark;
 }
 
 * {
@@ -465,4 +471,235 @@ tr.miss td:first-child {
 .reason {
   min-width: 16rem;
   font-size: 0.85rem;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.page-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.page-header h1 {
+  margin: 0 0 0.25rem;
+}
+
+.page-header p {
+  margin: 0;
+  max-width: 60rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+button.secondary {
+  background: transparent;
+  border-color: var(--sea-mist);
+  color: var(--ink);
+}
+
+button.danger {
+  background: var(--raspberry);
+  border-color: var(--raspberry);
+  color: #ffffff;
+}
+
+.tone-green {
+  background: var(--sea-green);
+}
+
+.tone-yellow {
+  background: var(--marigold);
+}
+
+.tone-orange {
+  background: var(--coral);
+}
+
+.tone-blue {
+  background: var(--cerulean);
+  color: #ffffff;
+}
+
+.tone-red {
+  background: var(--raspberry);
+  color: #ffffff;
+}
+
+.tone-grey {
+  background: var(--sea-mist);
+}
+
+dialog.confirm {
+  max-width: 32rem;
+  border: none;
+  border-radius: 12px;
+  padding: 1.5rem;
+  background: var(--panel);
+  color: var(--ink);
+}
+
+dialog.confirm::backdrop {
+  background: rgb(7 59 76 / 55%);
+}
+
+.confirm-body {
+  margin-bottom: 1rem;
+}
+
+dialog.confirm .actions {
+  justify-content: flex-end;
+}
+
+.diff {
+  margin: 0.75rem 0 0;
+}
+
+.diff-lines {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0.5rem 0;
+  border-radius: 8px;
+  background: var(--subtle);
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.8rem;
+  line-height: 1.6;
+  max-height: 32rem;
+  overflow: auto;
+}
+
+.diff-lines li {
+  display: flex;
+  gap: 0.75rem;
+  padding: 0 0.75rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.diff-sign {
+  flex: none;
+  width: 1ch;
+  font-weight: 700;
+}
+
+.diff-added {
+  background: var(--added);
+}
+
+.diff-removed {
+  background: var(--removed);
+}
+
+.diff-added .diff-sign {
+  color: var(--accent-text);
+}
+
+.diff-removed .diff-sign {
+  color: var(--danger-text);
+}
+
+.diff-folded {
+  color: var(--muted);
+  font-style: italic;
+}
+
+.notice {
+  color: var(--warning-text);
+  font-weight: 600;
+}
+
+fieldset {
+  border: none;
+  padding: 0;
+  margin: 0 0 1.25rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: 0.75rem 1.5rem;
+}
+
+legend {
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+  padding: 0;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.field-input {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.field-input input {
+  width: 8rem;
+  text-align: right;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+}
+
+.field-input .muted {
+  font-size: 0.85rem;
+}
+
+.segmented {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+}
+
+.segmented label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.changes {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.signin {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+}
+
+.signin-form {
+  width: min(24rem, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.signin-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.signin-form h1 {
+  margin: 0.5rem 0 0;
+}
+
+.signed-in {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
 }

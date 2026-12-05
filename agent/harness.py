@@ -10,6 +10,7 @@ the dispatcher, the command line and the agent's service all call it.
 import contextvars
 import json
 from collections.abc import Callable, Iterator
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Annotated, Any, TypedDict
 from uuid import uuid4
@@ -35,8 +36,6 @@ from langgraph.types import Command, RetryPolicy, interrupt
 from agent import api, connections
 from agent.tools import CLAIM_TOOLS, ClaimContext
 
-DEFAULT_MODEL = "openai/gpt-6-luna"
-DEFAULT_EFFORT = "low"
 MAX_MODEL_CALLS = 30
 RETRIES = 2
 RETRY_DELAY = 2.0
@@ -64,15 +63,32 @@ class ClaimState(TypedDict):
     decision: dict[str, Any]
 
 
-def model_settings() -> dict[str, str]:
-    """The model the claim agent uses and its reasoning effort, as a run records
-    them."""
-    return connections.model_settings(DEFAULT_MODEL, DEFAULT_EFFORT)
+@dataclass(frozen=True)
+class Assignment:
+    """What a claim agent works to: its run and round, if any, whether a claim
+    that stops for a sign-off keeps waiting, and the configuration's version."""
+
+    run_id: int | None
+    round_id: int | None
+    keep_waiting: bool
+    version: dict[str, str]
+
+    def tags(self) -> list[str]:
+        """The run and round to tag the claim's trace with."""
+        found = [] if self.run_id is None else [f"run-{self.run_id}"]
+        return found + ([] if self.round_id is None else [f"round-{self.round_id}"])
 
 
-def model() -> BaseChatModel:
-    """The claim agent's model."""
-    return connections.chat_model(DEFAULT_MODEL, DEFAULT_EFFORT)
+def current_assignment() -> Assignment:
+    """Work a claim outside any run, on the current version, keeping it waiting
+    for a sign-off."""
+    return Assignment(None, None, True, api.current_version())
+
+
+def model_settings(version: dict[str, str]) -> dict[str, str]:
+    """The model and reasoning effort a version actually runs with, as a run
+    records them."""
+    return connections.model_settings(version["model"], version["reasoning_effort"])
 
 
 def new_thread(claim_id: str) -> str:
@@ -80,12 +96,11 @@ def new_thread(claim_id: str) -> str:
     return f"{claim_id}-{uuid4().hex[:8]}"
 
 
-def thread_config(thread_id: str, run_id: int | None = None) -> RunnableConfig:
+def thread_config(thread_id: str, tags: tuple[str, ...] = ()) -> RunnableConfig:
     """The config for one run of a claim's thread, traced in its session and
-    tagged with its run."""
-    tags = [] if run_id is None else [f"run-{run_id}"]
+    tagged with its run and round."""
     return {
-        **connections.traced(thread_id, tags),
+        **connections.traced(thread_id, list(tags)),
         "configurable": {"thread_id": thread_id},
     }
 
@@ -179,16 +194,17 @@ def pay(state: ClaimState) -> dict[str, Any]:
     return {"status": claim["status"]}
 
 
-def claim_graph(llm: BaseChatModel) -> ClaimGraph:
-    """Build the claim agent's graph, saving its progress after every step."""
+def claim_graph(llm: BaseChatModel, instructions: str) -> ClaimGraph:
+    """Build the claim agent's graph on its instructions, saving its progress
+    after every step."""
     model_with_tools = llm.bind_tools(CLAIM_TOOLS)
-    instructions = SystemMessage(api.instructions("claim"))
+    system = SystemMessage(instructions)
 
     def agent(state: ClaimState, runtime: Runtime[ClaimContext]) -> dict[str, Any]:
         """Call the model with the conversation so far, recording its cost."""
         if state["model_calls"] >= MAX_MODEL_CALLS:
             raise ModelCallLimitExceeded(f"over {MAX_MODEL_CALLS} model calls")
-        reply = model_with_tools.invoke([instructions, *state["messages"]])
+        reply = model_with_tools.invoke([system, *state["messages"]])
         record_model_call(runtime.context, reply)
         return {"messages": [reply], "model_calls": state["model_calls"] + 1}
 
@@ -238,7 +254,11 @@ def node_steps(node: str, update: Any) -> Iterator[tuple[str, str]]:
 
 
 def run_graph(
-    graph: ClaimGraph, context: ClaimContext, thread_id: str, inputs: Any
+    graph: ClaimGraph,
+    assignment: Assignment,
+    claim_id: str,
+    thread_id: str,
+    inputs: Any,
 ) -> None:
     """Run a claim's thread until it ends or waits, recording every step and the
     time it worked as one work period.
@@ -248,13 +268,15 @@ def run_graph(
     ends the period, and the resume is a period of its own.
     """
     started = clock()
+    context = ClaimContext(claim_id, assignment.run_id)
+    config = thread_config(thread_id, tuple(assignment.tags()))
     try:
-        contextvars.Context().run(stream, graph, context, thread_id, inputs)
+        contextvars.Context().run(stream, graph, context, config, inputs)
     finally:
         api.record_work_period(
-            context.claim_id,
+            claim_id,
             {
-                "run_id": context.run_id,
+                "run_id": assignment.run_id,
                 "started_at": started.isoformat(),
                 "finished_at": clock().isoformat(),
             },
@@ -262,13 +284,13 @@ def run_graph(
 
 
 def stream(
-    graph: ClaimGraph, context: ClaimContext, thread_id: str, inputs: Any
+    graph: ClaimGraph, context: ClaimContext, config: RunnableConfig, inputs: Any
 ) -> None:
     """Stream a claim's thread, recording every step."""
     claim_id = context.claim_id
     for update in graph.stream(
         inputs,
-        thread_config(thread_id, context.run_id),
+        config,
         context=context,
         stream_mode="updates",
         durability="sync",
@@ -367,12 +389,9 @@ def carry_on_input(graph: ClaimGraph, claim: dict[str, Any]) -> Any:
 
 
 def work(
-    claim_id: str,
-    run_id: int | None,
-    keep_waiting: bool,
-    llm: BaseChatModel | None = None,
+    claim_id: str, assignment: Assignment, llm: BaseChatModel | None = None
 ) -> str:
-    """Work one claim in a run, or in none, and report back in one line.
+    """Work one claim to its assignment and report back in one line.
 
     A claim in progress carries on as the same attempt; a waiting claim starts
     on a new thread. With keep_waiting False, a claim that stops to wait for a
@@ -381,9 +400,13 @@ def work(
     claim = api.claim(claim_id)
     if claim["status"] not in ("waiting", "in_progress"):
         return f"{claim_id} is {claim['status']}, so there is nothing to work on"
+    version = assignment.version
 
     def start() -> None:
-        graph = claim_graph(llm or model())
+        model = llm or connections.chat_model(
+            version["model"], version["reasoning_effort"]
+        )
+        graph = claim_graph(model, version["instructions"])
         if claim["status"] == "waiting":
             thread_id = new_thread(claim_id)
             api.start_claim(claim_id, thread_id)
@@ -391,8 +414,9 @@ def work(
         else:
             thread_id = claim["thread_id"]
             inputs = carry_on_input(graph, claim)
-        run_graph(graph, ClaimContext(claim_id, run_id), thread_id, inputs)
-        if not keep_waiting and graph.get_state(thread_config(thread_id)).interrupts:
+        run_graph(graph, assignment, claim_id, thread_id, inputs)
+        waiting = graph.get_state(thread_config(thread_id)).interrupts
+        if not assignment.keep_waiting and waiting:
             connections.checkpointer().delete_thread(thread_id)
 
     return attempt(claim_id, start)

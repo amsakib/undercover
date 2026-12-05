@@ -8,7 +8,6 @@ import {
 import { afterEach, expect, it, vi } from "vitest";
 import type { Claim, Step } from "./api";
 import { ClaimPage } from "./ClaimPage";
-import { InstructionsPage } from "./InstructionsPage";
 import { CLAIM, DANA, MARCUS, mockApi, POLICY, renderAs } from "./testApi";
 
 afterEach(() => {
@@ -162,24 +161,4 @@ it("says when the sign-off fails", async () => {
   expect(
     await screen.findByText(/The sign-off did not go through/),
   ).toBeDefined();
-});
-
-it("shows the claim agent's instructions read only", async () => {
-  mockApi({
-    "GET /api/instructions/claim": {
-      text: "# UnderCover Agent\n\nDecide claims.",
-    },
-  });
-  render(<InstructionsPage />);
-  expect(await screen.findByText(/Decide claims\./)).toBeDefined();
-  expect(screen.getAllByRole("heading").map((h) => h.textContent)).toEqual([
-    "Agent instructions",
-    "Working a claim",
-  ]);
-  expect(
-    screen.getByRole("heading", { name: "Working a claim" }),
-  ).toBeDefined();
-  expect(screen.getByText("Read only")).toBeDefined();
-  expect(screen.queryByRole("textbox")).toBeNull();
-  expect(screen.queryByRole("button")).toBeNull();
 });

@@ -7,7 +7,7 @@ from typing import Any
 from fastapi import HTTPException
 from sqlalchemy import Connection, func, insert, select
 
-from backend.db import now
+from backend.clock import now
 from backend.tables import (
     claims,
     decisions,

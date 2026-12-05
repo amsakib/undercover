@@ -4,24 +4,28 @@ from fastapi import FastAPI
 
 from backend.routers import (
     claims,
+    configuration,
     documents,
     evaluations,
     handlers,
     payouts,
     reference,
     runs,
+    settings,
     usage,
 )
 
 app = FastAPI(title="UnderCover")
 for module in (
     claims,
+    configuration,
     documents,
     evaluations,
     handlers,
     payouts,
     reference,
     runs,
+    settings,
     usage,
 ):
     app.include_router(module.router)

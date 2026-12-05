@@ -6,7 +6,7 @@ import threading
 from fastapi.testclient import TestClient
 
 from agent import api, connections, dispatcher, harness, service
-from agent.tests.stubs import claim, decision, declines, stub
+from agent.tests.stubs import claim, decision, declines, on_model, stub
 
 SETTINGS = {"model": "stub", "reasoning_effort": "none"}
 
@@ -18,7 +18,7 @@ def new_evaluation(eval_set="evaluation", tiny=False, concurrency=25):
 
 
 def test_an_evaluation_leaves_the_queue_as_it_was(monkeypatch):
-    monkeypatch.setattr(harness, "model", declines)
+    on_model(monkeypatch, declines)
     before = api.claims()
     run = new_evaluation()
     finished = dispatcher.dispatch(run, set())
@@ -35,7 +35,7 @@ def test_an_evaluation_leaves_the_queue_as_it_was(monkeypatch):
 
 
 def test_an_approval_held_for_sign_off_counts_as_finished(monkeypatch):
-    monkeypatch.setattr(harness, "model", lambda: stub(decision("approve", 1250)))
+    on_model(monkeypatch, lambda: stub(decision("approve", 1250)))
     run = new_evaluation("held_out", tiny=True, concurrency=5)
     finished = dispatcher.dispatch(run, set())
     held = claim(finished["claims"][0]["claim_id"])
@@ -61,7 +61,7 @@ def test_the_service_runs_an_evaluation_and_refuses_a_dispatch_meanwhile(
             release.wait(5)
         return declines()
 
-    monkeypatch.setattr(harness, "model", slow_declines)
+    on_model(monkeypatch, slow_declines)
     monkeypatch.setattr(service, "start_up", lambda workers: None)
     with TestClient(service.app) as client:
         body = {"concurrency": 5, "eval_set": "held_out", "tiny": True}

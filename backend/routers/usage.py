@@ -3,7 +3,8 @@
 from fastapi import APIRouter
 from sqlalchemy import insert
 
-from backend.db import DB, fetch, now
+from backend.clock import now
+from backend.db import DB, fetch
 from backend.schemas import ModelCall, WorkPeriod
 from backend.tables import claims, model_calls, work_periods
 

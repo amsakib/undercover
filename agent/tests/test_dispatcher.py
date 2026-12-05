@@ -12,7 +12,16 @@ from langgraph.checkpoint.postgres import PostgresSaver
 
 from agent import __main__ as cli
 from agent import api, connections, dispatcher, harness
-from agent.tests.stubs import StubModel, call, claim, decision, declines, steps, stub
+from agent.tests.stubs import (
+    StubModel,
+    assignment,
+    call,
+    claim,
+    decision,
+    declines,
+    steps,
+    stub,
+)
 
 SETTINGS = {"model": "stub", "reasoning_effort": "none"}
 real_work = harness.work
@@ -36,10 +45,10 @@ def scripted(monkeypatch, models):
     """Give each claim the next of its scripted models, and the rest declines."""
     scripts = {claim_id: iter(found) for claim_id, found in models.items()}
 
-    def work(claim_id, run_id, keep_waiting):
+    def work(claim_id, assignment):
         script = scripts.get(claim_id)
         llm = next(script) if script else declines()
-        return real_work(claim_id, run_id, keep_waiting, llm)
+        return real_work(claim_id, assignment, llm)
 
     monkeypatch.setattr(harness, "work", work)
 
@@ -57,7 +66,7 @@ def test_never_more_than_n_claims_at_once(monkeypatch, concurrency):
     lock = threading.Lock()
     working, most, worked = [0], [0], []
 
-    def stand_in(claim_id, run_id, keep_waiting):
+    def stand_in(claim_id, assignment):
         with lock:
             working[0] += 1
             most[0] = max(most[0], working[0])
@@ -83,7 +92,7 @@ def test_never_more_than_n_claims_at_once(monkeypatch, concurrency):
 
 def test_list_claims_skips_the_claims_being_resumed():
     run = new_dispatch()
-    state = {"run_id": run["run_id"], "skip": ["CLM-1001"]}
+    state = {"run_id": run["run_id"], "skip": ["CLM-1001"], "keep_waiting": True}
     claims = dispatcher.list_claims(state)["claims"]  # type: ignore[arg-type]
     assert "CLM-1001" not in claims
     assert len(claims) == 24
@@ -194,7 +203,7 @@ def test_a_dispatch_leaves_a_claim_waiting_for_sign_off(monkeypatch):
     finished = dispatcher.dispatch(run, only(run, ["CLM-1003"]))
     held = claim("CLM-1003")
     assert held["status"] == "awaiting_signoff"
-    graph = harness.claim_graph(stub())
+    graph = harness.claim_graph(stub(), "")
     assert graph.get_state(harness.thread_config(held["thread_id"])).interrupts
     assert finished["summary"]["awaiting_signoff"] == [
         {"claim_id": "CLM-1003", "payout": 1250}
@@ -222,7 +231,9 @@ def test_without_a_database_every_run_shares_one_saver():
 
 def test_the_command_line_carries_on_then_works_one_claim(monkeypatch, capsys):
     with pytest.raises(KeyboardInterrupt):
-        real_work("CLM-1002", None, True, stub(call("get_claim"), KeyboardInterrupt()))
+        real_work(
+            "CLM-1002", assignment(), stub(call("get_claim"), KeyboardInterrupt())
+        )
     scripted(monkeypatch, {})
     cli.cli(["CLM-1001"])
     assert capsys.readouterr().out.splitlines() == [

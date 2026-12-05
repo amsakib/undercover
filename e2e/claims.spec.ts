@@ -102,19 +102,3 @@ test("Marcus can't sign off a payout over the limit", async ({
     page.getByText(/sign off payouts over the limit can do this/),
   ).toBeVisible();
 });
-
-test("the agent's instructions are shown read only", async ({ page }) => {
-  await signIn(page, DANA, "/");
-  await page.getByRole("link", { name: "Instructions" }).click();
-  await expect(
-    page.getByRole("heading", { name: "Agent instructions" }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("heading", { name: "Running the queue" }),
-  ).toHaveCount(0);
-  await expect(
-    page.getByRole("heading", { name: "Working a claim" }),
-  ).toBeVisible();
-  await expect(page.getByText(/You are the UnderCover Agent/)).toHaveCount(1);
-  await expect(page.getByRole("textbox")).toHaveCount(0);
-});

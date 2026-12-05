@@ -2,6 +2,7 @@
 
 from fastapi import APIRouter
 
+from backend.business_settings import approval_limit
 from backend.db import DB, fetch, setting
 from backend.payout import Payout, Rules, work_out_payout
 from backend.schemas import PayoutRequest
@@ -24,7 +25,7 @@ def payout(claim_id: str, request: PayoutRequest, conn: DB) -> Payout:
         ],
         deductible_applies_to=setting(conn, "deductible_applies_to"),
         meals_per_traveler_per_day=company["meal_allowance_without_receipts"]["amount"],
-        approval_limit=company["payout_approval_limit"],
+        approval_limit=approval_limit(conn),
     )
     return work_out_payout(
         policy, rules, request.benefit, request.lines, request.paid_by_others

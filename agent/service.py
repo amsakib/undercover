@@ -48,11 +48,16 @@ class EvaluationStart(DispatchStart):
     tiny: bool
 
 
+def current_model_settings() -> dict[str, str]:
+    """The model and effort the current version runs with, for a run to record."""
+    return harness.model_settings(api.current_version())
+
+
 def resume(workers: Workers, claim_id: str) -> None:
     """Carry on with one claim and log where it ended up."""
     workers.resuming.add(claim_id)
     try:
-        logger.info(harness.work(claim_id, None, True))
+        logger.info(harness.work(claim_id, harness.current_assignment()))
     except harness.PASSED_ON as error:
         logger.warning("%s stays in progress: %s", claim_id, error)
     finally:
@@ -120,8 +125,12 @@ def health() -> dict[str, str]:
 @app.post("/dispatches", status_code=202, operation_id="start_dispatch")
 def start_dispatch(start: DispatchStart, request: Request) -> dict[str, str]:
     """Start a dispatch with N claim agents at once; refused while a run is going."""
-    settings = {"concurrency": start.concurrency, **harness.model_settings()}
-    begin(request.app.state.workers, lambda: api.create_dispatch(settings))
+    begin(
+        request.app.state.workers,
+        lambda: api.create_dispatch(
+            {"concurrency": start.concurrency, **current_model_settings()}
+        ),
+    )
     return {"status": "accepted"}
 
 
@@ -129,8 +138,12 @@ def start_dispatch(start: DispatchStart, request: Request) -> dict[str, str]:
 def start_evaluation(start: EvaluationStart, request: Request) -> dict[str, str]:
     """Start an evaluation of a labelled set with N claim agents at once; refused
     while a run is going."""
-    settings = {**start.model_dump(), **harness.model_settings()}
-    begin(request.app.state.workers, lambda: api.create_evaluation(settings))
+    begin(
+        request.app.state.workers,
+        lambda: api.create_evaluation(
+            {**start.model_dump(), **current_model_settings()}
+        ),
+    )
     return {"status": "accepted"}
 
 

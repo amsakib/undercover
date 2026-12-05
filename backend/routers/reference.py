@@ -1,15 +1,11 @@
-"""The records the agent decides from: policies, claim history, plans and the
-agent's instructions."""
+"""The records the agent decides from: policies, claim history, plans."""
 
-from pathlib import Path
-from typing import Any, Literal
+from typing import Any
 
 from fastapi import APIRouter
 
 from backend.db import DB, fetch, setting
 from backend.tables import customers, plans, policies
-
-INSTRUCTIONS = Path(__file__).parent.parent / "instructions"
 
 router = APIRouter(prefix="/api")
 
@@ -34,9 +30,3 @@ def get_plan(plan: str, conn: DB) -> dict[str, Any]:
         "deductible_applies_to": setting(conn, "deductible_applies_to"),
         "add_ons": setting(conn, "add_ons"),
     }
-
-
-@router.get("/instructions/{name}", operation_id="get_instructions")
-def get_instructions(name: Literal["claim"]) -> dict[str, str]:
-    """Get the claim agent's instructions for working a claim."""
-    return {"text": (INSTRUCTIONS / f"{name}.md").read_text(encoding="utf-8")}

@@ -68,8 +68,12 @@ def search(query: str) -> list[dict[str, str]]:
     return request("GET", "/documents/search", params={"query": query})
 
 
-def instructions(name: Literal["claim"]) -> str:
-    return request("GET", f"/instructions/{name}")["text"]
+def version(number: int) -> dict[str, str]:
+    return request("GET", f"/configuration/versions/{number}/agent")
+
+
+def current_version() -> dict[str, str]:
+    return request("GET", "/configuration/current/agent")
 
 
 def start_claim(claim_id: str, thread_id: str) -> dict[str, Any]:
