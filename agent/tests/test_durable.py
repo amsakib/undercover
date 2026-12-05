@@ -5,7 +5,7 @@ import itertools
 
 import pytest
 
-from agent import api, harness
+from agent import api, connections, harness
 from agent.tests.stubs import (
     StubModel,
     call,
@@ -37,14 +37,17 @@ def stopped_after_two_steps(claim_id):
 
 def test_a_sign_off_resumes_the_claim_and_pays_it_once():
     work("CLM-1001", stub(decision("approve", 1250)))
-    api.request("POST", "/claims/CLM-1001/sign-off", json={"handler_id": "HND-02"})
+    api.request(
+        "POST",
+        "/claims/CLM-1001/sign-off",
+    )
     assert claim("CLM-1001")["status"] == "in_progress"
 
     line = work("CLM-1001", stub())
     assert line == "CLM-1001 approve $1,250.00 decided"
     result = claim("CLM-1001")
     assert result["payment"]["amount"] == 1250
-    assert result["payment"]["signed_off_by"] == "HND-02"
+    assert result["payment"]["signed_off_by"] == "HND-01"
     assert result["payment"]["signed_off_at"] == result["decision"]["signed_off_at"]
 
     again = work("CLM-1001", stub())
@@ -102,7 +105,7 @@ def test_a_claim_that_fails_with_an_error_starts_afresh():
     assert first["status"] == "waiting"
     assert first["attempts"] == 1
     config = harness.thread_config(first["thread_id"])
-    assert harness.checkpointer().get_tuple(config) is None
+    assert connections.checkpointer().get_tuple(config) is None
 
     work("CLM-1001", declines())
     second = claim("CLM-1001")
@@ -123,12 +126,15 @@ def test_an_evaluation_clears_a_held_claims_saved_progress():
     held = claim("CLM-1001")
     assert held["status"] == "awaiting_signoff"
     config = harness.thread_config(held["thread_id"])
-    assert harness.checkpointer().get_tuple(config) is None
+    assert connections.checkpointer().get_tuple(config) is None
 
 
 def test_signed_off_claims_are_the_ones_the_service_picks_up():
     work("CLM-1001", stub(decision("approve", 1250)))
     stopped_after_two_steps("CLM-1002")
-    api.request("POST", "/claims/CLM-1001/sign-off", json={"handler_id": "HND-02"})
+    api.request(
+        "POST",
+        "/claims/CLM-1001/sign-off",
+    )
     assert [c["claim_id"] for c in harness.in_progress()] == ["CLM-1001", "CLM-1002"]
     assert [c["claim_id"] for c in harness.signed_off()] == ["CLM-1001"]

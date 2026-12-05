@@ -1,5 +1,31 @@
+import { render } from "@testing-library/react";
+import { createElement, type ReactElement } from "react";
 import { vi } from "vitest";
-import type { Claim, ClaimRow, Policy, Run } from "./api";
+import type { Claim, ClaimRow, Handler, Policy, Run } from "./api";
+import { HandlerContext } from "./handler";
+
+export const DANA: Handler = {
+  handler_id: "HND-01",
+  name: "Dana Whitfield",
+  role: "Senior Claims Handler",
+  email: "dana.whitfield@undercover.example",
+  can_approve_over_limit: true,
+  approval_refused: null,
+};
+
+export const MARCUS: Handler = {
+  handler_id: "HND-02",
+  name: "Marcus Oyelaran",
+  role: "Claims Handler",
+  email: "marcus.oyelaran@undercover.example",
+  can_approve_over_limit: false,
+  approval_refused:
+    "Only a handler who can sign off payouts over the limit can do this",
+};
+
+export function renderAs(handler: Handler, ui: ReactElement) {
+  return render(createElement(HandlerContext, { value: handler }, ui));
+}
 
 const BASE = {
   claim_id: "CLM-1001",

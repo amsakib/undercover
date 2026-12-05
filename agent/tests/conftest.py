@@ -1,9 +1,10 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from agent import api, harness
-from backend import agent_service
+from agent import api, connections, harness
+from backend import agent_service, auth
 from backend.main import app
+from backend.tests.tokens import Keys, headers
 
 
 @pytest.fixture(autouse=True)
@@ -14,7 +15,9 @@ def fresh_db(tmp_path, monkeypatch):
 @pytest.fixture(autouse=True)
 def local_backend(monkeypatch):
     monkeypatch.setattr(
-        api, "client", TestClient(app, base_url="http://testserver/api")
+        api,
+        "client",
+        TestClient(app, base_url="http://testserver/api", headers=headers()),
     )
 
 
@@ -39,6 +42,11 @@ def resumed(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def fresh_checkpointer():
-    harness.memory.cache_clear()
+    connections.memory.cache_clear()
     yield
-    harness.memory.cache_clear()
+    connections.memory.cache_clear()
+
+
+@pytest.fixture(autouse=True)
+def project_keys(monkeypatch):
+    monkeypatch.setattr(auth, "jwks_client", Keys)

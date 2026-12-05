@@ -30,10 +30,6 @@ class Payment(BaseModel):
     amount: float = Field(gt=0)
 
 
-class SignOff(BaseModel):
-    handler_id: str
-
-
 class ModelCall(BaseModel):
     run_id: int | None
     input_tokens: int = Field(ge=0)

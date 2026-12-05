@@ -3,10 +3,11 @@ stopping a run, and the settings for starting one."""
 
 from typing import Any
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from sqlalchemy import func, select, update
 
 from backend import agent_service
+from backend.auth import signed_in
 from backend.db import DB, now
 from backend.run_records import add_claims, create_run, run_record, run_row
 from backend.schemas import (
@@ -22,7 +23,12 @@ WORKED = ("in_progress", "waiting")
 router = APIRouter(prefix="/api")
 
 
-@router.post("/dispatches/start", status_code=202, operation_id="start_dispatch")
+@router.post(
+    "/dispatches/start",
+    status_code=202,
+    operation_id="start_dispatch",
+    dependencies=[Depends(signed_in)],
+)
 def start_dispatch(start: DispatchStart) -> dict[str, str]:
     """Ask the agent's service to start a dispatch with N claim agents at once."""
     agent_service.start_dispatch(start.concurrency)

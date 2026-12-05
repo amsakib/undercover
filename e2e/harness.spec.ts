@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
-import { queue } from "./helpers";
+import { DANA, queue, signIn } from "./helpers";
 
 async function release(request: APIRequestContext, claimId: string) {
   await request.post(`/api/claims/${claimId}/start`, {
@@ -22,7 +22,7 @@ test("a claim shows the sections the agent read", async ({ page, request }) => {
       data: { kind: "read", text },
     });
   }
-  await page.goto("/#/claims/CLM-1010");
+  await signIn(page, DANA, "/#/claims/CLM-1010");
   const panel = page
     .getByRole("heading", { name: "What the agent read" })
     .locator("..");
@@ -38,7 +38,7 @@ test("a claim that fails twice is left for a handler", async ({
 }) => {
   await release(request, "CLM-1011");
   await release(request, "CLM-1011");
-  await page.goto("/");
+  await signIn(page, DANA, "/");
   await expect(
     queue(page).getByRole("row", { name: /CLM-1011/ }),
   ).toContainText("Left for a handler");

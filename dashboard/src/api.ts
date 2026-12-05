@@ -1,3 +1,5 @@
+import { accessToken } from "./auth";
+
 export type Status =
   "waiting" | "in_progress" | "awaiting_signoff" | "decided" | "needs_handler";
 
@@ -85,6 +87,9 @@ export interface Handler {
   handler_id: string;
   name: string;
   role: string;
+  email: string;
+  can_approve_over_limit: boolean;
+  approval_refused: string | null;
 }
 
 export type RunStatus = "running" | "finished" | "stopped";
@@ -174,8 +179,13 @@ export type InstructionsName = "claim";
 
 export const POLL_MS = 2000;
 
+async function signedIn(): Promise<Record<string, string>> {
+  const token = await accessToken();
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
 async function request<T>(path: string): Promise<T> {
-  const response = await fetch(path);
+  const response = await fetch(path, { headers: await signedIn() });
   if (!response.ok)
     throw new Error(`${path} returned ${String(response.status)}`);
   return (await response.json()) as T;
@@ -184,7 +194,7 @@ async function request<T>(path: string): Promise<T> {
 async function post<T>(path: string, body: unknown): Promise<T> {
   const response = await fetch(path, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...(await signedIn()) },
     body: JSON.stringify(body),
   });
   if (!response.ok) {
@@ -204,11 +214,10 @@ export const api = {
   claim: (id: string) => request<Claim>(`/api/claims/${id}`),
   policy: (id: string) => request<Policy>(`/api/policies/${id}`),
   steps: (id: string) => request<Step[]>(`/api/claims/${id}/steps`),
-  handlers: () => request<Handler[]>("/api/handlers"),
+  me: () => request<Handler>("/api/me"),
   instructions: (name: InstructionsName) =>
     request<{ text: string }>(`/api/instructions/${name}`),
-  signOff: (id: string, handlerId: string) =>
-    post<Claim>(`/api/claims/${id}/sign-off`, { handler_id: handlerId }),
+  signOff: (id: string) => post<Claim>(`/api/claims/${id}/sign-off`, {}),
   runSettings: () => request<RunSettings>("/api/runs/settings"),
   startDispatch: (concurrency: number) =>
     post<{ status: string }>("/api/dispatches/start", { concurrency }),

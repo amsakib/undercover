@@ -105,10 +105,10 @@ def test_payment_over_limit_waits_for_sign_off(client):
 def test_sign_off_records_the_handler_and_waits_for_the_agent(client, resumed):
     decide(client, "CLM-1001", payout=1250.0)
     claim = client.post(
-        "/api/claims/CLM-1001/sign-off", json={"handler_id": "HND-02"}
+        "/api/claims/CLM-1001/sign-off",
     ).json()
     assert claim["status"] == "in_progress"
-    assert claim["decision"]["signed_off_by"] == "HND-02"
+    assert claim["decision"]["signed_off_by"] == "HND-01"
     assert claim["decision"]["signed_off_at"]
     assert claim["payment"] is None
     assert resumed == ["CLM-1001"]
@@ -124,25 +124,29 @@ def test_the_agent_is_told_after_the_sign_off_is_saved(client, monkeypatch):
         ),
     )
     decide(client, "CLM-1001", payout=1250.0)
-    client.post("/api/claims/CLM-1001/sign-off", json={"handler_id": "HND-02"})
+    client.post(
+        "/api/claims/CLM-1001/sign-off",
+    )
     assert seen == ["in_progress"]
 
 
 def test_payment_after_sign_off_records_who_and_when(client):
     decide(client, "CLM-1001", payout=1250.0)
     signed = client.post(
-        "/api/claims/CLM-1001/sign-off", json={"handler_id": "HND-02"}
+        "/api/claims/CLM-1001/sign-off",
     ).json()
     paid = client.post("/api/claims/CLM-1001/payments", json={"amount": 1250.0})
     claim = paid.json()
     assert claim["status"] == "decided"
-    assert claim["payment"]["signed_off_by"] == "HND-02"
+    assert claim["payment"]["signed_off_by"] == "HND-01"
     assert claim["payment"]["signed_off_at"] == signed["decision"]["signed_off_at"]
 
 
 def test_a_signed_off_claim_cannot_be_released(client):
     decide(client, "CLM-1001", payout=1250.0)
-    client.post("/api/claims/CLM-1001/sign-off", json={"handler_id": "HND-02"})
+    client.post(
+        "/api/claims/CLM-1001/sign-off",
+    )
     released = client.post(
         "/api/claims/CLM-1001/release",
         json={"reason": "x"},
@@ -163,17 +167,9 @@ def test_start_stores_the_thread(client):
 def test_sign_off_needs_awaiting_signoff(client):
     decide(client, "CLM-1001", payout=200.0)
     response = client.post(
-        "/api/claims/CLM-1001/sign-off", json={"handler_id": "HND-01"}
+        "/api/claims/CLM-1001/sign-off",
     )
     assert response.status_code == 409
-
-
-def test_sign_off_unknown_handler(client):
-    decide(client, "CLM-1001", payout=1250.0)
-    response = client.post(
-        "/api/claims/CLM-1001/sign-off", json={"handler_id": "HND-99"}
-    )
-    assert response.status_code == 404
 
 
 def test_steps_in_order(client):
@@ -189,7 +185,7 @@ def test_steps_in_order(client):
 def test_every_operation_is_named_and_documented(client):
     paths = client.get("/openapi.json").json()["paths"]
     operations = [op for path in paths.values() for op in path.values()]
-    assert len(operations) == 32
+    assert len(operations) == 33
     for op in operations:
         assert op["operationId"]
         assert op["summary"] or op["description"]

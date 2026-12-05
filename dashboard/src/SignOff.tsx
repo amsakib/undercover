@@ -1,28 +1,27 @@
-import { useEffect, useState } from "react";
-import { api, type Claim, type Handler } from "./api";
+import { useState } from "react";
+import { api, type Claim } from "./api";
 import { money } from "./format";
+import { useHandler } from "./handler";
 
 export function SignOff({
   claim,
   onSigned,
 }: Readonly<{ claim: Claim; onSigned: (claim: Claim) => void }>) {
-  const [handlers, setHandlers] = useState<Handler[]>([]);
-  const [handlerId, setHandlerId] = useState("");
+  const handler = useHandler();
   const [error, setError] = useState("");
-
-  useEffect(() => {
-    void api.handlers().then(setHandlers);
-  }, []);
-
   const payout = claim.decision?.payout ?? 0;
-  const selected = handlerId || (handlers[0]?.handler_id ?? "");
+  const refused = handler?.approval_refused ?? null;
 
   const submit = () => {
     api
-      .signOff(claim.claim_id, selected)
+      .signOff(claim.claim_id)
       .then(onSigned)
-      .catch(() => {
-        setError("The sign-off did not go through. Please try again.");
+      .catch((e: unknown) => {
+        setError(
+          e instanceof Error
+            ? `The sign-off did not go through: ${e.message}`
+            : "The sign-off did not go through. Please try again.",
+        );
       });
   };
 
@@ -34,25 +33,12 @@ export function SignOff({
         it may pay alone. Once a handler signs off, the agent pays it.
       </p>
       <div className="signoff-form">
-        <label>
-          Handler{" "}
-          <select
-            value={selected}
-            onChange={(e) => {
-              setHandlerId(e.target.value);
-            }}
-          >
-            {handlers.map((h) => (
-              <option key={h.handler_id} value={h.handler_id}>
-                {h.name}, {h.role}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button type="button" disabled={!selected} onClick={submit}>
+        <button type="button" disabled={!handler || !!refused} onClick={submit}>
           Sign off {money(payout)}
+          {handler && !refused && ` as ${handler.name}`}
         </button>
       </div>
+      {refused && <p className="muted">{refused}</p>}
       {error && <p className="error">{error}</p>}
     </section>
   );

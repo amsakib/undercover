@@ -3,10 +3,11 @@ scores them against the handlers' decisions from its own records."""
 
 from typing import Any
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import Connection, insert, select
 
 from backend import agent_service
+from backend.auth import signed_in
 from backend.db import DB
 from backend.run_records import add_claims, create_run, run_record
 from backend.schemas import EvalSet, EvaluationCreate, EvaluationStart
@@ -96,7 +97,12 @@ def scored(conn: Connection, run_id: int) -> dict[str, Any]:
     return {**record, "claims": rows, "measures": measures(rows, record["seconds"])}
 
 
-@router.post("/start", status_code=202, operation_id="start_evaluation")
+@router.post(
+    "/start",
+    status_code=202,
+    operation_id="start_evaluation",
+    dependencies=[Depends(signed_in)],
+)
 def start_evaluation(start: EvaluationStart) -> dict[str, str]:
     """Ask the agent's service to start an evaluation with N claim agents at once,
     on a labelled set, whole or only its tiny claims."""

@@ -105,10 +105,16 @@ def seed(conn: Connection) -> None:
     for table, file in [
         (policies, "policies.json"),
         (customers, "customers.json"),
-        (handlers, "handlers.json"),
     ]:
         key = next(iter(table.primary_key)).name
         conn.execute(insert(table), [{key: r[key], "data": r} for r in load(file)])
+    conn.execute(
+        insert(handlers),
+        [
+            {"handler_id": h["handler_id"], "email": h["email"], "data": h}
+            for h in load("handlers.json")
+        ],
+    )
     plan_data = load("plans.json")
     conn.execute(
         insert(plans), [{"plan": p["plan"], "data": p} for p in plan_data["plans"]]

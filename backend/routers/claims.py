@@ -7,9 +7,10 @@ from fastapi import APIRouter, BackgroundTasks, HTTPException
 from sqlalchemy import Connection, Label, Row, Table, insert, select, update
 
 from backend import agent_service
-from backend.db import DB, fetch, now, setting
-from backend.schemas import ClaimStart, Decision, Payment, Release, SignOff, Step
-from backend.tables import claims, customers, decisions, handlers, payments, steps
+from backend.auth import Approver
+from backend.db import DB, now, setting
+from backend.schemas import ClaimStart, Decision, Payment, Release, Step
+from backend.tables import claims, customers, decisions, payments, steps
 
 MAX_ATTEMPTS = 2
 
@@ -246,18 +247,17 @@ def pay_claim(claim_id: str, payment: Payment, conn: DB) -> dict[str, Any]:
 
 @router.post("/{claim_id}/sign-off", operation_id="sign_off")
 def sign_off(
-    claim_id: str, sign: SignOff, conn: DB, background: BackgroundTasks
+    claim_id: str, handler: Approver, conn: DB, background: BackgroundTasks
 ) -> dict[str, Any]:
-    """Sign off an approved payout over the limit, so the agent can pay it; an
-    evaluation's copy is never signed off."""
+    """Sign off an approved payout over the limit as the signed-in handler, so the
+    agent can pay it; an evaluation's copy is never signed off."""
     require_status(conn, claim_id, "awaiting_signoff")
     if get_claim(claim_id, conn)["evaluation_id"] is not None:
         raise HTTPException(409, f"Claim {claim_id} is an evaluation's copy")
-    fetch(conn, handlers, sign.handler_id)
     conn.execute(
         update(decisions)
         .where(decisions.c.claim_id == claim_id)
-        .values(signed_off_by=sign.handler_id, signed_off_at=now())
+        .values(signed_off_by=handler["handler_id"], signed_off_at=now())
     )
     set_claim(conn, claim_id, status="in_progress")
     conn.commit()

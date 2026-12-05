@@ -11,7 +11,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.checkpoint.postgres import PostgresSaver
 
 from agent import __main__ as cli
-from agent import api, dispatcher, harness
+from agent import api, connections, dispatcher, harness
 from agent.tests.stubs import StubModel, call, claim, decision, declines, steps, stub
 
 SETTINGS = {"model": "stub", "reasoning_effort": "none"}
@@ -202,10 +202,10 @@ def test_a_dispatch_leaves_a_claim_waiting_for_sign_off(monkeypatch):
 
 
 def test_each_claim_run_gets_its_own_saver_on_one_pool(monkeypatch):
-    built = harness.build_pool("postgresql://user:pass@127.0.0.1:9/db")
-    monkeypatch.setattr(harness, "pool", lambda: built)
+    built = connections.build_pool("postgresql://user:pass@127.0.0.1:9/db")
+    monkeypatch.setattr(connections, "pool", lambda: built)
     monkeypatch.setenv("DATABASE_URL", "postgresql://user:pass@127.0.0.1:9/db")
-    first, second = harness.checkpointer(), harness.checkpointer()
+    first, second = connections.checkpointer(), connections.checkpointer()
     assert isinstance(first, PostgresSaver)
     assert isinstance(second, PostgresSaver)
     assert first is not second
@@ -215,7 +215,7 @@ def test_each_claim_run_gets_its_own_saver_on_one_pool(monkeypatch):
 
 
 def test_without_a_database_every_run_shares_one_saver():
-    first, second = harness.checkpointer(), harness.checkpointer()
+    first, second = connections.checkpointer(), connections.checkpointer()
     assert isinstance(first, InMemorySaver)
     assert first is second
 

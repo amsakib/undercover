@@ -45,7 +45,10 @@ def test_the_wait_for_a_sign_off_is_not_counted(monkeypatch):
     work("CLM-1001", stub(decision("approve", 1250)), run_id=7)
     assert [p["run_id"] for p in rows(work_periods, "CLM-1001")] == [7]
 
-    api.request("POST", "/claims/CLM-1001/sign-off", json={"handler_id": "HND-02"})
+    api.request(
+        "POST",
+        "/claims/CLM-1001/sign-off",
+    )
     offset = timedelta(hours=1)
     work("CLM-1001", stub())
     periods = rows(work_periods, "CLM-1001")

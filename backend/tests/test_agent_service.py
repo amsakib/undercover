@@ -40,7 +40,9 @@ def test_a_sign_off_stands_when_the_agent_is_unreachable(client, monkeypatch):
             "policy_section": "Section 5",
         },
     )
-    signed = client.post("/api/claims/CLM-1001/sign-off", json={"handler_id": "HND-01"})
+    signed = client.post(
+        "/api/claims/CLM-1001/sign-off",
+    )
     assert signed.status_code == 200
     claim = client.get("/api/claims/CLM-1001").json()
     assert claim["decision"]["signed_off_by"] == "HND-01"

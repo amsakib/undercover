@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { AGENT, decide } from "./helpers";
+import { AGENT, DANA, decide, signIn } from "./helpers";
 
 interface Evaluation {
   run_id: number;
@@ -10,7 +10,7 @@ test("starting an evaluation on the scoreboard reaches the agent's service", asy
   page,
   request,
 }) => {
-  await page.goto("/");
+  await signIn(page, DANA, "/");
   await page.getByRole("link", { name: "Scoreboard" }).click();
   const form = page.getByRole("form", { name: "Start an evaluation" });
   await form.getByRole("combobox", { name: "Set" }).selectOption("held_out");
@@ -53,7 +53,7 @@ test("an evaluation played out through the API shows on the scoreboard", async (
   await decide(request, `E${id}-CLM-1112`, "decline", 0);
   await request.post(`/api/runs/${id}/finish`);
 
-  await page.goto("/#/scoreboard");
+  await signIn(page, DANA, "/#/scoreboard");
   const row = page
     .getByRole("table", { name: "Evaluations" })
     .getByRole("row", { name: new RegExp(`Evaluation ${id}`) });
