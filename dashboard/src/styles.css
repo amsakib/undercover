@@ -117,13 +117,25 @@ pre {
 
 nav {
   display: flex;
-  gap: 1.25rem;
+  gap: 0.25rem;
 }
 
 nav a {
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
   color: var(--ink);
   font-weight: 500;
   text-decoration: none;
+}
+
+nav a:hover {
+  background: var(--subtle);
+}
+
+nav a[aria-current="page"] {
+  background: var(--subtle);
+  color: var(--accent-text);
+  font-weight: 700;
 }
 
 main {
@@ -173,8 +185,12 @@ table {
 th,
 td {
   text-align: left;
-  padding: 0.5rem 0.75rem 0.5rem 0;
+  padding: 0.5rem 0.6rem 0.5rem 0;
   vertical-align: top;
+}
+
+td {
+  font-size: 0.9rem;
 }
 
 th {
@@ -209,34 +225,6 @@ td > .mono {
   font-weight: 600;
   white-space: nowrap;
   color: var(--midnight);
-}
-
-.status-waiting {
-  background: var(--marigold);
-}
-
-.status-in_progress {
-  background: var(--cerulean);
-  color: #ffffff;
-}
-
-.status-awaiting_signoff {
-  background: var(--coral);
-}
-
-.status-decided,
-.decision-approve {
-  background: var(--sea-green);
-}
-
-.decision-refer {
-  background: var(--marigold);
-}
-
-.status-needs_handler,
-.decision-decline {
-  background: var(--raspberry);
-  color: #ffffff;
 }
 
 .claim-grid {
@@ -854,4 +842,14 @@ legend {
   border: 1px solid var(--sea-mist);
   background: var(--panel);
   color: var(--ink);
+}
+
+.heading-with-badge {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.heading-with-badge h3 {
+  margin: 0;
 }
