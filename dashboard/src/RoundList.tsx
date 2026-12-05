@@ -3,6 +3,8 @@ import { cost, dateTime, percent } from "./format";
 import { grade } from "./measures";
 import { RoundBadge } from "./StatusBadge";
 
+const ENDED: Round["stage"][] = ["finished", "stopped"];
+
 function beforeAfter(
   before: Measures | null,
   after: Measures | null,
@@ -21,6 +23,8 @@ function decisionLine(d: RoundDecision): string {
 }
 
 function verdictText(round: Round): string {
+  if (round.verdict === null && !ENDED.includes(round.stage))
+    return "Not decided yet";
   if (round.verdict === null)
     return round.version_tried === null
       ? "No version tried"

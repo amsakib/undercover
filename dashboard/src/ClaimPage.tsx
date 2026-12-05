@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Activity } from "./Activity";
 import { api, POLL_MS, type Claim, type Policy, type Step } from "./api";
-import { DecisionChip, StatusChip } from "./Chip";
+import { PageHeader } from "./PageHeader";
+import { ClaimBadge, DecisionBadge } from "./StatusBadge";
 import { dateTime, label, money } from "./format";
 import { SignOff } from "./SignOff";
 
@@ -19,7 +20,7 @@ function DecisionPanel({ claim }: Readonly<{ claim: Claim }>) {
     <section className="panel">
       <div className="panel-head">
         <h2>Decision</h2>
-        <DecisionChip decision={decision.decision} />
+        <DecisionBadge decision={decision.decision} />
       </div>
       <p className="payout mono">{money(decision.payout)}</p>
       <p>{decision.reasons}</p>
@@ -134,6 +135,8 @@ function ClaimPanel({ claim }: Readonly<{ claim: Claim }>) {
   );
 }
 
+const PURPOSE = "The claim, what the agent read and did, and its decision.";
+
 export function ClaimPage({ claimId }: Readonly<{ claimId: string }>) {
   const [claim, setClaim] = useState<Claim | null>(null);
   const [policy, setPolicy] = useState<Policy | null>(null);
@@ -169,21 +172,41 @@ export function ClaimPage({ claimId }: Readonly<{ claimId: string }>) {
     };
   }, [status, load]);
 
-  if (missing) return <p className="panel">There is no claim {claimId}.</p>;
-  if (!claim) return <p className="panel">Loading {claimId}.</p>;
+  const header = (
+    <PageHeader
+      title={<span className="mono">{claimId}</span>}
+      purpose={PURPOSE}
+    >
+      {claim && <ClaimBadge status={claim.status} />}
+      {claim && claim.attempts > 0 && (
+        <span className="muted">
+          Failed {claim.attempts} {claim.attempts === 1 ? "time" : "times"}
+        </span>
+      )}
+    </PageHeader>
+  );
+  if (missing)
+    return (
+      <>
+        {header}
+        <section className="panel">
+          <p>There is no claim {claimId}.</p>
+          <a href="#/">Back to the queue</a>
+        </section>
+      </>
+    );
+  if (!claim)
+    return (
+      <>
+        {header}
+        <p className="panel muted">Loading {claimId}.</p>
+      </>
+    );
 
   return (
     <>
       <a href="#/">Back to the queue</a>
-      <div className="page-head">
-        <h1 className="mono">{claim.claim_id}</h1>
-        <StatusChip status={claim.status} />
-        {claim.attempts > 0 && (
-          <span className="muted">
-            Failed {claim.attempts} {claim.attempts === 1 ? "time" : "times"}
-          </span>
-        )}
-      </div>
+      {header}
       <div className="claim-grid">
         <div className="column">
           <DecisionPanel claim={claim} />

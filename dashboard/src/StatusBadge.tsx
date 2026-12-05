@@ -1,4 +1,5 @@
-import type { Round, VersionStatus } from "./api";
+import type { Decision, Round, RunStatus, Status, VersionStatus } from "./api";
+import { RUN_STATUS_LABELS, STATUS_LABELS } from "./format";
 
 export type Tone = "green" | "yellow" | "orange" | "blue" | "red" | "grey";
 
@@ -34,4 +35,47 @@ function roundStatus(round: Round): [Tone, string] {
 export function RoundBadge({ round }: Readonly<{ round: Round }>) {
   const [tone, word] = roundStatus(round);
   return <StatusBadge tone={tone}>{word}</StatusBadge>;
+}
+
+const CLAIM_TONES: Record<Status, Tone> = {
+  waiting: "yellow",
+  in_progress: "blue",
+  awaiting_signoff: "orange",
+  decided: "green",
+  needs_handler: "red",
+};
+
+export function ClaimBadge({ status }: Readonly<{ status: Status }>) {
+  return (
+    <StatusBadge tone={CLAIM_TONES[status]}>
+      {STATUS_LABELS[status]}
+    </StatusBadge>
+  );
+}
+
+const DECISIONS: Record<Decision["decision"], [Tone, string]> = {
+  approve: ["green", "Approved"],
+  decline: ["red", "Declined"],
+  refer: ["yellow", "Referred"],
+};
+
+export function DecisionBadge({
+  decision,
+}: Readonly<{ decision: Decision["decision"] }>) {
+  const [tone, word] = DECISIONS[decision];
+  return <StatusBadge tone={tone}>{word}</StatusBadge>;
+}
+
+const RUN_TONES: Record<RunStatus, Tone> = {
+  running: "blue",
+  finished: "green",
+  stopped: "orange",
+};
+
+export function RunBadge({ status }: Readonly<{ status: RunStatus }>) {
+  return (
+    <StatusBadge tone={RUN_TONES[status]}>
+      {RUN_STATUS_LABELS[status]}
+    </StatusBadge>
+  );
 }

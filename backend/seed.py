@@ -96,7 +96,6 @@ def seed_versions(conn: Connection) -> None:
     the improver's recipe."""
     first = {
         "version": 1,
-        "reason": "The claim agent as it was before the improver",
         "proposed_by": FOUNDER,
         "approved_by": None,
         "approved_at": None,
@@ -106,6 +105,7 @@ def seed_versions(conn: Connection) -> None:
     conn.execute(
         insert(versions).values(
             **first,
+            reason="The claim agent as it was before the improver",
             instructions=(INSTRUCTIONS / "claim.md").read_text(encoding="utf-8"),
             model=FIRST_MODEL,
             reasoning_effort=FIRST_EFFORT,
@@ -114,7 +114,9 @@ def seed_versions(conn: Connection) -> None:
     )
     conn.execute(
         insert(recipes).values(
-            **first, text=(INSTRUCTIONS / "recipe.md").read_text(encoding="utf-8")
+            **first,
+            reason="The team's recipe from the lab",
+            text=(INSTRUCTIONS / "recipe.md").read_text(encoding="utf-8"),
         )
     )
 

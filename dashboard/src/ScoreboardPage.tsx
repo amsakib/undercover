@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { api, POLL_MS, type EvalSet, type EvaluationRun } from "./api";
 import { ConcurrencyInput, StartMessage } from "./ConcurrencyInput";
-import { EVAL_SET_LABELS, RUN_STATUS_LABELS } from "./format";
+import { EVAL_SET_LABELS } from "./format";
+import { PageHeader } from "./PageHeader";
+import { RunBadge } from "./StatusBadge";
 import { MEASURES, measure } from "./measures";
 import { useStart } from "./useStart";
 
@@ -73,7 +75,9 @@ function EvaluationRow({ run }: Readonly<{ run: EvaluationRun }>) {
         <span className="mono">{run.model}</span>{" "}
         <span className="muted">{run.reasoning_effort}</span>
       </td>
-      <td>{RUN_STATUS_LABELS[run.status]}</td>
+      <td>
+        <RunBadge status={run.status} />
+      </td>
       {MEASURES.map(({ key }) => (
         <td key={key} className="num mono">
           {measure(run.measures, key)}
@@ -108,10 +112,10 @@ export function ScoreboardPage() {
 
   return (
     <>
-      <div className="page-head">
-        <h1>Scoreboard</h1>
-        <span className="muted">The agent against the handlers</span>
-      </div>
+      <PageHeader
+        title="Scoreboard"
+        purpose="The agent against the handlers: each evaluation works a labelled set and scores the agent's decisions and explanations."
+      />
       <section className="panel" aria-label="New evaluation">
         <h2>New evaluation</h2>
         <StartEvaluation />

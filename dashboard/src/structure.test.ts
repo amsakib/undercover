@@ -23,3 +23,26 @@ it("reaches Supabase only from auth.ts", () => {
       expect(text, name).not.toMatch(/@supabase\/supabase-js/);
   }
 });
+
+function sources(): [string, string][] {
+  const dir = import.meta.dirname;
+  return readdirSync(dir)
+    .filter((n) => /\.tsx?$/.test(n) && !n.includes(".test."))
+    .map((n) => [n, readFileSync(join(dir, n), "utf-8")]);
+}
+
+it("never asks with the browser's own confirm", () => {
+  for (const [name, text] of sources())
+    expect(text, name).not.toMatch(/\bconfirm\(/);
+});
+
+it("confirms every action that changes the agent or a setting", () => {
+  const changes =
+    /api\s*\.(changeSettings|startRound|stopRound|approve|reject)\(/;
+  const found = sources().filter(([, text]) => changes.test(text));
+  expect(
+    found.map(([name]) => name).sort((a, b) => a.localeCompare(b)),
+  ).toEqual(["ImprovementPage.tsx", "RoundPanel.tsx", "SettingsPage.tsx"]);
+  for (const [name, text] of found)
+    expect(text, name).toMatch(/<ConfirmDialog/);
+});

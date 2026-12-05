@@ -38,6 +38,21 @@ function Page({ hash }: Readonly<{ hash: string }>) {
   return <QueuePage />;
 }
 
+const PAGES: [string, string][] = [
+  ["#/", "Queue"],
+  ["#/scoreboard", "Scoreboard"],
+  ["#/improvement", "Improvement"],
+  ["#/configuration", "Configuration"],
+  ["#/settings", "Settings"],
+];
+
+function section(hash: string): string {
+  const found = PAGES.find(
+    ([href]) => href !== "#/" && (hash === href || hash.startsWith(`${href}/`)),
+  );
+  return found ? found[0] : "#/";
+}
+
 type Session =
   | { state: "checking" }
   | { state: "signed_out"; notice: string }
@@ -86,11 +101,15 @@ export function App() {
           UnderCover <span className="tagline">Claims</span>
         </a>
         <nav>
-          <a href="#/">Queue</a>
-          <a href="#/scoreboard">Scoreboard</a>
-          <a href="#/improvement">Improvement</a>
-          <a href="#/configuration">Configuration</a>
-          <a href="#/settings">Settings</a>
+          {PAGES.map(([href, name]) => (
+            <a
+              key={href}
+              href={href}
+              aria-current={section(hash) === href ? "page" : undefined}
+            >
+              {name}
+            </a>
+          ))}
         </nav>
         <div className="signed-in">
           <span>

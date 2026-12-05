@@ -6,20 +6,15 @@ import {
   type Grade,
   type ScoredClaim,
 } from "./api";
-import { DecisionChip } from "./Chip";
-import {
-  cost,
-  duration,
-  EVAL_SET_LABELS,
-  money,
-  RUN_STATUS_LABELS,
-} from "./format";
+import { PageHeader } from "./PageHeader";
+import { DecisionBadge, RunBadge } from "./StatusBadge";
+import { cost, duration, EVAL_SET_LABELS, money } from "./format";
 import { MEASURES, measure } from "./measures";
 
 function Answer({ answer }: Readonly<{ answer: ScoredClaim["agent"] }>) {
   return (
     <span className="decision-cell">
-      <DecisionChip decision={answer.decision} />
+      <DecisionBadge decision={answer.decision} />
       <span className="mono">{money(answer.payout)}</span>
     </span>
   );
@@ -94,20 +89,32 @@ export function EvaluationPage({ runId }: Readonly<{ runId: number }>) {
     };
   }, [runId]);
 
-  if (missing && !run)
-    return <p className="panel">There is no evaluation {runId}.</p>;
-  if (!run) return <p className="panel">Loading the evaluation.</p>;
+  if (!run)
+    return (
+      <>
+        <PageHeader
+          title={`Evaluation ${String(runId)}`}
+          purpose="One evaluation's measures, and each claim beside the handler's answer."
+        />
+        {missing ? (
+          <section className="panel">
+            <p>There is no evaluation {runId}.</p>
+            <a href="#/scoreboard">Back to the scoreboard</a>
+          </section>
+        ) : (
+          <p className="panel muted">Loading the evaluation.</p>
+        )}
+      </>
+    );
 
   return (
     <>
-      <div className="page-head">
-        <h1>Evaluation {run.run_id}</h1>
-        <span className="muted">
-          {EVAL_SET_LABELS[run.eval_set]}
-          {run.tiny && " (tiny)"} · {run.concurrency} at once · {run.model}{" "}
-          {run.reasoning_effort} · {RUN_STATUS_LABELS[run.status]}
-        </span>
-      </div>
+      <PageHeader
+        title={`Evaluation ${String(run.run_id)}`}
+        purpose={`${EVAL_SET_LABELS[run.eval_set]}${run.tiny ? " (tiny)" : ""} · ${String(run.concurrency)} at once · ${run.model} ${run.reasoning_effort}`}
+      >
+        <RunBadge status={run.status} />
+      </PageHeader>
       <p>
         <a href="#/scoreboard">Back to the scoreboard</a>
       </p>

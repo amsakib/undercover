@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, POLL_MS, type ClaimRow, type Run } from "./api";
-import { DecisionChip, StatusChip } from "./Chip";
+import { PageHeader } from "./PageHeader";
+import { ClaimBadge, DecisionBadge } from "./StatusBadge";
 import { label, money } from "./format";
 import { RunPanel } from "./RunPanel";
 import { StatusCards } from "./StatusCards";
@@ -29,18 +30,39 @@ export function QueuePage() {
     };
   }, []);
 
+  const header = (
+    <PageHeader
+      title="Claims queue"
+      purpose="Every claim in the order it arrived, with where it stands and what the agent decided. Start a dispatch to have the agent work the waiting claims."
+    />
+  );
   if (error && !claims)
-    return <p className="panel">The backend is not responding.</p>;
-  if (!claims) return <p className="panel">Loading the queue.</p>;
+    return (
+      <>
+        {header}
+        <section className="panel error">
+          <p>The backend is not responding.</p>
+          <p>
+            Check that it is running. The page tries again every few seconds.
+          </p>
+        </section>
+      </>
+    );
+  if (!claims)
+    return (
+      <>
+        {header}
+        <p className="panel muted">Loading the queue.</p>
+      </>
+    );
 
   return (
     <>
+      {header}
       <StatusCards claims={claims} />
       <RunPanel run={run} />
       <section className="panel">
-        <div className="panel-head">
-          <h1>Claims queue</h1>
-        </div>
+        <h2>Claims</h2>
         <div className="table-wrap">
           <table aria-label="Claims queue">
             <thead>
@@ -69,12 +91,12 @@ export function QueuePage() {
                   <td className="mono">{claim.submitted_on}</td>
                   <td className="num mono">{money(claim.amount_claimed)}</td>
                   <td>
-                    <StatusChip status={claim.status} />
+                    <ClaimBadge status={claim.status} />
                   </td>
                   <td>
                     {claim.decision ? (
                       <span className="decision-cell">
-                        <DecisionChip decision={claim.decision.decision} />
+                        <DecisionBadge decision={claim.decision.decision} />
                         <span className="mono">
                           {money(claim.decision.payout)}
                         </span>

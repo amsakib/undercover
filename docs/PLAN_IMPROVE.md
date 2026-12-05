@@ -340,13 +340,13 @@ Success criteria:
 
 Success criteria:
 
-- [ ] Vitest: every page renders one `PageHeader` with a title and a line on what it is for; the navigation link of the page you're on has `aria-current="page"`
-- [ ] Vitest: every status (claim, run, round, version) renders a color and a word; money and percentages in tables are right-aligned with their units
-- [ ] Vitest: no component calls `window.confirm`; every action that changes the agent or a setting goes through `ConfirmDialog`
-- [ ] Every existing Vitest and Playwright test passes unchanged in what it checks
-- [ ] In the browser at 1280 by 800, signed in as Dana, every page (sign-in, queue, a claim, a claim waiting for sign-off, the scoreboard, an evaluation, Improvement, Configuration, Settings) shows no horizontal scroll and nothing moves on a refresh, in light and dark mode
-- [ ] With `.env` moved out of the way, `npm run check` passes
-- [ ] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
+- [x] Vitest: every page renders one `PageHeader` with a title and a line on what it is for; the navigation link of the page you're on has `aria-current="page"`
+- [x] Vitest: every status (claim, run, round, version) renders a color and a word; money and percentages in tables are right-aligned with their units
+- [x] Vitest: no component calls `window.confirm`; every action that changes the agent or a setting goes through `ConfirmDialog`
+- [x] Every existing Vitest and Playwright test passes unchanged in what it checks
+- [x] In the browser at 1280 by 800, signed in as Dana, every page (sign-in, queue, a claim, a claim waiting for sign-off, the scoreboard, an evaluation, Improvement, Configuration, Settings) shows no horizontal scroll and nothing moves on a refresh, in light and dark mode
+- [x] With `.env` moved out of the way, `npm run check` passes
+- [x] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
 
 ## Phase 7: Checked live, and the documents
 

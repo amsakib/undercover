@@ -1,7 +1,7 @@
 import { api, type Run, type RunSummary } from "./api";
 import { ConcurrencyInput, StartMessage } from "./ConcurrencyInput";
 import { useStart } from "./useStart";
-import { DecisionChip, StatusChip } from "./Chip";
+import { ClaimBadge, DecisionBadge, RunBadge } from "./StatusBadge";
 import { cost, duration, money, RUN_STATUS_LABELS, time } from "./format";
 
 function claimList(ids: string[]) {
@@ -61,7 +61,10 @@ function RunDetails({ run }: Readonly<{ run: Run }>) {
   return (
     <>
       <div className="panel-head">
-        <h3>{running ? "Current dispatch" : "Last dispatch"}</h3>
+        <div className="heading-with-badge">
+          <h3>{running ? "Current dispatch" : "Last dispatch"}</h3>
+          <RunBadge status={run.status} />
+        </div>
         <p className="muted">
           {run.concurrency} claim agents at once ·{" "}
           {RUN_STATUS_LABELS[run.status]} · {run.model}
@@ -105,12 +108,12 @@ function RunDetails({ run }: Readonly<{ run: Run }>) {
                     </a>
                   </td>
                   <td>
-                    <StatusChip status={claim.status} />
+                    <ClaimBadge status={claim.status} />
                   </td>
                   <td>
                     {claim.decision ? (
                       <span className="decision-cell">
-                        <DecisionChip decision={claim.decision.decision} />
+                        <DecisionBadge decision={claim.decision.decision} />
                         <span className="mono">
                           {money(claim.decision.payout)}
                         </span>
