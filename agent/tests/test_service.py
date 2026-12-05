@@ -102,7 +102,7 @@ def test_a_second_start_is_refused_while_a_run_is_going(monkeypatch):
         started.wait(5)
         refused = client.post("/dispatches", json={"concurrency": 3})
         assert refused.status_code == 409
-        assert refused.json()["detail"] == "A dispatch or evaluation is already running"
+        assert refused.json()["detail"] == "A dispatch is running"
         release.set()
         service.app.state.workers.runs.submit(lambda: None).result(5)
         assert client.post("/dispatches", json={"concurrency": 3}).status_code == 202
@@ -150,7 +150,7 @@ def test_a_dispatch_skips_a_claim_being_resumed(monkeypatch):
 def test_every_operation_is_named_documented_and_has_no_optional_inputs():
     paths = TestClient(service.app).get("/openapi.json").json()["paths"]
     operations = [op for path in paths.values() for op in path.values()]
-    assert len(operations) == 4
+    assert len(operations) == 6
     for op in operations:
         assert op["operationId"]
         assert op["summary"] or op["description"]

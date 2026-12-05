@@ -10,6 +10,7 @@ import os
 from functools import cache
 from typing import Any
 
+from langchain_core.messages import AIMessage
 from langchain_core.rate_limiters import InMemoryRateLimiter
 from langchain_core.runnables import RunnableConfig
 from langchain_openai import ChatOpenAI
@@ -62,6 +63,16 @@ def chat_model(model: str, reasoning_effort: str) -> ChatOpenAI:
         max_retries=0,
         rate_limiter=rate_limiter(float(per_minute)) if per_minute else None,
     )
+
+
+def usage(reply: AIMessage) -> dict[str, Any]:
+    """One model call's tokens and its cost, as OpenRouter reports them."""
+    tokens = reply.usage_metadata or {"input_tokens": 0, "output_tokens": 0}
+    return {
+        "input_tokens": tokens["input_tokens"],
+        "output_tokens": tokens["output_tokens"],
+        "cost": reply.response_metadata.get("token_usage", {}).get("cost", 0.0),
+    }
 
 
 def build_pool(url: str) -> ConnectionPool[Connection[DictRow]]:

@@ -298,26 +298,26 @@ The improver working in the agent's service, driven by the tests through the API
 
 Success criteria (every test on a stub model, a stub judge and an `InMemorySaver`):
 
-- [ ] Test: `keep_or_roll_back` on measures worked out by hand: a version whose accuracy rises 0.12 with cost up 40% and time up 10% is kept ("accuracy improved"); one whose accuracy rises 0.12 but whose time rises 30% is rolled back ("seconds_per_claim got worse"); one under the accuracy floor is rolled back for the objectives; one with nothing past the noise is rolled back; one with no grade is rolled back
-- [ ] Test: a version's scores average only the whole-set evaluations that rounds ran on it and that finished: a Scoreboard evaluation, a `tiny` one and a stopped one on the same version don't count
-- [ ] Test: `read_results` holds the current version, both sets' scores, the evaluation set's wrong claims and five weakest right ones with the handlers' reasons and references and the judge's checks, the earlier rounds, the settings, what's left and the models allowed, and nothing from the held-out set but its scores (no held-out claim id, reason or reference anywhere in the JSON)
-- [ ] Test: a round on version 1 with no evaluations runs one on the evaluation set and two on the held-out set before the improver's first model call, with the stage going through 1, 2 and 3 of 3; a second round on the same version runs none
-- [ ] Test: a proposal is recorded and the round waits at `awaiting_change`; the configuration is unchanged until it is approved; after Dana's approval through the backend, the version is saved with her as approver, evaluated three times and kept or rolled back by the rule, and a kept version becomes current
-- [ ] Test: a rejection's reason reaches the improver (it is in the stub model's next input) and it may propose again
-- [ ] Test: a proposal of a model outside the models allowed goes back to the improver with the reason, no handler decision is recorded and the round never waits for approval
-- [ ] Test: an approval while a dispatch runs is a 409 naming the dispatch, and nothing is recorded; an approval, a rejection, a stop or a start by Marcus is a 403; with no token, a 401
-- [ ] Test: with a round's limit set so the next evaluation's estimate is more than what's left, `run_evaluation` is refused with the estimate and what's left, and the version is rolled back; an evaluation whose round spends its limit partway starts no more claims and shows as stopped; the estimate for a model with no runs is scaled by the larger price ratio
-- [ ] Test: a round stopped while waiting for approval, and one stopped during its evaluations, leave the current version as it was and refuse anything the round records after; a round stopped after its verdict keeps it
-- [ ] Test: a round keeps the settings it started with after `change_settings` changes them, and its verdict uses them
-- [ ] Test: a round in which the improver proposes nothing finishes with no version tried; only one round is open at a time
-- [ ] Test: after an approved change and an approved recipe, the next round follows recipe version 2 and records it
-- [ ] Test: the improver's model calls are recorded with the round and count against its limit with its evaluations' claims and the judge; past `MAX_MODEL_CALLS` the round ends
-- [ ] Test: restarting the service with a round waiting for approval leaves it waiting, and an approval afterwards resumes it from its checkpoint; a round left evaluating is marked stopped
-- [ ] Test: with Langfuse keys set (no network), the improver's config has `langfuse_session_id` `improvement-round-<id>` and an evaluation's claims have the tags `run-<id>` and `round-<id>`
-- [ ] Test: `test_the_agent_cant_read_the_scoreboard`: `api.py` has no function for evaluations, rounds, results, grades or the answer key, and only `improver.py` imports `improver_api`
-- [ ] Every new operation in the backend and the service has an `operation_id`, a one-line docstring and no optional inputs
-- [ ] With `.env` moved out of the way, `npm run check:python` passes with coverage at or above 80%
-- [ ] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
+- [x] Test: `keep_or_roll_back` on measures worked out by hand: a version whose accuracy rises 0.12 with cost up 40% and time up 10% is kept ("accuracy improved"); one whose accuracy rises 0.12 but whose time rises 30% is rolled back ("seconds_per_claim got worse"); one under the accuracy floor is rolled back for the objectives; one with nothing past the noise is rolled back; one with no grade is rolled back
+- [x] Test: a version's scores average only the whole-set evaluations that rounds ran on it and that finished: a Scoreboard evaluation, a `tiny` one and a stopped one on the same version don't count
+- [x] Test: `read_results` holds the current version, both sets' scores, the evaluation set's wrong claims and five weakest right ones with the handlers' reasons and references and the judge's checks, the earlier rounds, the settings, what's left and the models allowed, and nothing from the held-out set but its scores (no held-out claim id, reason or reference anywhere in the JSON)
+- [x] Test: a round on version 1 with no evaluations runs one on the evaluation set and two on the held-out set before the improver's first model call, with the stage going through 1, 2 and 3 of 3; a second round on the same version runs none
+- [x] Test: a proposal is recorded and the round waits at `awaiting_change`; the configuration is unchanged until it is approved; after Dana's approval through the backend, the version is saved with her as approver, evaluated three times and kept or rolled back by the rule, and a kept version becomes current
+- [x] Test: a rejection's reason reaches the improver (it is in the stub model's next input) and it may propose again
+- [x] Test: a proposal of a model outside the models allowed goes back to the improver with the reason, no handler decision is recorded and the round never waits for approval
+- [x] Test: an approval while a dispatch runs is a 409 naming the dispatch, and nothing is recorded; an approval, a rejection, a stop or a start by Marcus is a 403; with no token, a 401
+- [x] Test: with a round's limit set so the next evaluation's estimate is more than what's left, `run_evaluation` is refused with the estimate and what's left, and the version is rolled back; an evaluation whose round spends its limit partway starts no more claims and shows as stopped; the estimate for a model with no runs is scaled by the larger price ratio
+- [x] Test: a round stopped while waiting for approval, and one stopped during its evaluations, leave the current version as it was and refuse anything the round records after; a round stopped after its verdict keeps it
+- [x] Test: a round keeps the settings it started with after `change_settings` changes them, and its verdict uses them
+- [x] Test: a round in which the improver proposes nothing finishes with no version tried; only one round is open at a time
+- [x] Test: after an approved change and an approved recipe, the next round follows recipe version 2 and records it
+- [x] Test: the improver's model calls are recorded with the round and count against its limit with its evaluations' claims and the judge; past `MAX_MODEL_CALLS` the round ends
+- [x] Test: restarting the service with a round waiting for approval leaves it waiting, and an approval afterwards resumes it from its checkpoint; a round left evaluating is marked stopped
+- [x] Test: with Langfuse keys set (no network), the improver's config has `langfuse_session_id` `improvement-round-<id>` and an evaluation's claims have the tags `run-<id>` and `round-<id>`
+- [x] Test: `test_the_agent_cant_read_the_scoreboard`: `api.py` has no function for evaluations, rounds, results, grades or the answer key, and only `improver.py` imports `improver_api`
+- [x] Every new operation in the backend and the service has an `operation_id`, a one-line docstring and no optional inputs
+- [x] With `.env` moved out of the way, `npm run check:python` passes with coverage at or above 80%
+- [x] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
 
 ## Phase 5: The Improvement page
 

@@ -111,16 +111,9 @@ def clock() -> datetime:
 
 
 def record_model_call(context: ClaimContext, reply: AIMessage) -> None:
-    """Record one model call's tokens and its cost, as OpenRouter reports them."""
-    usage = reply.usage_metadata or {"input_tokens": 0, "output_tokens": 0}
+    """Record one model call's tokens and its cost, with its run."""
     api.record_model_call(
-        context.claim_id,
-        {
-            "run_id": context.run_id,
-            "input_tokens": usage["input_tokens"],
-            "output_tokens": usage["output_tokens"],
-            "cost": reply.response_metadata.get("token_usage", {}).get("cost", 0.0),
-        },
+        context.claim_id, {"run_id": context.run_id, **connections.usage(reply)}
     )
 
 

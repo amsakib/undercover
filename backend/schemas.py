@@ -118,3 +118,69 @@ class PlatformSettings(BaseModel):
     tolerance: Margins
     spending_limit: float = Field(gt=0)
     agents_at_once: Concurrency
+
+
+class RoundStart(BaseModel):
+    started_by: str
+
+
+class RoundStage(BaseModel):
+    stage: Literal[
+        "first_evaluations",
+        "improver_working",
+        "evaluating",
+        "verdict",
+    ]
+    progress: int = Field(ge=0, le=3)
+
+
+class ChangeProposal(BaseModel):
+    kind: Literal["change"]
+    instructions: str = Field(min_length=1)
+    model: str
+    reasoning_effort: str
+    reason: str
+
+
+class RecipeProposal(BaseModel):
+    kind: Literal["recipe"]
+    recipe: str = Field(min_length=1)
+    reason: str
+
+
+Proposal = Annotated[ChangeProposal | RecipeProposal, Field(discriminator="kind")]
+
+
+class RoundDecision(BaseModel):
+    decision: Literal["approve", "reject"]
+    reason: str
+    handler_id: str
+
+
+class Rejection(BaseModel):
+    reason: str = Field(min_length=1)
+
+
+class NewVersion(BaseModel):
+    instructions: str = Field(min_length=1)
+    model: str
+    reasoning_effort: str
+    reason: str
+
+
+class NewRecipe(BaseModel):
+    recipe: str = Field(min_length=1)
+    reason: str
+
+
+class RoundEvaluation(BaseModel):
+    eval_set: EvalSet
+    version: int
+    model: str
+    reasoning_effort: str
+
+
+class RoundModelCall(BaseModel):
+    input_tokens: int = Field(ge=0)
+    output_tokens: int = Field(ge=0)
+    cost: float = Field(ge=0)

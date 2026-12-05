@@ -123,7 +123,8 @@ def test_the_measures_match_ones_worked_out_by_hand(client):
     decide(client, copy("CLM-1106"), "approve", 200)  # wrong amount: 50
     decide(client, copy("CLM-1112"), "decline", 0)  # wrongful decline: 1,500
     decide(client, copy("CLM-1114"), "approve", 300)  # wrongful approval: 300
-    # CLM-1110 is left undecided, a referral, as the handler decided
+    # CLM-1110 is started and left undecided, a referral, as the handler decided
+    client.post(f"/api/claims/{copy('CLM-1110')}/start", json={"thread_id": "t"})
     work(client, copy("CLM-1104"), run_id, ("00:00", "00:10"), 0.01)
     work(client, copy("CLM-1106"), run_id, ("00:05", "00:25"), 0.02)
     work(client, copy("CLM-1112"), run_id, ("00:10", "00:40"), 0.03)
@@ -159,7 +160,10 @@ def test_the_measures_match_ones_worked_out_by_hand(client):
 
 
 def test_evaluations_are_listed_newest_first_and_a_stopped_one_shows(client):
-    first = evaluation(client)["run_id"]
+    run = evaluation(client)
+    first = run["run_id"]
+    for c in run["claims"]:
+        decide(client, c["claim_id"], "decline", 0)
     client.post(f"/api/runs/{first}/finish")
     second = evaluation(client, "evaluation")["run_id"]
     client.post("/api/runs/stop")

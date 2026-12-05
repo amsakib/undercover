@@ -29,8 +29,8 @@ def resume(claim_id: str) -> None:
 
 
 def start(path: str, body: dict[str, Any]) -> None:
-    """Ask the agent's service to start a run, passing on its refusal, or saying
-    that it is not running."""
+    """Ask the agent's service to start something, passing on its refusal, or
+    saying that it is not running."""
     try:
         response = httpx.post(
             f"{agent_url()}{path}", json=body, timeout=TIMEOUT_SECONDS
@@ -53,4 +53,18 @@ def start_evaluation(concurrency: int, eval_set: str, tiny: bool) -> None:
     start(
         "/evaluations",
         {"concurrency": concurrency, "eval_set": eval_set, "tiny": tiny},
+    )
+
+
+def start_round(handler_id: str) -> None:
+    """Ask the agent's service to start a round of improvement for a handler."""
+    start("/rounds", {"handler_id": handler_id})
+
+
+def decide_proposal(round_id: int, decision: str, reason: str, handler_id: str) -> None:
+    """Pass a handler's approval or rejection of a proposal to the agent's
+    service."""
+    start(
+        f"/rounds/{round_id}/decisions",
+        {"decision": decision, "reason": reason, "handler_id": handler_id},
     )

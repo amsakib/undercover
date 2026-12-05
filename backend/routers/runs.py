@@ -102,14 +102,19 @@ def get_run(run_id: int, conn: DB) -> dict[str, Any]:
 @router.post("/runs/{run_id}/finish", operation_id="finish_run")
 def finish_run(run_id: int, conn: DB) -> dict[str, Any]:
     """Close a run once the dispatcher has worked every one of its claims, grading
-    an evaluation's explanations."""
+    an evaluation's explanations; an evaluation with claims never started, cut
+    short by its round, is stopped."""
     run = run_row(conn, run_id)
+    never_started = run["kind"] == "evaluation" and any(
+        c["status"] == "waiting" for c in run_record(conn, run_id)["claims"]
+    )
+    status = "stopped" if never_started else "finished"
     conn.execute(
         update(runs)
         .where(runs.c.run_id == run_id)
-        .values(status="finished", finished_at=now())
+        .values(status=status, finished_at=now())
     )
-    if run["kind"] == "evaluation":
+    if status == "finished" and run["kind"] == "evaluation":
         grade_evaluation(conn, run_id)
     conn.commit()
     return run_record(conn, run_id)
