@@ -10,6 +10,7 @@ from backend import agent_service
 from backend.auth import signed_in
 from backend.clock import now
 from backend.db import DB
+from backend.evaluation_records import grade_evaluation
 from backend.run_records import add_claims, create_run, run_record, run_row
 from backend.schemas import (
     DEFAULT_CONCURRENCY,
@@ -100,12 +101,15 @@ def get_run(run_id: int, conn: DB) -> dict[str, Any]:
 
 @router.post("/runs/{run_id}/finish", operation_id="finish_run")
 def finish_run(run_id: int, conn: DB) -> dict[str, Any]:
-    """Close a run once the dispatcher has worked every one of its claims."""
-    run_row(conn, run_id)
+    """Close a run once the dispatcher has worked every one of its claims, grading
+    an evaluation's explanations."""
+    run = run_row(conn, run_id)
     conn.execute(
         update(runs)
         .where(runs.c.run_id == run_id)
         .values(status="finished", finished_at=now())
     )
+    if run["kind"] == "evaluation":
+        grade_evaluation(conn, run_id)
     conn.commit()
     return run_record(conn, run_id)

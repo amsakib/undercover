@@ -74,6 +74,7 @@ def claim_rows(conn: Connection, run_id: int) -> list[dict[str, Any]]:
             decisions.c.decision,
             decisions.c.payout,
             decisions.c.reasons,
+            decisions.c.policy_section,
             time.c.started_at,
             time.c.finished_at,
             time.c.seconds,
@@ -91,7 +92,12 @@ def claim_rows(conn: Connection, run_id: int) -> list[dict[str, Any]]:
             "claim_id": row.claim_id,
             "status": row.status,
             "decision": (
-                {"decision": row.decision, "payout": row.payout, "reasons": row.reasons}
+                {
+                    "decision": row.decision,
+                    "payout": row.payout,
+                    "reasons": row.reasons,
+                    "policy_section": row.policy_section,
+                }
                 if row.decision
                 else None
             ),

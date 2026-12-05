@@ -60,6 +60,9 @@ test("an evaluation played out through the API shows on the scoreboard", async (
   await expect(row).toContainText("Held-out set (tiny)");
   await expect(row).toContainText("Finished");
   await expect(row).toContainText("40%");
+  // Two claims graded B 1.85 by the judge's stand-in, three undecided ones F 0
+  await expect(row).toContainText("0.74 of 3");
+  await expect(row).toContainText("$0.0008");
   await row.getByRole("link", { name: `Evaluation ${id}` }).click();
 
   await expect(
@@ -68,6 +71,8 @@ test("an evaluation played out through the API shows on the scoreboard", async (
   const miss = page.getByRole("row", { name: new RegExp(`E${id}-CLM-1112`) });
   await expect(miss).toContainText("Miss");
   await expect(miss).toContainText("$1,500.00");
+  await expect(miss).toContainText("B 1.85");
+  await expect(miss).toContainText("YesNo");
   await miss.getByRole("link", { name: `E${id}-CLM-1112` }).click();
   await expect(page.getByText(`Reasons for E${id}-CLM-1112.`)).toBeVisible();
   await expect(page.getByText(/Nobody signs off an evaluation/)).toBeVisible();

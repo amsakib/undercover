@@ -275,18 +275,18 @@ Success criteria:
 
 Success criteria (the judge's one call, `judge.ask`, replaced by a stub in every test):
 
-- [ ] Test: a response whose probabilities are `{"0": 0.1, "1": 0.2, "2": 0.45, "3": 0.25}` with a score of 1.85 gives the letter B and the grade 1.85, not the letter rounded from the score; the checks stay probabilities
-- [ ] Test: a claim the agent didn't decide gets F and 0 without a call to the judge
-- [ ] Test: a claim whose call raises (a timeout) is not graded and left out of the average; an evaluation with no graded claims has a null grade
-- [ ] Test: `ask` passes `server_url` from `JUDGE_URL`, `timeout_ms=10_000` and retries off; `JUDGE_URL` is read in one place
-- [ ] Test: grading 25 claims whose stub sleeps 1 second each finishes `finish_run` in under 3 seconds
-- [ ] Test: the judge's cost is recorded with the evaluation and is not in `cost_per_claim`
-- [ ] Test: with `MODEL_NAME` set the judge is still called; with no `OPENROUTER_API_KEY` the stub is never called and every claim is not graded
-- [ ] Test: seeding stores a reference for all 50 labels
-- [ ] Vitest: the scoreboard shows the average grade with its letter, "Not graded" for none, and the judge's cost; the evaluation's page shows each claim's letter and score with Yes or No for same grounds and same section
-- [ ] Playwright: an evaluation played out through the API and finished is graded by the stand-in on port 8005 and shows its grade on the scoreboard and on its page
-- [ ] With `.env` moved out of the way, `npm run check` passes
-- [ ] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
+- [x] Test: a response whose probabilities are `{"0": 0.1, "1": 0.2, "2": 0.45, "3": 0.25}` with a score of 1.85 gives the letter B and the grade 1.85, not the letter rounded from the score; the checks stay probabilities
+- [x] Test: a claim the agent didn't decide gets F and 0 without a call to the judge
+- [x] Test: a claim whose call raises (a timeout) is not graded and left out of the average; an evaluation with no graded claims has a null grade
+- [x] Test: `ask` passes `server_url` from `JUDGE_URL`, `timeout_ms=10_000` and retries off; `JUDGE_URL` is read in one place
+- [x] Test: grading 25 claims whose stub sleeps 1 second each finishes `finish_run` in under 3 seconds
+- [x] Test: the judge's cost is recorded with the evaluation and is not in `cost_per_claim`
+- [x] Test: with `MODEL_NAME` set the judge is still called; with no `OPENROUTER_API_KEY` the stub is never called and every claim is not graded
+- [x] Test: seeding stores a reference for all 50 labels
+- [x] Vitest: the scoreboard shows the average grade with its letter, "Not graded" for none, and the judge's cost; the evaluation's page shows each claim's letter and score with Yes or No for same grounds and same section
+- [x] Playwright: an evaluation played out through the API and finished is graded by the stand-in on port 8005 and shows its grade on the scoreboard and on its page
+- [x] With `.env` moved out of the way, `npm run check` passes
+- [x] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
 
 ## Phase 4: The improver
 

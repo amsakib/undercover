@@ -7,14 +7,9 @@ import {
 } from "./api";
 import { DiffView } from "./DiffView";
 import { cost, dateTime, duration, percent } from "./format";
+import { grade } from "./measures";
 import { PageHeader } from "./PageHeader";
 import { VersionBadge } from "./StatusBadge";
-
-function grade(value: number | null | undefined): string {
-  return value === null || value === undefined
-    ? "Not graded"
-    : value.toFixed(2);
-}
 
 function Scores({ row }: Readonly<{ row: VersionRow }>) {
   const held = row.scores.held_out.measures;

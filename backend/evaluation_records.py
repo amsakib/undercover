@@ -7,10 +7,11 @@ from typing import Any
 from fastapi import HTTPException
 from sqlalchemy import Connection, insert, select
 
+from backend.judge import UNDECIDED, grade_all
 from backend.run_records import add_claims, run_record
 from backend.schemas import EvalSet
 from backend.scoring import agent_answer, is_right, measures, mistake_cost
-from backend.tables import answer_key, claims, held_out_claims
+from backend.tables import answer_key, claims, grades, held_out_claims
 
 
 def create_copies(conn: Connection, run_id: int, eval_set: EvalSet, tiny: bool) -> None:
@@ -62,6 +63,52 @@ def copy_claims(
     return copy_ids
 
 
+NOT_GRADED = dict.fromkeys(UNDECIDED)
+
+
+def grades_of(conn: Connection, run_id: int) -> dict[str, dict[str, Any]]:
+    """The judge's grade on each of an evaluation's graded claims."""
+    rows = conn.execute(
+        select(grades).where(grades.c.run_id == run_id, grades.c.score.is_not(None))
+    )
+    return {
+        row.claim_id: {
+            "score": row.score,
+            "letter": row.letter,
+            "same_grounds": row.same_grounds,
+            "same_section": row.same_section,
+            "cost": row.cost,
+        }
+        for row in rows
+    }
+
+
+def grade_evaluation(conn: Connection, run_id: int) -> None:
+    """Grade every claim of a finished evaluation against the handler's reason,
+    all at once, recording a claim the judge couldn't grade as not graded."""
+    claims_scored = scored(conn, run_id)["claims"]
+    pairs = [
+        (
+            {k: c["handler"][k] for k in ("decision", "reason", "reference")},
+            c["decision"]
+            and {
+                "decision": c["decision"]["decision"],
+                "reason": c["decision"]["reasons"],
+                "section": c["decision"]["policy_section"],
+            },
+        )
+        for c in claims_scored
+    ]
+    graded = grade_all(pairs)
+    conn.execute(
+        insert(grades),
+        [
+            {"run_id": run_id, "claim_id": c["claim_id"], **(g or NOT_GRADED)}
+            for c, g in zip(claims_scored, graded, strict=True)
+        ],
+    )
+
+
 def scored(conn: Connection, run_id: int) -> dict[str, Any]:
     """One evaluation with each claim scored against the handler's decision, and
     the run's measures."""
@@ -82,6 +129,7 @@ def scored(conn: Connection, run_id: int) -> dict[str, Any]:
             )
         )
     }
+    found = grades_of(conn, run_id)
     rows = []
     for claim in record["claims"]:
         handler = expected[copy_of[claim["claim_id"]]]
@@ -92,9 +140,14 @@ def scored(conn: Connection, run_id: int) -> dict[str, Any]:
                 **claim,
                 "copy_of": handler.claim_id,
                 "agent": answer,
-                "handler": {**decided, "reason": handler.reason},
+                "handler": {
+                    **decided,
+                    "reason": handler.reason,
+                    "reference": handler.reference,
+                },
                 "right": is_right(answer, decided),
                 "mistake_cost": mistake_cost(answer, decided),
+                "grade": found.get(claim["claim_id"]),
             }
         )
     return {**record, "claims": rows, "measures": measures(rows, record["seconds"])}

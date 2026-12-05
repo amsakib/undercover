@@ -19,6 +19,11 @@ export default defineConfig({
       reuseExistingServer: false,
     },
     {
+      command: "uv run e2e/judge.py",
+      url: "http://127.0.0.1:8005/health",
+      reuseExistingServer: false,
+    },
+    {
       command: "uv run e2e/backend.py",
       url: "http://127.0.0.1:8100/api/health",
       reuseExistingServer: false,

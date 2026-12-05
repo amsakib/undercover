@@ -97,7 +97,10 @@ export type RunStatus = "running" | "finished" | "stopped";
 export interface RunClaim {
   claim_id: string;
   status: Status;
-  decision: Pick<Decision, "decision" | "payout" | "reasons"> | null;
+  decision: Pick<
+    Decision,
+    "decision" | "payout" | "reasons" | "policy_section"
+  > | null;
   started_at: string | null;
   finished_at: string | null;
   seconds: number;
@@ -135,12 +138,21 @@ interface Answer {
   payout: number;
 }
 
+export interface Grade {
+  score: number;
+  letter: "F" | "C" | "B" | "A";
+  same_grounds: number;
+  same_section: number;
+  cost: number;
+}
+
 export interface ScoredClaim extends RunClaim {
   copy_of: string;
   agent: Answer;
-  handler: Answer & { reason: string };
+  handler: Answer & { reason: string; reference: string };
   right: boolean;
   mistake_cost: number;
+  grade: Grade | null;
 }
 
 export interface Measures {
@@ -148,7 +160,9 @@ export interface Measures {
   accuracy: number;
   cost_of_mistakes: number;
   straight_through: number;
+  grade: number | null;
   cost_per_claim: number;
+  judge_cost: number;
   seconds_per_claim: number;
   run_seconds: number;
 }
@@ -184,7 +198,7 @@ export type VersionStatus = "current" | "kept" | "rolled_back" | "tried";
 
 export interface SetScores {
   runs: number;
-  measures: (Measures & { grade?: number | null }) | null;
+  measures: Measures | null;
 }
 
 export interface Version {

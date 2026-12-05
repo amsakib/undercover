@@ -107,7 +107,12 @@ export const RUN: Run = {
     {
       claim_id: "CLM-1001",
       status: "decided",
-      decision: { decision: "approve", payout: 420, reasons: "Covered." },
+      decision: {
+        decision: "approve",
+        payout: 420,
+        reasons: "Covered.",
+        policy_section: "Section 3",
+      },
       started_at: "2026-12-01T10:00:01+00:00",
       finished_at: "2026-12-01T10:00:41+00:00",
       seconds: 40,

@@ -22,7 +22,9 @@ const MEASURES = {
   accuracy: 0.4,
   cost_of_mistakes: 1850,
   straight_through: 0.8,
+  grade: 1.85,
   cost_per_claim: 0.012,
+  judge_cost: 0.002,
   seconds_per_claim: 20,
   run_seconds: 60,
 };
@@ -123,9 +125,21 @@ const SCORED_CLAIM = {
   claim_id: "E8-CLM-1104",
   copy_of: "CLM-1104",
   agent: { decision: "approve" as const, payout: 420 },
-  handler: { decision: "approve" as const, payout: 420, reason: "Covered." },
+  handler: {
+    decision: "approve" as const,
+    payout: 420,
+    reason: "Covered.",
+    reference: "Section 3",
+  },
   right: true,
   mistake_cost: 0,
+  grade: {
+    score: 2.6,
+    letter: "A" as const,
+    same_grounds: 0.9,
+    same_section: 0.2,
+    cost: 0.0004,
+  },
 };
 
 const EVALUATION: Evaluation = {
@@ -136,9 +150,20 @@ const EVALUATION: Evaluation = {
       ...SCORED_CLAIM,
       claim_id: "E8-CLM-1112",
       copy_of: "CLM-1112",
-      decision: { decision: "decline", payout: 0, reasons: "Not covered." },
+      decision: {
+        decision: "decline",
+        payout: 0,
+        reasons: "Not covered.",
+        policy_section: "Section 9",
+      },
       agent: { decision: "decline", payout: 0 },
-      handler: { decision: "approve", payout: 680, reason: "Covered." },
+      handler: {
+        decision: "approve",
+        payout: 680,
+        reason: "Covered.",
+        reference: "Section 3",
+      },
+      grade: null,
       right: false,
       mistake_cost: 1500,
     },
@@ -148,7 +173,12 @@ const EVALUATION: Evaluation = {
       copy_of: "CLM-1110",
       decision: null,
       agent: { decision: "refer", payout: 0 },
-      handler: { decision: "refer", payout: 0, reason: "Unclear." },
+      handler: {
+        decision: "refer",
+        payout: 0,
+        reason: "Unclear.",
+        reference: "Section 2",
+      },
     },
   ],
 };
@@ -217,4 +247,31 @@ it("shows no sign-off form on an evaluation's copy", async () => {
     screen.getByRole("link", { name: "evaluation 8" }).getAttribute("href"),
   ).toBe("#/scoreboard/8");
   expect(screen.queryByRole("button", { name: /Sign off/ })).toBeNull();
+});
+
+it("shows the average grade and the judge's cost, or Not graded", async () => {
+  const ungraded = { ...OLDER, measures: { ...MEASURES, grade: null } };
+  mockApi({ "GET /api/evaluations": [NEWER, ungraded] });
+  render(<ScoreboardPage />);
+  const table = within(
+    await screen.findByRole("table", { name: "Evaluations" }),
+  );
+  expect(table.getByText("Average grade")).toBeDefined();
+  expect(table.getByText("Judge cost")).toBeDefined();
+  expect(table.getByText("1.85 of 3")).toBeDefined();
+  expect(table.getByText("Not graded")).toBeDefined();
+  expect(table.getAllByText("$0.0020")).toHaveLength(2);
+});
+
+it("shows each claim's grade and its two checks as Yes or No", async () => {
+  mockApi({ "GET /api/evaluations/8": EVALUATION });
+  render(<EvaluationPage runId={8} />);
+  const rows = within(
+    await screen.findByRole("table", { name: "Evaluation claims" }),
+  ).getAllByRole("row");
+  const cells = within(rows[1]).getAllByRole("cell");
+  expect(cells.at(-3)?.textContent).toBe("A 2.60");
+  expect(cells.at(-2)?.textContent).toBe("Yes");
+  expect(cells.at(-1)?.textContent).toBe("No");
+  expect(rows[2].textContent).toContain("Not graded");
 });

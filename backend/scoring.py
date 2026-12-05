@@ -36,10 +36,18 @@ def mistake_cost(answer: dict[str, Any], expected: dict[str, Any]) -> float:
     return NEEDLESS_REFERRAL
 
 
-def measures(rows: list[dict[str, Any]], run_seconds: float) -> dict[str, float]:
-    """The measures of a scored run: quality, model cost and time.
+def average_grade(rows: list[dict[str, Any]]) -> float | None:
+    """The judge's average score over the graded claims, or None with none."""
+    scores = [r["grade"]["score"] for r in rows if r["grade"]]
+    return sum(scores) / len(scores) if scores else None
 
-    Each row has the agent's answer, the handler's, and the claim's cost and time.
+
+def measures(rows: list[dict[str, Any]], run_seconds: float) -> dict[str, Any]:
+    """The measures of a scored run: quality, the judge's grade, model cost, the
+    judge's cost and time.
+
+    Each row has the agent's answer, the handler's, the judge's grade if any, and
+    the claim's cost and time.
     """
     count = len(rows)
     return {
@@ -51,7 +59,9 @@ def measures(rows: list[dict[str, Any]], run_seconds: float) -> dict[str, float]
         "cost_of_mistakes": sum(mistake_cost(r["agent"], r["handler"]) for r in rows),
         "straight_through": sum(r["agent"]["decision"] != "refer" for r in rows)
         / count,
+        "grade": average_grade(rows),
         "cost_per_claim": sum(r["cost"] for r in rows) / count,
+        "judge_cost": sum(r["grade"]["cost"] for r in rows if r["grade"]),
         "seconds_per_claim": sum(r["seconds"] for r in rows) / count,
         "run_seconds": run_seconds,
     }
