@@ -1,5 +1,11 @@
 import { useEffect, useState } from "react";
-import { api, POLL_MS, type Evaluation, type ScoredClaim } from "./api";
+import {
+  api,
+  POLL_MS,
+  type Evaluation,
+  type Grade,
+  type ScoredClaim,
+} from "./api";
 import { DecisionChip } from "./Chip";
 import {
   cost,
@@ -16,6 +22,26 @@ function Answer({ answer }: Readonly<{ answer: ScoredClaim["agent"] }>) {
       <DecisionChip decision={answer.decision} />
       <span className="mono">{money(answer.payout)}</span>
     </span>
+  );
+}
+
+const yesNo = (probability: number) => (probability >= 0.5 ? "Yes" : "No");
+
+function JudgeCells({ grade }: Readonly<{ grade: Grade | null }>) {
+  if (!grade)
+    return (
+      <td colSpan={3} className="muted">
+        Not graded
+      </td>
+    );
+  return (
+    <>
+      <td className="num mono">
+        <strong>{grade.letter}</strong> {grade.score.toFixed(2)}
+      </td>
+      <td>{yesNo(grade.same_grounds)}</td>
+      <td>{yesNo(grade.same_section)}</td>
+    </>
   );
 }
 
@@ -43,6 +69,7 @@ function ClaimRow({ claim }: Readonly<{ claim: ScoredClaim }>) {
       <td className="reason">
         {claim.decision?.reasons ?? <span className="muted">None yet</span>}
       </td>
+      <JudgeCells grade={claim.grade} />
     </tr>
   );
 }
@@ -106,6 +133,9 @@ export function EvaluationPage({ runId }: Readonly<{ runId: number }>) {
                 <th className="num">Time</th>
                 <th className="num">Model cost</th>
                 <th>Agent&apos;s reasons</th>
+                <th className="num">Grade</th>
+                <th>Same grounds</th>
+                <th>Same section</th>
               </tr>
             </thead>
             <tbody>

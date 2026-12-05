@@ -41,6 +41,7 @@ const V1: VersionRow = {
         seconds_per_claim: 14,
         run_seconds: 40,
         grade: 1.85,
+        judge_cost: 0.01,
       },
     },
   },
@@ -93,7 +94,7 @@ it("shows the current version and every version with its scores", async () => {
   expect(rows[1].textContent).toContain("Dana Whitfield");
   expect(rows[1].textContent).toContain("No held-out runs from a round yet");
   expect(rows[2].textContent).toContain("76%");
-  expect(rows[2].textContent).toContain("1.85");
+  expect(rows[2].textContent).toContain("1.85 of 3");
   expect(rows[2].textContent).toContain("$0.0031");
   expect(rows[2].textContent).toContain("Kept");
 });

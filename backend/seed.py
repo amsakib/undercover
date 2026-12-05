@@ -82,6 +82,7 @@ def seed_evals(conn: Connection) -> None:
                 "decision": d["decision"],
                 "payout": d["payout"],
                 "reason": d["reason"],
+                "reference": d["reference"],
                 "tiny": d.get("tiny", False),
             }
             for eval_set, file in ANSWER_KEYS.items()

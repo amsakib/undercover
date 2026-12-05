@@ -2,8 +2,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from agent import api, connections, harness
-from backend import agent_service, auth
+from backend import agent_service, auth, judge
 from backend.main import app
+from backend.tests.judging import Judge
 from backend.tests.tokens import Keys, headers
 
 
@@ -56,3 +57,12 @@ def fresh_checkpointer():
 @pytest.fixture(autouse=True)
 def project_keys(monkeypatch):
     monkeypatch.setattr(auth, "jwks_client", Keys)
+
+
+@pytest.fixture(autouse=True)
+def jev(monkeypatch):
+    """The judge's one call, stubbed; it grades only with an OpenRouter key."""
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+    stand_in = Judge()
+    monkeypatch.setattr(judge, "ask", stand_in)
+    return stand_in

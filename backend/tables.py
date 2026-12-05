@@ -127,6 +127,7 @@ answer_key = Table(
     Column("decision", Text),
     Column("payout", Float),
     Column("reason", Text),
+    Column("reference", Text),
     Column("tiny", Boolean),
 )
 model_calls = Table(
@@ -185,4 +186,15 @@ settings_changes = Table(
     Column("changed_at", Text),
     Column("before", JSON),
     Column("after", JSON),
+)
+grades = Table(
+    "grades",
+    metadata,
+    Column("run_id", Integer, primary_key=True),
+    Column("claim_id", Text, primary_key=True),
+    Column("score", Float),
+    Column("letter", Text),
+    Column("same_grounds", Float),
+    Column("same_section", Float),
+    Column("cost", Float),
 )

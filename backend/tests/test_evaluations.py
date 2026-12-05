@@ -137,6 +137,8 @@ def test_the_measures_match_ones_worked_out_by_hand(client):
             "accuracy": 2 / 5,
             "cost_of_mistakes": 1850,
             "straight_through": 4 / 5,
+            "grade": 0.0,
+            "judge_cost": 0.0,
             "cost_per_claim": 0.06 / 5,
             "seconds_per_claim": 100 / 5,
             "run_seconds": 60,
