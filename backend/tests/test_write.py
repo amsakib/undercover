@@ -1,8 +1,6 @@
 import pytest
-from fastapi.testclient import TestClient
 
 from backend import agent_service
-from backend.main import app
 
 
 def decide(client, claim_id, decision="approve", payout=200.0):
@@ -120,7 +118,7 @@ def test_the_agent_is_told_after_the_sign_off_is_saved(client, monkeypatch):
         agent_service,
         "resume",
         lambda claim_id: seen.append(
-            TestClient(app).get(f"/api/claims/{claim_id}").json()["status"]
+            client.get(f"/api/claims/{claim_id}").json()["status"]
         ),
     )
     decide(client, "CLM-1001", payout=1250.0)

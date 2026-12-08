@@ -1,5 +1,5 @@
 import { defineConfig } from "@playwright/test";
-import { AUTH, PASSWORD } from "./e2e/helpers";
+import { AGENT_KEY, AUTH, PASSWORD } from "./e2e/helpers";
 
 export default defineConfig({
   testDir: "e2e",
@@ -26,6 +26,7 @@ export default defineConfig({
     {
       command: "uv run e2e/backend.py",
       url: "http://127.0.0.1:8100/api/health",
+      env: { UNDERCOVER_API_KEY: AGENT_KEY },
       reuseExistingServer: false,
     },
     {

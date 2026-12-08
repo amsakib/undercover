@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { AGENT, DANA, decide, signIn } from "./helpers";
+import { expect } from "@playwright/test";
+import { AGENT, DANA, decide, signIn, test } from "./helpers";
 
 interface Evaluation {
   run_id: number;
@@ -35,10 +35,10 @@ test("starting an evaluation on the scoreboard reaches the agent's service", asy
 
 test("an evaluation played out through the API shows on the scoreboard", async ({
   page,
-  request,
+  agent,
 }) => {
   const run = (await (
-    await request.post("/api/evaluations", {
+    await agent.post("/api/evaluations", {
       data: {
         concurrency: 5,
         model: "stub",
@@ -49,9 +49,9 @@ test("an evaluation played out through the API shows on the scoreboard", async (
     })
   ).json()) as Evaluation;
   const id = String(run.run_id);
-  await decide(request, `E${id}-CLM-1104`, "approve", 250);
-  await decide(request, `E${id}-CLM-1112`, "decline", 0);
-  await request.post(`/api/runs/${id}/finish`);
+  await decide(agent, `E${id}-CLM-1104`, "approve", 250);
+  await decide(agent, `E${id}-CLM-1112`, "decline", 0);
+  await agent.post(`/api/runs/${id}/finish`);
 
   await signIn(page, DANA, "/#/scoreboard");
   const row = page

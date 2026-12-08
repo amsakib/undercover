@@ -5,11 +5,11 @@ from typing import Any
 from fastapi import APIRouter
 from sqlalchemy import select
 
-from backend.auth import NOT_AN_APPROVER, SignedIn
+from backend.auth import NOT_AN_APPROVER, Handler, SignedIn
 from backend.db import DB
 from backend.tables import handlers
 
-router = APIRouter(prefix="/api")
+router = APIRouter(prefix="/api", dependencies=[Handler])
 
 
 @router.get("/handlers", operation_id="list_handlers")

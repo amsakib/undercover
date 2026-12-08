@@ -5,12 +5,13 @@ from typing import Any
 from fastapi import APIRouter, HTTPException
 from sqlalchemy import select
 
+from backend.auth import AgentOrHandler
 from backend.db import DB
 from backend.tables import documents, sections
 
 EXCERPT = 200
 
-router = APIRouter(prefix="/api/documents")
+router = APIRouter(prefix="/api/documents", dependencies=[AgentOrHandler])
 
 
 @router.get("/search", operation_id="search_documents")

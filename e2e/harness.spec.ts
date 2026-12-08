@@ -1,5 +1,5 @@
-import { expect, test, type APIRequestContext } from "@playwright/test";
-import { DANA, queue, signIn } from "./helpers";
+import { expect, type APIRequestContext } from "@playwright/test";
+import { DANA, queue, signIn, test } from "./helpers";
 
 async function release(request: APIRequestContext, claimId: string) {
   await request.post(`/api/claims/${claimId}/start`, {
@@ -10,15 +10,15 @@ async function release(request: APIRequestContext, claimId: string) {
   });
 }
 
-test("a claim shows the sections the agent read", async ({ page, request }) => {
-  await request.post("/api/claims/CLM-1010/start", {
+test("a claim shows the sections the agent read", async ({ page, agent }) => {
+  await agent.post("/api/claims/CLM-1010/start", {
     data: { thread_id: "CLM-1010-e2e" },
   });
   for (const text of [
     "Claims manual 9. Repeat claims",
     "Policy wording 3. Trip Delay",
   ]) {
-    await request.post("/api/claims/CLM-1010/steps", {
+    await agent.post("/api/claims/CLM-1010/steps", {
       data: { kind: "read", text },
     });
   }
@@ -34,10 +34,10 @@ test("a claim shows the sections the agent read", async ({ page, request }) => {
 
 test("a claim that fails twice is left for a handler", async ({
   page,
-  request,
+  agent,
 }) => {
-  await release(request, "CLM-1011");
-  await release(request, "CLM-1011");
+  await release(agent, "CLM-1011");
+  await release(agent, "CLM-1011");
   await signIn(page, DANA, "/");
   await expect(
     queue(page).getByRole("row", { name: /CLM-1011/ }),

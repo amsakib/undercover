@@ -13,6 +13,7 @@ handler stays waiting, to carry on from its saved progress.
 """
 
 import logging
+import os
 import threading
 import time
 from collections.abc import AsyncIterator, Callable
@@ -130,7 +131,10 @@ def work_run(workers: Workers, create: Callable[[], dict[str, Any]]) -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Start the workers with the checkpointer open, so a sign-off is picked up at
-    once, and let them finish what they are on at shutdown."""
+    once, and let them finish what they are on at shutdown. Without the agent's key
+    the backend refuses every call, so the service doesn't start."""
+    if not os.getenv("UNDERCOVER_API_KEY"):
+        raise RuntimeError("UNDERCOVER_API_KEY is missing")
     workers = Workers()
     app.state.workers = workers
     workers.resumes.submit(connections.checkpointer)

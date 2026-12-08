@@ -36,6 +36,7 @@ BAD_TOKENS = {
 @pytest.fixture
 def held(client):
     decide(client, "CLM-1001", payout=1250.0)
+    return client
 
 
 @pytest.mark.parametrize("bad", BAD_TOKENS.values(), ids=BAD_TOKENS.keys())
@@ -46,7 +47,7 @@ def test_a_handler_action_needs_a_valid_sign_in(held, bad, path, body, monkeypat
     response = TestClient(app).post(path, json=body, headers=bad)
     assert response.status_code == 401
     assert started == []
-    claim = TestClient(app).get("/api/claims/CLM-1001").json()
+    claim = held.get("/api/claims/CLM-1001").json()
     assert claim["status"] == "awaiting_signoff"
 
 
@@ -61,7 +62,7 @@ def test_marcus_cant_sign_off_over_the_limit(held):
     )
     assert response.status_code == 403
     assert "sign off payouts over the limit" in response.json()["detail"]
-    claim = TestClient(app).get("/api/claims/CLM-1001").json()
+    claim = held.get("/api/claims/CLM-1001").json()
     assert claim["status"] == "awaiting_signoff"
 
 

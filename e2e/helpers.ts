@@ -1,10 +1,29 @@
-import { expect, type APIRequestContext, type Page } from "@playwright/test";
+import {
+  test as base,
+  expect,
+  type APIRequestContext,
+  type Page,
+} from "@playwright/test";
 
 export const AGENT = "http://127.0.0.1:8003";
 export const AUTH = "http://127.0.0.1:8004";
 export const PASSWORD = "e2e-handler-password";
 export const DANA = "dana.whitfield@undercover.example";
 export const MARCUS = "marcus.oyelaran@undercover.example";
+export const AGENT_KEY = "e2e-agent-key-of-at-least-32-characters";
+
+/** Playwright's test, with `agent`: requests that play the agent's side, sending
+ * its key. */
+export const test = base.extend<{ agent: APIRequestContext }>({
+  agent: async ({ playwright, baseURL }, use) => {
+    const agent = await playwright.request.newContext({
+      baseURL,
+      extraHTTPHeaders: { "X-API-Key": AGENT_KEY },
+    });
+    await use(agent);
+    await agent.dispose();
+  },
+});
 
 export async function signIn(page: Page, email = DANA, path = "/") {
   await page.goto(path);

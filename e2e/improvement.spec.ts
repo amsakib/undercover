@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { AGENT, DANA, signIn } from "./helpers";
+import { expect } from "@playwright/test";
+import { AGENT, DANA, signIn, test } from "./helpers";
 
 test("Dana starts a round, which reaches the agent's service as hers", async ({
   page,
@@ -21,30 +21,27 @@ test("Dana starts a round, which reaches the agent's service as hers", async ({
 
 test("Dana approves a proposal after seeing its diff and confirming", async ({
   page,
-  request,
+  agent,
 }) => {
-  const created = await request.post("/api/rounds", {
+  const created = await agent.post("/api/rounds", {
     data: { started_by: "HND-01" },
   });
   expect(created.ok()).toBe(true);
   const { round_id: roundId } = (await created.json()) as { round_id: number };
-  const current = await request.get("/api/configuration/current/agent");
+  const current = await agent.get("/api/configuration/current/agent");
   const { instructions } = (await current.json()) as { instructions: string };
-  await request.post(`/api/rounds/${String(roundId)}/stage`, {
+  await agent.post(`/api/rounds/${String(roundId)}/stage`, {
     data: { stage: "improver_working", progress: 0 },
   });
-  const proposed = await request.post(
-    `/api/rounds/${String(roundId)}/proposal`,
-    {
-      data: {
-        kind: "change",
-        instructions: `${instructions}\nCheck every receipt against the items.`,
-        model: "openai/gpt-6-luna",
-        reasoning_effort: "medium",
-        reason: "The agent missed receipts that didn't match.",
-      },
+  const proposed = await agent.post(`/api/rounds/${String(roundId)}/proposal`, {
+    data: {
+      kind: "change",
+      instructions: `${instructions}\nCheck every receipt against the items.`,
+      model: "openai/gpt-6-luna",
+      reasoning_effort: "medium",
+      reason: "The agent missed receipts that didn't match.",
     },
-  );
+  });
   expect(proposed.ok()).toBe(true);
 
   await signIn(page, DANA, "/#/improvement");
@@ -64,7 +61,7 @@ test("Dana approves a proposal after seeing its diff and confirming", async ({
   await expect(dialog).toBeHidden();
   await expect
     .poll(async () => {
-      const starts = await request.get(`${AGENT}/starts`);
+      const starts = await agent.get(`${AGENT}/starts`);
       return (await starts.json()) as unknown[];
     })
     .toContainEqual({

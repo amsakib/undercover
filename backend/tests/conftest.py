@@ -4,7 +4,7 @@ from fastapi.testclient import TestClient
 from backend import agent_service, auth, judge
 from backend.main import app
 from backend.tests.judging import Judge
-from backend.tests.tokens import Keys, headers
+from backend.tests.tokens import AGENT_KEY, Keys, agent_headers, headers
 
 
 @pytest.fixture(autouse=True)
@@ -12,9 +12,14 @@ def fresh_db(tmp_path, monkeypatch):
     monkeypatch.setenv("UNDERCOVER_DB", str(tmp_path / "test.db"))
 
 
+@pytest.fixture(autouse=True)
+def the_agents_key(monkeypatch):
+    monkeypatch.setenv("UNDERCOVER_API_KEY", AGENT_KEY)
+
+
 @pytest.fixture
 def client():
-    return TestClient(app, headers=headers())
+    return TestClient(app, headers=headers() | agent_headers())
 
 
 @pytest.fixture(autouse=True)

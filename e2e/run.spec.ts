@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { AGENT, DANA, decide, signIn } from "./helpers";
+import { expect } from "@playwright/test";
+import { AGENT, DANA, decide, signIn, test } from "./helpers";
 
 interface Run {
   run_id: number;
@@ -8,10 +8,10 @@ interface Run {
 
 test("a dispatch played out through the API shows its claims and summary", async ({
   page,
-  request,
+  agent,
 }) => {
   const run = (await (
-    await request.post("/api/dispatches", {
+    await agent.post("/api/dispatches", {
       data: { concurrency: 3, model: "stub", reasoning_effort: "none" },
     })
   ).json()) as Run;
@@ -25,16 +25,16 @@ test("a dispatch played out through the API shows its claims and summary", async
   ).toBeVisible();
   await expect(panel.getByRole("row")).toHaveCount(ids.length + 1);
 
-  await decide(request, "CLM-1022", "decline", 0);
-  await decide(request, "CLM-1023", "approve", 1250);
-  await request.post(`/api/claims/CLM-1022/work-periods`, {
+  await decide(agent, "CLM-1022", "decline", 0);
+  await decide(agent, "CLM-1023", "approve", 1250);
+  await agent.post(`/api/claims/CLM-1022/work-periods`, {
     data: {
       run_id: run.run_id,
       started_at: "2026-12-01T10:00:00+00:00",
       finished_at: "2026-12-01T10:00:42+00:00",
     },
   });
-  await request.post(`/api/runs/${String(run.run_id)}/finish`);
+  await agent.post(`/api/runs/${String(run.run_id)}/finish`);
 
   await expect(
     panel.getByRole("heading", { name: "Last dispatch" }),

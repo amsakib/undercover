@@ -3,11 +3,11 @@ stopping a run, and the settings for starting one."""
 
 from typing import Any
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter
 from sqlalchemy import func, select, update
 
 from backend import agent_service
-from backend.auth import signed_in
+from backend.auth import AgentKey, Handler
 from backend.clock import now
 from backend.db import DB
 from backend.evaluation_records import grade_evaluation
@@ -30,7 +30,7 @@ router = APIRouter(prefix="/api")
     "/dispatches/start",
     status_code=202,
     operation_id="start_dispatch",
-    dependencies=[Depends(signed_in)],
+    dependencies=[Handler],
 )
 def start_dispatch(start: DispatchStart) -> dict[str, str]:
     """Ask the agent's service to start a dispatch with N claim agents at once."""
@@ -38,7 +38,7 @@ def start_dispatch(start: DispatchStart) -> dict[str, str]:
     return {"status": "accepted"}
 
 
-@router.post("/dispatches", operation_id="create_dispatch")
+@router.post("/dispatches", operation_id="create_dispatch", dependencies=[AgentKey])
 def create_dispatch(start: DispatchCreate, conn: DB) -> dict[str, Any]:
     """Create a dispatch of every claim in progress and every waiting claim,
     oldest submitted first."""
@@ -62,7 +62,9 @@ def create_dispatch(start: DispatchCreate, conn: DB) -> dict[str, Any]:
     return run_record(conn, run_id)
 
 
-@router.get("/dispatches/latest", operation_id="get_latest_dispatch")
+@router.get(
+    "/dispatches/latest", operation_id="get_latest_dispatch", dependencies=[Handler]
+)
 def get_latest_dispatch(conn: DB) -> dict[str, Any] | None:
     """Get the latest dispatch with its claims and summary, or null before the
     first."""
@@ -72,7 +74,7 @@ def get_latest_dispatch(conn: DB) -> dict[str, Any] | None:
     return None if run_id is None else run_record(conn, run_id)
 
 
-@router.get("/runs/settings", operation_id="get_run_settings")
+@router.get("/runs/settings", operation_id="get_run_settings", dependencies=[Handler])
 def get_run_settings() -> dict[str, int]:
     """Get the most claim agents a run may have at once, and the default."""
     return {
@@ -81,7 +83,7 @@ def get_run_settings() -> dict[str, int]:
     }
 
 
-@router.post("/runs/stop", operation_id="stop_runs")
+@router.post("/runs/stop", operation_id="stop_runs", dependencies=[AgentKey])
 def stop_runs(conn: DB) -> dict[str, int]:
     """Mark every run still running as stopped."""
     stopped = conn.execute(
@@ -93,13 +95,15 @@ def stop_runs(conn: DB) -> dict[str, int]:
     return {"stopped": stopped}
 
 
-@router.get("/runs/{run_id}", operation_id="get_run")
+@router.get("/runs/{run_id}", operation_id="get_run", dependencies=[AgentKey])
 def get_run(run_id: int, conn: DB) -> dict[str, Any]:
     """Get one run with its claims, its model cost and time, and its summary."""
     return run_record(conn, run_id)
 
 
-@router.post("/runs/{run_id}/finish", operation_id="finish_run")
+@router.post(
+    "/runs/{run_id}/finish", operation_id="finish_run", dependencies=[AgentKey]
+)
 def finish_run(run_id: int, conn: DB) -> dict[str, Any]:
     """Close a run once the dispatcher has worked every one of its claims, grading
     an evaluation's explanations; a round's evaluation with claims never

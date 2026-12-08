@@ -3,12 +3,13 @@
 from fastapi import APIRouter
 from sqlalchemy import insert
 
+from backend.auth import AgentKey
 from backend.clock import now
 from backend.db import DB, fetch
 from backend.schemas import ModelCall, WorkPeriod
 from backend.tables import claims, model_calls, work_periods
 
-router = APIRouter(prefix="/api/claims")
+router = APIRouter(prefix="/api/claims", dependencies=[AgentKey])
 
 
 @router.post("/{claim_id}/model-calls", operation_id="record_model_call")

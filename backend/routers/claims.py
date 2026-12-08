@@ -7,7 +7,7 @@ from fastapi import APIRouter, BackgroundTasks, HTTPException
 from sqlalchemy import Connection, Label, Row, Table, insert, select, update
 
 from backend import agent_service
-from backend.auth import Approver
+from backend.auth import AgentKey, AgentOrHandler, Approver, Handler
 from backend.business_settings import approval_limit
 from backend.clock import now
 from backend.db import DB
@@ -68,7 +68,7 @@ def refuse_for_a_round_that_cant_go_on(conn: Connection, claim_id: str) -> None:
         raise HTTPException(409, f"Round {round_id} has spent its limit")
 
 
-@router.get("", operation_id="list_claims")
+@router.get("", operation_id="list_claims", dependencies=[AgentOrHandler])
 def list_claims(conn: DB) -> list[dict[str, Any]]:
     """List the claims queue in order, without evaluations' copies: each claim's
     status, the customer's name for the handlers, and the decision once there is
@@ -121,7 +121,7 @@ def part(row: Row[*tuple[Any, ...]], prefix: str, key: str) -> dict[str, Any] | 
     return found if found[key] is not None else None
 
 
-@router.get("/{claim_id}", operation_id="get_claim")
+@router.get("/{claim_id}", operation_id="get_claim", dependencies=[AgentOrHandler])
 def get_claim(claim_id: str, conn: DB) -> dict[str, Any]:
     """Get one claim in full, with its decision and payment if any."""
     row = conn.execute(
@@ -151,7 +151,7 @@ def get_claim(claim_id: str, conn: DB) -> dict[str, Any]:
     }
 
 
-@router.post("/{claim_id}/start", operation_id="start_claim")
+@router.post("/{claim_id}/start", operation_id="start_claim", dependencies=[AgentKey])
 def start_claim(claim_id: str, start: ClaimStart, conn: DB) -> dict[str, Any]:
     """Start work on a waiting claim on a new thread of the agent's."""
     require_status(conn, claim_id, "waiting")
@@ -161,7 +161,9 @@ def start_claim(claim_id: str, start: ClaimStart, conn: DB) -> dict[str, Any]:
     return get_claim(claim_id, conn)
 
 
-@router.post("/{claim_id}/release", operation_id="release_claim")
+@router.post(
+    "/{claim_id}/release", operation_id="release_claim", dependencies=[AgentKey]
+)
 def release_claim(claim_id: str, release: Release, conn: DB) -> dict[str, Any]:
     """Put a claim that failed before its decision back in the queue, counting
     the attempt."""
@@ -176,7 +178,7 @@ def release_claim(claim_id: str, release: Release, conn: DB) -> dict[str, Any]:
     return get_claim(claim_id, conn)
 
 
-@router.post("/{claim_id}/steps", operation_id="record_step")
+@router.post("/{claim_id}/steps", operation_id="record_step", dependencies=[AgentKey])
 def record_step(claim_id: str, step: Step, conn: DB) -> dict[str, str]:
     """Record one step of the agent's work on a claim."""
     claim_row(conn, claim_id)
@@ -185,7 +187,7 @@ def record_step(claim_id: str, step: Step, conn: DB) -> dict[str, str]:
     return {"status": "recorded"}
 
 
-@router.get("/{claim_id}/steps", operation_id="list_steps")
+@router.get("/{claim_id}/steps", operation_id="list_steps", dependencies=[Handler])
 def list_steps(claim_id: str, conn: DB) -> list[dict[str, Any]]:
     """List the steps of the agent's work on a claim, in order."""
     claim_row(conn, claim_id)
@@ -197,7 +199,9 @@ def list_steps(claim_id: str, conn: DB) -> list[dict[str, Any]]:
     return [dict(row._mapping) for row in rows]
 
 
-@router.post("/{claim_id}/decision", operation_id="record_decision")
+@router.post(
+    "/{claim_id}/decision", operation_id="record_decision", dependencies=[AgentKey]
+)
 def record_decision(claim_id: str, decision: Decision, conn: DB) -> dict[str, Any]:
     """Record the decision on a claim in progress; a repeat of it is done."""
     payout = round(decision.payout, 2)
@@ -229,7 +233,7 @@ def record_decision(claim_id: str, decision: Decision, conn: DB) -> dict[str, An
     return get_claim(claim_id, conn)
 
 
-@router.post("/{claim_id}/payments", operation_id="pay_claim")
+@router.post("/{claim_id}/payments", operation_id="pay_claim", dependencies=[AgentKey])
 def pay_claim(claim_id: str, payment: Payment, conn: DB) -> dict[str, Any]:
     """Pay an approved claim its payout, once any sign-off it needs is given."""
     claim = get_claim(claim_id, conn)

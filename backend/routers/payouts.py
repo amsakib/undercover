@@ -2,13 +2,14 @@
 
 from fastapi import APIRouter
 
+from backend.auth import AgentKey
 from backend.business_settings import approval_limit
 from backend.db import DB, fetch, setting
 from backend.payout import Payout, Rules, work_out_payout
 from backend.schemas import PayoutRequest
 from backend.tables import claims, plans, policies
 
-router = APIRouter(prefix="/api/claims")
+router = APIRouter(prefix="/api/claims", dependencies=[AgentKey])
 
 
 @router.post("/{claim_id}/payout", operation_id="work_out_payout")

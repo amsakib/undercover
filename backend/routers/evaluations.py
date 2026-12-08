@@ -2,11 +2,11 @@
 
 from typing import Any
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter
 from sqlalchemy import select
 
 from backend import agent_service
-from backend.auth import signed_in
+from backend.auth import AgentKey, Handler
 from backend.db import DB
 from backend.evaluation_records import create_copies, scored
 from backend.run_records import create_run
@@ -21,7 +21,7 @@ router = APIRouter(prefix="/api/evaluations")
     "/start",
     status_code=202,
     operation_id="start_evaluation",
-    dependencies=[Depends(signed_in)],
+    dependencies=[Handler],
 )
 def start_evaluation(start: EvaluationStart) -> dict[str, str]:
     """Ask the agent's service to start an evaluation with N claim agents at once,
@@ -30,7 +30,7 @@ def start_evaluation(start: EvaluationStart) -> dict[str, str]:
     return {"status": "accepted"}
 
 
-@router.post("", operation_id="create_evaluation")
+@router.post("", operation_id="create_evaluation", dependencies=[AgentKey])
 def create_evaluation(start: EvaluationCreate, conn: DB) -> dict[str, Any]:
     """Create an evaluation and copy its claims, which never show in the queue."""
     run_id = create_run(
@@ -45,7 +45,7 @@ def create_evaluation(start: EvaluationCreate, conn: DB) -> dict[str, Any]:
     return scored(conn, run_id)
 
 
-@router.get("", operation_id="list_evaluations")
+@router.get("", operation_id="list_evaluations", dependencies=[Handler])
 def list_evaluations(conn: DB) -> list[dict[str, Any]]:
     """List every evaluation, newest first, with its settings, status and measures."""
     run_ids = conn.scalars(
@@ -59,7 +59,7 @@ def list_evaluations(conn: DB) -> list[dict[str, Any]]:
     ]
 
 
-@router.get("/{run_id}", operation_id="get_evaluation")
+@router.get("/{run_id}", operation_id="get_evaluation", dependencies=[Handler])
 def get_evaluation(run_id: int, conn: DB) -> dict[str, Any]:
     """Get one evaluation with each claim: the handler's decision and payout beside
     the agent's, with its reasons, cost and time."""

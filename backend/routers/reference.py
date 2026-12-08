@@ -4,10 +4,11 @@ from typing import Any
 
 from fastapi import APIRouter
 
+from backend.auth import AgentOrHandler
 from backend.db import DB, fetch, setting
 from backend.tables import customers, plans, policies
 
-router = APIRouter(prefix="/api")
+router = APIRouter(prefix="/api", dependencies=[AgentOrHandler])
 
 
 @router.get("/policies/{policy_id}", operation_id="get_policy")

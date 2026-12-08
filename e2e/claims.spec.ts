@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { AGENT, DANA, decide, MARCUS, queue, signIn } from "./helpers";
+import { expect } from "@playwright/test";
+import { AGENT, DANA, decide, MARCUS, queue, signIn, test } from "./helpers";
 
 test("the queue lists every claim in order", async ({ page }) => {
   await signIn(page, DANA, "/");
@@ -17,9 +17,9 @@ test("the queue lists every claim in order", async ({ page }) => {
 
 test("a decided claim shows the decision, reasons and steps", async ({
   page,
-  request,
+  agent,
 }) => {
-  await decide(request, "CLM-1003", "decline", 0);
+  await decide(agent, "CLM-1003", "decline", 0);
   await signIn(page, DANA, "/");
   const row = queue(page).getByRole("row", { name: /CLM-1003/ });
   await expect(row).toContainText("Decided");
@@ -40,9 +40,10 @@ test("a decided claim shows the decision, reasons and steps", async ({
 test("a sign-off on the dashboard reaches the agent's service", async ({
   page,
   request,
+  agent,
 }) => {
-  await decide(request, "CLM-1004", "approve", 1250);
-  const early = await request.post("/api/claims/CLM-1004/payments", {
+  await decide(agent, "CLM-1004", "approve", 1250);
+  const early = await agent.post("/api/claims/CLM-1004/payments", {
     data: { amount: 1250 },
   });
   expect(early.status()).toBe(409);
@@ -63,7 +64,7 @@ test("a sign-off on the dashboard reaches the agent's service", async ({
     })
     .toContain("CLM-1004");
 
-  const paid = await request.post("/api/claims/CLM-1004/payments", {
+  const paid = await agent.post("/api/claims/CLM-1004/payments", {
     data: { amount: 1250 },
   });
   expect(paid.ok()).toBe(true);
@@ -91,9 +92,9 @@ test("signing in shows the queue and who is signed in", async ({ page }) => {
 
 test("Marcus can't sign off a payout over the limit", async ({
   page,
-  request,
+  agent,
 }) => {
-  await decide(request, "CLM-1005", "approve", 1250);
+  await decide(agent, "CLM-1005", "approve", 1250);
   await signIn(page, MARCUS, "/#/claims/CLM-1005");
   await expect(
     page.getByRole("button", { name: "Sign off $1,250.00" }),

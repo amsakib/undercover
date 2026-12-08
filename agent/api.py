@@ -1,5 +1,7 @@
-"""Every call the agent makes to the UnderCover backend."""
+"""Every call the agent makes to the UnderCover backend, each with the agent's key
+(UNDERCOVER_API_KEY) in the X-API-Key header."""
 
+import os
 from typing import Any, Literal
 
 import httpx
@@ -17,7 +19,8 @@ class Refused(Exception):
 
 def request(method: str, path: str, **kwargs: Any) -> Any:
     """Send one request and return its JSON, or raise Refused with the reason."""
-    response = client.request(method, path, **kwargs)
+    headers = {"X-API-Key": os.environ.get("UNDERCOVER_API_KEY", "")}
+    response = client.request(method, path, headers=headers, **kwargs)
     if response.is_error:
         try:
             reason = response.json()["detail"]
