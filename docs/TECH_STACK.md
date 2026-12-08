@@ -6,4 +6,11 @@
 - `e2e/`: Playwright tests, with stand-ins on localhost for the agent's service (8003), Supabase Auth (8004) and the judge (8005).
 - `data/`: the business data the backend starts from. Only the backend's seeding reads `data/evals/`, which holds the held-out claims and the answer key; the agent never sees it.
 
-Python 3.12 with uv, all in the root `pyproject.toml`. Node 26. The OpenRouter key is `OPENROUTER_API_KEY` in `.env`, with the Langfuse keys, `DATABASE_URL`, `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`.
+Python 3.12 with uv, all in the root `pyproject.toml`. Node 26. The OpenRouter key is `OPENROUTER_API_KEY` in `.env`, with the Langfuse keys, `DATABASE_URL`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` and `UNDERCOVER_API_KEY`, the agent's key for the backend.
+
+## Deployment
+
+- `npm run build` builds the dashboard into `dashboard/dist`, reading the `VITE_*` values from `.env` when there is one and from the environment otherwise. The backend serves whatever is in `dashboard/dist` at `/` with Starlette's `StaticFiles`, after every API route; with no build, only the API answers.
+- On a web server: `uv run uvicorn backend.main:app`.
+- On AWS Lambda behind a Function URL: the handler is `backend.main.handler` (Mangum, lifespan off). The package is `backend/`, `data/` and `dashboard/dist/`, with the `server` dependency group's packages (`pyproject.toml`) installed for Linux and Python 3.12; `npm run check` imports `backend.main` with only that group (`uv run --isolated --only-group server`). The backend imports nothing from `agent/`.
+- Its environment is `DATABASE_URL`, on Supabase's transaction pooler (port 6543), `VITE_SUPABASE_URL` and `UNDERCOVER_API_KEY`. With `AWS_LAMBDA_FUNCTION_NAME` set (Lambda sets it), each request opens its own connection (`NullPool`) without prepared statements (`prepare_threshold=None`), and the backend never creates or seeds the database: run `npm run seed` from a laptop. Starting runs and rounds and grading need the agent's service and OpenRouter, which stay on the laptop.

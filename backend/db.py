@@ -2,6 +2,10 @@
 
 Every table is in the `undercover` schema on Postgres, set as the connection's
 search path, so each query is written once for both databases.
+
+On AWS Lambda (AWS_LAMBDA_FUNCTION_NAME set) each request opens its own
+connection, through Supabase's transaction pooler, which can't keep prepared
+statements, and the database is never created or seeded from there.
 """
 
 import os
@@ -23,6 +27,7 @@ from sqlalchemy import (
     select,
     text,
 )
+from sqlalchemy.pool import NullPool
 
 from backend.seed import seed
 from backend.tables import claims, metadata, settings
@@ -44,12 +49,27 @@ def database_url() -> URL:
     return URL.create("sqlite", database=path)
 
 
+def on_lambda() -> bool:
+    """Whether the backend is running on AWS Lambda."""
+    return bool(os.getenv("AWS_LAMBDA_FUNCTION_NAME"))
+
+
 def build_engine(url: URL) -> Engine:
     """An engine for the database, at most POOL_SIZE connections on Postgres, where
-    a request waits for a free connection rather than fails."""
+    a request waits for a free connection rather than fails, or a connection for
+    each request on Lambda."""
     if url.drivername == "sqlite":
         return create_engine(
             url, connect_args={"timeout": 10, "check_same_thread": False}
+        )
+    if on_lambda():
+        return create_engine(
+            url,
+            poolclass=NullPool,
+            connect_args={
+                "options": f"-c search_path={SCHEMA}",
+                "prepare_threshold": None,
+            },
         )
     return create_engine(
         url,
@@ -73,9 +93,11 @@ def prepare(engine: Engine) -> None:
 
 @cache
 def engine_for(url: URL) -> Engine:
-    """The one prepared engine for a database in this process."""
+    """The one prepared engine for a database in this process; on Lambda the
+    database is already prepared."""
     engine = build_engine(url)
-    prepare(engine)
+    if not on_lambda():
+        prepare(engine)
     return engine
 
 

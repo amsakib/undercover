@@ -1,6 +1,13 @@
-"""The UnderCover backend."""
+"""The UnderCover backend: `app` for a web server, `handler` for AWS Lambda.
+
+When the dashboard is built into dashboard/dist, the backend serves it too.
+"""
+
+from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
+from mangum import Mangum
 
 from backend.routers import (
     agent_api,
@@ -17,6 +24,8 @@ from backend.routers import (
     settings,
     usage,
 )
+
+DASHBOARD = Path(__file__).parent.parent / "dashboard" / "dist"
 
 app = FastAPI(title="UnderCover")
 for module in (
@@ -41,3 +50,8 @@ for module in (
 def health() -> dict[str, str]:
     """Check that the backend is running."""
     return {"status": "ok"}
+
+
+app.mount("/", StaticFiles(directory=DASHBOARD, html=True, check_dir=False))
+
+handler = Mangum(app, lifespan="off")

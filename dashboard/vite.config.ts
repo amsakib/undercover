@@ -3,7 +3,7 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig(({ mode }) => ({
   plugins: [react()],
-  envDir: mode === "development" ? ".." : false,
+  envDir: mode === "development" || mode === "production" ? ".." : false,
   server: {
     proxy: { "/api": process.env.BACKEND_URL ?? "http://127.0.0.1:8000" },
   },

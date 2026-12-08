@@ -168,14 +168,14 @@ Success criteria:
 
 Success criteria:
 
-- [ ] `npm run build` writes `dashboard/dist` with no warnings, with and without `.env` (the Supabase values from the environment in the second case); Vitest and the end-to-end dashboard read no `.env`
-- [ ] Test: the Lambda handler with a Function URL event for `/api/health` returns 200; with a stand-in dashboard build, `/` and `/claims/CLM-1001`-style paths return `index.html`, a file returns itself, and `/api/nope` returns a JSON 404
-- [ ] Test: with no dashboard build, `/` is a 404 and the API is unchanged
-- [ ] Test: with `AWS_LAMBDA_FUNCTION_NAME` set, the engine uses `NullPool` with `prepare_threshold=None` and doesn't run `prepare`, and two requests open two connections
-- [ ] Test: the backend imports nothing from `agent/`, and answers with only `DATABASE_URL`, `VITE_SUPABASE_URL` and `UNDERCOVER_API_KEY` set
-- [ ] `uv run --isolated --only-group server python -c "import backend.main"` passes inside `npm run check`, and `.venv` is untouched afterwards
-- [ ] With `.env` moved out of the way, `npm run check` passes
-- [ ] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
+- [x] `npm run build` writes `dashboard/dist` with no warnings, with and without `.env` (the Supabase values from the environment in the second case); Vitest and the end-to-end dashboard read no `.env`
+- [x] Test: the Lambda handler with a Function URL event for `/api/health` returns 200; with a stand-in dashboard build, `/` returns `index.html`, a file returns itself, and `/api/nope` returns a JSON 404 (as built: the dashboard's routes are `#/...` fragments, so only `/` is needed, and Starlette's `StaticFiles` mounted last in `main.py` serves it in place of a hand-written `dashboard_files.py`)
+- [x] Test: with no dashboard build, `/` is a 404 and the API is unchanged
+- [x] Test: with `AWS_LAMBDA_FUNCTION_NAME` set, the engine uses `NullPool` with `prepare_threshold=None` and doesn't run `prepare` (`NullPool` is what opens a connection per request; checked live in phase 5)
+- [x] Test: the backend imports nothing from `agent/`, and answers with only `DATABASE_URL`, `VITE_SUPABASE_URL` and `UNDERCOVER_API_KEY` set
+- [x] `uv run --isolated --only-group server python -c "import backend.main"` passes inside `npm run check`, and `.venv` is untouched afterwards
+- [x] With `.env` moved out of the way, `npm run check` passes
+- [x] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
 
 ## Phase 5: Checked live, and the documents
 

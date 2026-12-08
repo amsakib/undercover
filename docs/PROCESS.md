@@ -2,6 +2,8 @@
 
 `uv sync` and `npm install` at the repo root install everything, including a git pre-commit hook. `npm run dev` starts the backend, the agent's service and the dashboard, passing them `.env`. `npm run seed` reseeds the database; stop `npm run dev` and any agent run first.
 
+`npm run build` builds the dashboard into `dashboard/dist`, which the backend then serves at `/`, as it does on AWS Lambda (`docs/TECH_STACK.md`).
+
 `npm run check` runs every check:
 
 - Python: ruff (lint and format), pyright, and pytest with 80% coverage
