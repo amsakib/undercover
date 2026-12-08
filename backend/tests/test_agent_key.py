@@ -5,7 +5,7 @@ never take the key in a handler's place."""
 import secrets
 
 import pytest
-from fastapi.routing import APIRoute
+from fastapi.routing import APIRoute, iter_route_contexts
 from fastapi.testclient import TestClient
 
 from backend import auth
@@ -114,6 +114,11 @@ def calls(dependant):
 
 
 def test_every_route_but_health_is_guarded():
-    routes = [r for r in app.routes if isinstance(r, APIRoute)]
+    routes = [
+        r
+        for r in iter_route_contexts(app.routes)
+        if isinstance(r.original_route, APIRoute)
+    ]
+    assert len(routes) > 50
     open_routes = [r.operation_id for r in routes if not calls(r.dependant) & GUARDS]
     assert open_routes == ["health"]

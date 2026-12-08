@@ -1,8 +1,9 @@
 """The harness: runs the claim agent, saves its progress, and recovers when it stops.
 
 The claim agent is a LangGraph graph that first has the claim checked for hidden
-instructions, then decides it, pays an approval, and waits for a handler's
-sign-off when the backend asks for one. Its progress is
+instructions, then decides it and pays an approval up to the limit. A payout
+over the limit waits for a handler's sign-off, which pays it; the thread then
+finishes without paying. Its progress is
 saved after every step, so a claim that is stopped partway, or signed off while
 the agent was away, carries on from where it got to. `work` is the one way in:
 the dispatcher, the command line and the agent's service all call it.
@@ -198,10 +199,11 @@ def after_tools(state: ClaimState) -> str:
 
 
 def sign_off(state: ClaimState) -> dict[str, Any]:
-    """Wait for a handler to sign off a payout over the limit."""
+    """Wait for a handler to sign off a payout over the limit; the sign-off pays
+    it."""
     decision = state["decision"]
     signed = interrupt({"claim_id": state["claim_id"], "payout": decision["payout"]})
-    return {"status": "in_progress", "decision": {**decision, **signed}}
+    return {"status": "decided", "decision": {**decision, **signed}}
 
 
 def pay(state: ClaimState) -> dict[str, Any]:
@@ -236,7 +238,7 @@ def claim_graph(llm: BaseChatModel, instructions: str) -> ClaimGraph:
     builder.add_conditional_edges(
         "tools", after_tools, ["agent", "sign_off", "pay", END]
     )
-    builder.add_edge("sign_off", "pay")
+    builder.add_edge("sign_off", END)
     builder.add_edge("pay", END)
     return builder.compile(checkpointer=connections.checkpointer())
 
@@ -271,6 +273,8 @@ def node_steps(node: str, update: Any) -> Iterator[tuple[str, str]]:
             yield from steps(message)
     if node == "pay":
         yield ("message", "Paid the approved payout.")
+    if node == "sign_off":
+        yield ("message", "Signed off and paid by the handler.")
 
 
 def run_graph(
@@ -419,7 +423,7 @@ def work(
     sign-off has its saved progress cleared, since nobody will resume it.
     """
     claim = api.claim(claim_id)
-    if claim["status"] not in ("waiting", "in_progress"):
+    if claim["status"] not in ("waiting", "in_progress") and not signed(claim):
         return f"{claim_id} is {claim['status']}, so there is nothing to work on"
     version = assignment.version
 
@@ -434,6 +438,8 @@ def work(
             inputs = first_input(claim_id)
         else:
             thread_id = claim["thread_id"]
+            if signed(claim) and not graph.get_state(thread_config(thread_id)).next:
+                return
             inputs = carry_on_input(graph, claim)
         run_graph(graph, assignment, claim_id, thread_id, inputs)
         waiting = graph.get_state(thread_config(thread_id)).interrupts
@@ -450,8 +456,16 @@ def in_progress() -> list[dict[str, Any]]:
     ]
 
 
+def signed(claim: dict[str, Any]) -> bool:
+    """Whether a claim was signed off, and so paid by the sign-off."""
+    return bool(claim["decision"] and claim["decision"]["signed_off_by"])
+
+
 def signed_off() -> list[dict[str, Any]]:
-    """The claims signed off and waiting for the agent to pay them."""
-    return [
-        c for c in in_progress() if c["decision"] and c["decision"]["signed_off_by"]
+    """The approvals signed off, whose threads may still wait at the sign-off."""
+    decided = [
+        api.claim(c["claim_id"])
+        for c in api.claims()
+        if c["status"] == "decided" and c["decision"]["decision"] == "approve"
     ]
+    return [c for c in decided if signed(c)]

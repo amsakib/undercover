@@ -37,7 +37,7 @@ test("a decided claim shows the decision, reasons and steps", async ({
   ).toBeVisible();
 });
 
-test("a sign-off on the dashboard reaches the agent's service", async ({
+test("a sign-off on the dashboard pays and tells the agent's service", async ({
   page,
   request,
   agent,
@@ -46,7 +46,7 @@ test("a sign-off on the dashboard reaches the agent's service", async ({
   const early = await agent.post("/api/claims/CLM-1004/payments", {
     data: { amount: 1250 },
   });
-  expect(early.status()).toBe(409);
+  expect(early.status()).toBe(403);
 
   await signIn(page, DANA, "/#/claims/CLM-1004");
   await expect(page.getByText("Waiting for sign-off")).toBeVisible();
@@ -55,7 +55,10 @@ test("a sign-off on the dashboard reaches the agent's service", async ({
     .getByRole("button", { name: "Sign off $1,250.00 as Dana Whitfield" })
     .click();
   await expect(page.getByText(/^Signed off by HND-01 on/)).toBeVisible();
-  await expect(page.getByText("In progress", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText(/^Paid \$1,250\.00 by Dana Whitfield on/),
+  ).toBeVisible();
+  await expect(page.getByText("Decided", { exact: true })).toBeVisible();
 
   await expect
     .poll(async () => {
@@ -63,15 +66,10 @@ test("a sign-off on the dashboard reaches the agent's service", async ({
       return (await resumed.json()) as string[];
     })
     .toContain("CLM-1004");
-
-  const paid = await agent.post("/api/claims/CLM-1004/payments", {
+  const again = await agent.post("/api/claims/CLM-1004/payments", {
     data: { amount: 1250 },
   });
-  expect(paid.ok()).toBe(true);
-  await expect(
-    page.getByText(/^Paid \$1,250\.00 by UnderCover Agent on/),
-  ).toBeVisible({ timeout: 5000 });
-  await expect(page.getByText("Decided", { exact: true })).toBeVisible();
+  expect(again.status()).toBe(403);
 });
 
 test("signing in shows the queue and who is signed in", async ({ page }) => {

@@ -36,25 +36,33 @@ def stopped_after_two_steps(claim_id):
         )
 
 
-def test_a_sign_off_resumes_the_claim_and_pays_it_once():
+def test_after_a_paying_sign_off_the_thread_finishes_without_paying(monkeypatch):
     work("CLM-1001", stub(decision("approve", 1250)))
     api.request(
         "POST",
         "/claims/CLM-1001/sign-off",
     )
-    assert claim("CLM-1001")["status"] == "in_progress"
+    signed = claim("CLM-1001")
+    assert signed["status"] == "decided"
+    assert signed["payment"]["paid_by"] == "Dana Whitfield"
 
+    def no_payment(*args):
+        raise AssertionError("the agent paid after a sign-off")
+
+    monkeypatch.setattr(api, "pay", no_payment)
+    graph = harness.claim_graph(stub(), "")
+    config = harness.thread_config(signed["thread_id"])
+    assert graph.get_state(config).interrupts
     line = work("CLM-1001", stub())
     assert line == "CLM-1001 approve $1,250.00 decided"
-    result = claim("CLM-1001")
-    assert result["payment"]["amount"] == 1250
-    assert result["payment"]["signed_off_by"] == "HND-01"
-    assert result["payment"]["signed_off_at"] == result["decision"]["signed_off_at"]
+    assert not graph.get_state(config).next
+    assert claim("CLM-1001")["payment"] == signed["payment"]
 
     again = work("CLM-1001", stub())
-    assert again == "CLM-1001 is decided, so there is nothing to work on"
-    paid = [s for s in steps("CLM-1001") if s["text"] == "Paid the approved payout."]
-    assert len(paid) == 1
+    assert again == "CLM-1001 approve $1,250.00 decided"
+    texts = [s["text"] for s in steps("CLM-1001")]
+    assert texts.count("Signed off and paid by the handler.") == 1
+    assert "Paid the approved payout." not in texts
 
 
 def test_a_claim_waiting_for_sign_off_is_left_alone():
@@ -137,5 +145,5 @@ def test_signed_off_claims_are_the_ones_the_service_picks_up():
         "POST",
         "/claims/CLM-1001/sign-off",
     )
-    assert [c["claim_id"] for c in harness.in_progress()] == ["CLM-1001", "CLM-1002"]
+    assert [c["claim_id"] for c in harness.in_progress()] == ["CLM-1002"]
     assert [c["claim_id"] for c in harness.signed_off()] == ["CLM-1001"]

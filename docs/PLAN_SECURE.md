@@ -150,14 +150,14 @@ Success criteria:
 
 Success criteria:
 
-- [ ] Test: the document's operations are exactly the ten in `AGENT_OPERATIONS`, each with its `operation_id` and one-line docstring; it has no `servers`; no operation has a key parameter; `pay_claim`'s input has `amount`
-- [ ] Test: the document with the key, with a handler's token and with neither: 200, 200, 401
-- [ ] Test: a payment over the limit on a claim that was never approved is a 403 naming the limit; the same on an approved claim
-- [ ] Test: Dana's sign-off records one payment and the claim is decided; a second sign-off or a later `pay_claim` doesn't pay again
-- [ ] Test (stub model): an agent paused at the sign-off and resumed after it finishes its thread with no `pay_claim` call
-- [ ] Playwright: signing off a held payout shows it paid, with no agent step needed
-- [ ] With `.env` moved out of the way, `npm run check` passes
-- [ ] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
+- [x] Test: the document's operations are exactly the ten in `AGENT_OPERATIONS`, each with its `operation_id` and one-line docstring; it has no `servers`; no operation has a key parameter; `pay_claim`'s input has `amount`
+- [x] Test: the document with the key, with a handler's token and with neither: 200, 200, 401
+- [x] Test: a payment over the limit on a claim that was never approved is a 403 naming the limit; the same on an approved claim
+- [x] Test: Dana's sign-off records one payment and the claim is decided; a second sign-off or a later `pay_claim` doesn't pay again
+- [x] Test (stub model): an agent paused at the sign-off and resumed after it finishes its thread with no `pay_claim` call
+- [x] Playwright: signing off a held payout shows it paid, with no agent step needed
+- [x] With `.env` moved out of the way, `npm run check` passes
+- [x] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
 
 ## Phase 4: Ready for Lambda
 

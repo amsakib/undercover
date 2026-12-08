@@ -98,16 +98,23 @@ it("polls while the claim is in progress and stops after", async () => {
   expect(fetchMock.mock.calls).toHaveLength(calls);
 });
 
-it("lets Dana sign off a payout over the limit for the agent to pay", async () => {
+it("lets Dana sign off a payout over the limit, which pays it", async () => {
   const fetchMock = mockApi({
     "GET /api/claims/CLM-1001": OVER_LIMIT,
     "GET /api/policies/POL-2001": POLICY,
     "GET /api/claims/CLM-1001/steps": [],
     "POST /api/claims/CLM-1001/sign-off": {
       ...OVER_LIMIT,
-      status: "in_progress",
+      status: "decided",
       decision: {
         ...OVER_LIMIT.decision,
+        signed_off_by: "HND-01",
+        signed_off_at: "2026-11-26T12:05:00+00:00",
+      },
+      payment: {
+        amount: 1250,
+        paid_by: "Dana Whitfield",
+        paid_at: "2026-11-26T12:05:00+00:00",
         signed_off_by: "HND-01",
         signed_off_at: "2026-11-26T12:05:00+00:00",
       },
@@ -122,8 +129,10 @@ it("lets Dana sign off a payout over the limit for the agent to pay", async () =
     }),
   );
   expect(await screen.findByText(/^Signed off by HND-01 on/)).toBeDefined();
-  expect(screen.getAllByText("In progress").length).toBeGreaterThan(0);
-  expect(screen.getByText("Not paid yet")).toBeDefined();
+  expect(
+    screen.getByText(/^Paid \$1,250\.00 by Dana Whitfield on/),
+  ).toBeDefined();
+  expect(screen.getAllByText("Decided").length).toBeGreaterThan(0);
   expect(screen.queryByText("Sign-off needed")).toBeNull();
   const post = fetchMock.mock.calls.find(([, init]) => init?.method === "POST");
   expect(post?.[1]?.body).toBe("{}");

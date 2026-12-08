@@ -19,7 +19,7 @@ def sign_off(claim_id):
     )
 
 
-def test_resume_pays_a_signed_off_claim_once(monkeypatch):
+def test_a_resume_after_a_paying_sign_off_leaves_it_paid_once(monkeypatch):
     held("CLM-1004")
     sign_off("CLM-1004")
     on_model(monkeypatch, stub)

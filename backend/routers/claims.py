@@ -16,6 +16,7 @@ from backend.schemas import ClaimStart, Decision, Payment, Release, Step
 from backend.tables import claims, customers, decisions, payments, runs, steps
 
 MAX_ATTEMPTS = 2
+AGENT_NAME = "UnderCover Agent"
 
 router = APIRouter(prefix="/api/claims")
 
@@ -233,12 +234,34 @@ def record_decision(claim_id: str, decision: Decision, conn: DB) -> dict[str, An
     return get_claim(claim_id, conn)
 
 
+def record_payment(
+    conn: Connection, claim_id: str, decision: dict[str, Any], paid_by: str
+) -> None:
+    """Pay a claim its approved payout and mark it decided."""
+    conn.execute(
+        insert(payments).values(
+            claim_id=claim_id,
+            amount=decision["payout"],
+            paid_by=paid_by,
+            paid_at=now(),
+            signed_off_by=decision["signed_off_by"],
+            signed_off_at=decision["signed_off_at"],
+        )
+    )
+    set_claim(conn, claim_id, status="decided")
+
+
 @router.post("/{claim_id}/payments", operation_id="pay_claim", dependencies=[AgentKey])
 def pay_claim(claim_id: str, payment: Payment, conn: DB) -> dict[str, Any]:
-    """Pay an approved claim its payout, once any sign-off it needs is given."""
+    """Pay an approved claim its payout, up to the approval limit."""
+    amount = round(payment.amount, 2)
+    limit = approval_limit(conn)
+    if amount > limit:
+        raise HTTPException(
+            403, f"A payment over {limit:,.2f} is paid by a handler's sign-off"
+        )
     claim = get_claim(claim_id, conn)
     decision = claim["decision"]
-    amount = round(payment.amount, 2)
     if decision is None or decision["decision"] != "approve":
         raise HTTPException(409, f"Claim {claim_id} is not approved")
     if amount != decision["payout"]:
@@ -247,22 +270,13 @@ def pay_claim(claim_id: str, payment: Payment, conn: DB) -> dict[str, Any]:
         )
     if claim["payment"] is not None:
         return claim
-    limit = decision["approval_limit"]
-    if decision["payout"] > limit and not decision["signed_off_by"]:
+    if decision["payout"] > decision["approval_limit"]:
         raise HTTPException(
-            409, f"A payout over {limit:,.2f} waits for a handler's sign-off"
+            409,
+            f"A payout over {decision['approval_limit']:,.2f} is paid by a "
+            "handler's sign-off",
         )
-    conn.execute(
-        insert(payments).values(
-            claim_id=claim_id,
-            amount=amount,
-            paid_by="UnderCover Agent",
-            paid_at=now(),
-            signed_off_by=decision["signed_off_by"],
-            signed_off_at=decision["signed_off_at"],
-        )
-    )
-    set_claim(conn, claim_id, status="decided")
+    record_payment(conn, claim_id, decision, AGENT_NAME)
     conn.commit()
     return get_claim(claim_id, conn)
 
@@ -271,8 +285,9 @@ def pay_claim(claim_id: str, payment: Payment, conn: DB) -> dict[str, Any]:
 def sign_off(
     claim_id: str, handler: Approver, conn: DB, background: BackgroundTasks
 ) -> dict[str, Any]:
-    """Sign off an approved payout over the limit as the signed-in handler, so the
-    agent can pay it; an evaluation's copy is never signed off."""
+    """Sign off an approved payout over the limit as the signed-in handler, which
+    pays it, and tell the agent so its thread can finish; an evaluation's copy is
+    never signed off."""
     require_status(conn, claim_id, "awaiting_signoff")
     if get_claim(claim_id, conn)["evaluation_id"] is not None:
         raise HTTPException(409, f"Claim {claim_id} is an evaluation's copy")
@@ -281,7 +296,8 @@ def sign_off(
         .where(decisions.c.claim_id == claim_id)
         .values(signed_off_by=handler["handler_id"], signed_off_at=now())
     )
-    set_claim(conn, claim_id, status="in_progress")
+    decision = get_claim(claim_id, conn)["decision"]
+    record_payment(conn, claim_id, decision, handler["name"])
     conn.commit()
     background.add_task(agent_service.resume, claim_id)
     return get_claim(claim_id, conn)

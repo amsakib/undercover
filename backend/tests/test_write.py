@@ -1,6 +1,9 @@
 import pytest
+from sqlalchemy import func, select
 
 from backend import agent_service
+from backend.db import engine
+from backend.tables import payments
 
 
 def decide(client, claim_id, decision="approve", payout=200.0):
@@ -91,24 +94,38 @@ def test_a_repeated_payment_is_done(client):
     assert other.status_code == 409
 
 
-def test_payment_over_limit_waits_for_sign_off(client):
+def test_a_payment_over_the_limit_is_refused_before_the_claim_is_read(client):
     claim = decide(client, "CLM-1001", payout=1250.0).json()
     assert claim["status"] == "awaiting_signoff"
-    paid = client.post("/api/claims/CLM-1001/payments", json={"amount": 1250.0})
-    assert paid.status_code == 409
-    assert "sign-off" in paid.json()["detail"]
+    for claim_id in ("CLM-1001", "CLM-1002", "CLM-9999"):
+        paid = client.post(f"/api/claims/{claim_id}/payments", json={"amount": 1250})
+        assert paid.status_code == 403
+        assert paid.json()["detail"] == (
+            "A payment over 1,000.00 is paid by a handler's sign-off"
+        )
     assert client.get("/api/claims/CLM-1001").json()["payment"] is None
 
 
-def test_sign_off_records_the_handler_and_waits_for_the_agent(client, resumed):
+def test_the_limit_is_the_setting(client):
+    body = {**client.get("/api/settings").json()["settings"], "approval_limit": 2000}
+    client.post("/api/settings", json=body)
+    decide(client, "CLM-1001", payout=1250.0)
+    paid = client.post("/api/claims/CLM-1001/payments", json={"amount": 1250.0})
+    assert paid.json()["payment"]["paid_by"] == "UnderCover Agent"
+
+
+def test_the_sign_off_pays_and_tells_the_agent(client, resumed):
     decide(client, "CLM-1001", payout=1250.0)
     claim = client.post(
         "/api/claims/CLM-1001/sign-off",
     ).json()
-    assert claim["status"] == "in_progress"
+    assert claim["status"] == "decided"
     assert claim["decision"]["signed_off_by"] == "HND-01"
     assert claim["decision"]["signed_off_at"]
-    assert claim["payment"] is None
+    assert claim["payment"]["amount"] == 1250
+    assert claim["payment"]["paid_by"] == "Dana Whitfield"
+    assert claim["payment"]["signed_off_by"] == "HND-01"
+    assert claim["payment"]["signed_off_at"] == claim["decision"]["signed_off_at"]
     assert resumed == ["CLM-1001"]
 
 
@@ -125,19 +142,23 @@ def test_the_agent_is_told_after_the_sign_off_is_saved(client, monkeypatch):
     client.post(
         "/api/claims/CLM-1001/sign-off",
     )
-    assert seen == ["in_progress"]
+    assert seen == ["decided"]
 
 
-def test_payment_after_sign_off_records_who_and_when(client):
+def test_a_signed_off_claim_is_paid_once(client):
     decide(client, "CLM-1001", payout=1250.0)
-    signed = client.post(
-        "/api/claims/CLM-1001/sign-off",
-    ).json()
+    client.post("/api/claims/CLM-1001/sign-off")
+    again = client.post("/api/claims/CLM-1001/sign-off")
+    assert again.status_code == 409
     paid = client.post("/api/claims/CLM-1001/payments", json={"amount": 1250.0})
-    claim = paid.json()
-    assert claim["status"] == "decided"
-    assert claim["payment"]["signed_off_by"] == "HND-01"
-    assert claim["payment"]["signed_off_at"] == signed["decision"]["signed_off_at"]
+    assert paid.status_code == 403
+    with engine().connect() as conn:
+        rows = conn.scalar(
+            select(func.count())
+            .select_from(payments)
+            .where(payments.c.claim_id == "CLM-1001")
+        )
+    assert rows == 1
 
 
 def test_a_signed_off_claim_cannot_be_released(client):
@@ -151,7 +172,7 @@ def test_a_signed_off_claim_cannot_be_released(client):
     )
     assert released.status_code == 409
     claim = client.get("/api/claims/CLM-1001").json()
-    assert claim["status"] == "in_progress"
+    assert claim["status"] == "decided"
     assert claim["attempts"] == 0
 
 
@@ -183,7 +204,7 @@ def test_steps_in_order(client):
 def test_every_operation_is_named_documented_and_has_no_optional_inputs(client):
     spec = client.get("/openapi.json").json()
     operations = [op for path in spec["paths"].values() for op in path.values()]
-    assert len(operations) == 59
+    assert len(operations) == 60
     for op in operations:
         assert op["operationId"]
         assert op["summary"] or op["description"]

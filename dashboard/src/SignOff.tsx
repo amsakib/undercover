@@ -30,7 +30,7 @@ export function SignOff({
       <h2>Sign-off needed</h2>
       <p>
         The agent approved a payout of {money(payout)}, which is over the limit
-        it may pay alone. Once a handler signs off, the agent pays it.
+        it may pay alone. Signing off pays it.
       </p>
       <div className="signoff-form">
         <button type="button" disabled={!handler || !!refused} onClick={submit}>

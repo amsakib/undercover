@@ -3,6 +3,7 @@
 from fastapi import FastAPI
 
 from backend.routers import (
+    agent_api,
     claims,
     configuration,
     documents,
@@ -19,6 +20,7 @@ from backend.routers import (
 
 app = FastAPI(title="UnderCover")
 for module in (
+    agent_api,
     claims,
     configuration,
     documents,
