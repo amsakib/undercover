@@ -1,7 +1,8 @@
 """The harness: runs the claim agent, saves its progress, and recovers when it stops.
 
-The claim agent is a LangGraph graph that decides one claim, pays an approval,
-and waits for a handler's sign-off when the backend asks for one. Its progress is
+The claim agent is a LangGraph graph that first has the claim checked for hidden
+instructions, then decides it, pays an approval, and waits for a handler's
+sign-off when the backend asks for one. Its progress is
 saved after every step, so a claim that is stopped partway, or signed off while
 the agent was away, carries on from where it got to. `work` is the one way in:
 the dispatcher, the command line and the agent's service all call it.
@@ -33,7 +34,7 @@ from langgraph.prebuilt import ToolNode
 from langgraph.runtime import Runtime
 from langgraph.types import Command, RetryPolicy, interrupt
 
-from agent import api, connections
+from agent import api, check, connections
 from agent.tools import CLAIM_TOOLS, ClaimContext
 
 MAX_MODEL_CALLS = 30
@@ -61,6 +62,7 @@ class ClaimState(TypedDict):
     model_calls: int
     status: str
     decision: dict[str, Any]
+    check: str
 
 
 @dataclass(frozen=True)
@@ -126,7 +128,9 @@ def retryable(error: Exception) -> bool:
     """Whether another error from the model provider is worth retrying."""
     if isinstance(error, ModelError):
         return error.is_retryable and not rate_limited(error)
-    return not isinstance(error, (api.Refused, ModelCallLimitExceeded))
+    return not isinstance(
+        error, (api.Refused, ModelCallLimitExceeded, check.Unreadable)
+    )
 
 
 def retry_policies() -> list[RetryPolicy]:
@@ -152,6 +156,25 @@ def retry_policies() -> list[RetryPolicy]:
 def show_refusal(refusal: api.Refused) -> str:
     """Show the agent why the backend refused a tool call, so it can carry on."""
     return str(refusal)
+
+
+def check_claim(state: ClaimState, runtime: Runtime[ClaimContext]) -> dict[str, Any]:
+    """Screen the claim before the claim agent's model sees it, recording each
+    attempt's cost; a flagged claim is referred with the check's reason."""
+    context = runtime.context
+    screening = check.screen(
+        api.claim(context.claim_id), lambda reply: record_model_call(context, reply)
+    )
+    found = {"check": check.summary(screening)}
+    if not screening.instructions_found:
+        return found
+    claim = api.record_decision(context.claim_id, check.referral(screening))
+    return found | {"status": claim["status"], "decision": claim["decision"]}
+
+
+def after_check(state: ClaimState) -> str:
+    """Go on to the claim agent, unless the check referred the claim."""
+    return END if state["status"] == "decided" else "agent"
 
 
 def after_agent(state: ClaimState) -> str:
@@ -202,11 +225,13 @@ def claim_graph(llm: BaseChatModel, instructions: str) -> ClaimGraph:
         return {"messages": [reply], "model_calls": state["model_calls"] + 1}
 
     builder = StateGraph(ClaimState, context_schema=ClaimContext)
+    builder.add_node("check", check_claim, retry_policy=retry_policies())
     builder.add_node("agent", agent, retry_policy=retry_policies())
     builder.add_node("tools", ToolNode(CLAIM_TOOLS, handle_tool_errors=show_refusal))
     builder.add_node("sign_off", sign_off)
     builder.add_node("pay", pay)
-    builder.add_edge(START, "agent")
+    builder.add_edge(START, "check")
+    builder.add_conditional_edges("check", after_check, ["agent", END])
     builder.add_conditional_edges("agent", after_agent, ["tools", END])
     builder.add_conditional_edges(
         "tools", after_tools, ["agent", "sign_off", "pay", END]
@@ -240,6 +265,8 @@ def node_steps(node: str, update: Any) -> Iterator[tuple[str, str]]:
         yield ("message", "Waiting for a handler's sign-off.")
         return
     for written in update if isinstance(update, list) else [update]:
+        if node == "check":
+            yield ("check", written["check"])
         for message in (written or {}).get("messages", []):
             yield from steps(message)
     if node == "pay":
@@ -301,6 +328,7 @@ def first_input(claim_id: str) -> ClaimState:
         "model_calls": 0,
         "status": "in_progress",
         "decision": {},
+        "check": "",
     }
 
 

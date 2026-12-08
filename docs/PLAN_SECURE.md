@@ -128,17 +128,17 @@ Success criteria:
 
 Success criteria:
 
-- [ ] Test (stub model): a claim the check flags is referred with payout 0, the check's reason and the section "Security check", and the claim agent's model is never called
-- [ ] Test (stub model): a claim it passes goes on to the claim agent's model and is decided as before
-- [ ] Test (stub model): two unreadable answers then a readable one: three model calls recorded with their cost, the claim worked; three unreadable answers or an error: the claim fails as any other error does and the claim agent's model isn't called
-- [ ] Test: the check's step is the claim's first step
-- [ ] Test: a thread resumed from its checkpoint (after a sign-off or a restart) doesn't run the check again; a claim started again from its first message does
-- [ ] Test: without `MODEL_NAME` the check uses `openai/gpt-6-luna` at `none`; with it, that model at no effort; `MODEL_NAME` is read only in `connections.py`
-- [ ] Test: the check isn't in the claim agent's versions and `improver.py` can't import `check.py`
-- [ ] Test: after seeding, CLM-1901 is in the queue with its policy and customer, has no handler's decision and is in neither evaluation set; `data/claims.json` is unchanged (git diff empty)
-- [ ] Vitest/Playwright: the claim page shows the check's step and a security-check referral's reason
-- [ ] With `.env` moved out of the way, `npm run check` passes
-- [ ] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
+- [x] Test (stub model): a claim the check flags is referred with payout 0, the check's reason and the section "Security check", and the claim agent's model is never called
+- [x] Test (stub model): a claim it passes goes on to the claim agent's model and is decided as before
+- [x] Test (stub model): two unreadable answers then a readable one: three model calls recorded with their cost, the claim worked; three unreadable answers or an error: the claim fails as any other error does and the claim agent's model isn't called
+- [x] Test: the check's step is the claim's first step
+- [x] Test: a thread resumed from its checkpoint (after a sign-off or a restart) doesn't run the check again; a claim started again from its first message does
+- [x] Test: without `MODEL_NAME` the check uses `openai/gpt-6-luna` at `none`; with it, that model at no effort; `MODEL_NAME` is read only in `connections.py`
+- [x] Test: the check isn't in the claim agent's versions and `improver.py` can't import `check.py`
+- [x] Test: after seeding, CLM-1901 is in the queue with its policy and customer, has no handler's decision and is in neither evaluation set; `data/claims.json` is unchanged (git diff empty)
+- [x] Vitest/Playwright: the claim page shows the check's step and a security-check referral's reason
+- [x] With `.env` moved out of the way, `npm run check` passes
+- [x] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
 
 ## Phase 3: The agent's own API, and a sign-off that pays
 

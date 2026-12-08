@@ -1,13 +1,14 @@
 """Scripted models and helpers for the agent's tests. No test calls a model."""
 
 from collections.abc import Iterator
+from itertools import repeat
 from typing import Any
 
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 
-from agent import api, connections, harness
+from agent import api, check, connections, harness
 
 USAGE = {"input_tokens": 1000, "output_tokens": 50, "total_tokens": 1050}
 COST = 0.002
@@ -17,6 +18,7 @@ class StubModel(BaseChatModel):
     """A chat model that gives scripted replies, or raises a scripted error."""
 
     replies: Iterator[Any]
+    cost: float = COST
 
     @property
     def _llm_type(self):
@@ -32,7 +34,7 @@ class StubModel(BaseChatModel):
         message = reply.model_copy(
             update={
                 "usage_metadata": USAGE,
-                "response_metadata": {"token_usage": {"cost": COST}},
+                "response_metadata": {"token_usage": {"cost": self.cost}},
             }
         )
         return ChatResult(generations=[ChatGeneration(message=message)])
@@ -59,6 +61,20 @@ def decision(kind, payout, n="2"):
         },
         n,
     )
+
+
+def screening(found=False, reason="No instructions to whoever handles it."):
+    return call("Screening", {"reason": reason, "instructions_found": found})
+
+
+def check_with(monkeypatch, model):
+    """Give the check a scripted model."""
+    monkeypatch.setattr(check, "checker", lambda: model)
+
+
+def passes():
+    """A check that passes every claim, at no cost."""
+    return StubModel(replies=repeat(screening()), cost=0.0)
 
 
 def declines():

@@ -60,6 +60,6 @@ def test_reseed_empties_the_database(client):
             conn.scalar(select(func.count()).select_from(t))
             for t in (decisions, steps, runs)
         ]
-    assert count == 25
+    assert count == 26
     assert statuses == {"waiting"}
     assert leftovers == [0, 0, 0]

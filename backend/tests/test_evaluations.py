@@ -38,7 +38,7 @@ def test_reseeding_empties_the_evaluations_and_runs(client):
     reseed()
     assert count(runs) == 0
     assert client.get("/api/evaluations").json() == []
-    assert len(client.get("/api/claims").json()) == 25
+    assert len(client.get("/api/claims").json()) == 26
 
 
 def test_an_evaluation_copies_its_claims_out_of_the_queue(client):

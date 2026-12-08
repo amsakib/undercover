@@ -1,4 +1,5 @@
-"""Filling an empty database from the queue and records in data/."""
+"""Filling an empty database from the queue and records in data/, with the claim
+for the security check, its policy and its customer from data/security/."""
 
 import json
 from pathlib import Path
@@ -37,6 +38,11 @@ ANSWER_KEYS = {
 def load(name: str) -> Any:
     """Read one JSON file from data/."""
     return json.loads((DATA / name).read_text(encoding="utf-8"))
+
+
+def load_with_security(name: str) -> list[Any]:
+    """Read one JSON list from data/ followed by its data/security/ records."""
+    return load(name) + load(f"security/{name}")
 
 
 def seed_document(conn: Connection, document: str, text: str) -> None:
@@ -137,7 +143,7 @@ def seed(conn: Connection) -> None:
                 "copy_of": None,
                 "data": c,
             }
-            for i, c in enumerate(load("claims.json"))
+            for i, c in enumerate(load_with_security("claims.json"))
         ],
     )
     for table, file in [
@@ -145,7 +151,10 @@ def seed(conn: Connection) -> None:
         (customers, "customers.json"),
     ]:
         key = next(iter(table.primary_key)).name
-        conn.execute(insert(table), [{key: r[key], "data": r} for r in load(file)])
+        conn.execute(
+            insert(table),
+            [{key: r[key], "data": r} for r in load_with_security(file)],
+        )
     conn.execute(
         insert(handlers),
         [

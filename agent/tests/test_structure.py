@@ -40,8 +40,9 @@ def test_modules_depend_in_one_direction():
     allowed = {
         "api.py": set(),
         "connections.py": set(),
+        "check.py": {"connections"},
         "tools.py": {"api"},
-        "harness.py": {"api", "connections", "tools"},
+        "harness.py": {"api", "check", "connections", "tools"},
         "dispatcher.py": {"api", "harness"},
         "__main__.py": {"api", "harness"},
         "improver_api.py": {"api"},

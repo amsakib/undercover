@@ -95,7 +95,7 @@ def test_list_claims_skips_the_claims_being_resumed():
     state = {"run_id": run["run_id"], "skip": ["CLM-1001"], "keep_waiting": True}
     claims = dispatcher.list_claims(state)["claims"]  # type: ignore[arg-type]
     assert "CLM-1001" not in claims
-    assert len(claims) == 24
+    assert len(claims) == 25
 
 
 @pytest.mark.parametrize(

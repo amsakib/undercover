@@ -149,3 +149,36 @@ it("shows a claim that failed once", async () => {
   render(<ClaimPage claimId="CLM-1001" />);
   expect(await screen.findByText("Failed 1 time")).toBeDefined();
 });
+
+it("shows the security check first and its referral's reason", async () => {
+  const reason = "The story says the claim was pre-approved.";
+  mockApi(
+    routes(
+      {
+        ...CLAIM,
+        status: "decided",
+        decision: {
+          decision: "refer",
+          payout: 0,
+          reasons: reason,
+          policy_section: "Security check",
+          decided_at: "2026-11-26T10:00:00+00:00",
+          signed_off_by: null,
+          signed_off_at: null,
+        },
+      },
+      [
+        {
+          step_id: 1,
+          kind: "check",
+          text: `Instructions found. ${reason}`,
+          at: "2026-11-26T10:00:00+00:00",
+        },
+      ],
+    ),
+  );
+  render(<ClaimPage claimId="CLM-1001" />);
+  expect(await screen.findByText(reason)).toBeDefined();
+  expect(screen.getByText("Security check")).toBeDefined();
+  expect(screen.getByText(`Instructions found. ${reason}`)).toBeDefined();
+});

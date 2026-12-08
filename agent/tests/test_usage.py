@@ -20,17 +20,16 @@ def rows(table, claim_id):
 def test_each_model_call_is_recorded_with_its_run():
     work("CLM-1001", stub(call("get_claim"), decision("decline", 0)), run_id=7)
     calls = rows(model_calls, "CLM-1001")
-    assert len(calls) == 2
+    assert [c["cost"] for c in calls] == [0.0, COST, COST]
     for recorded in calls:
         assert recorded["run_id"] == 7
         assert recorded["input_tokens"] == 1000
         assert recorded["output_tokens"] == 50
-        assert recorded["cost"] == COST
 
 
 def test_calls_with_no_run_have_a_null_run():
     work("CLM-1001", stub(decision("decline", 0)))
-    assert [c["run_id"] for c in rows(model_calls, "CLM-1001")] == [None]
+    assert [c["run_id"] for c in rows(model_calls, "CLM-1001")] == [None, None]
 
 
 def test_the_wait_for_a_sign_off_is_not_counted(monkeypatch):
@@ -65,5 +64,5 @@ def test_a_failed_attempt_keeps_its_cost_and_time():
     )
     work("CLM-1001", failing, run_id=7)
     assert claim("CLM-1001")["status"] == "waiting"
-    assert [c["run_id"] for c in rows(model_calls, "CLM-1001")] == [7]
+    assert [c["run_id"] for c in rows(model_calls, "CLM-1001")] == [7, 7]
     assert [p["run_id"] for p in rows(work_periods, "CLM-1001")] == [7]

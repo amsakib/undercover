@@ -1,6 +1,7 @@
 import type { Step } from "./api";
 
 const KIND_LABELS: Record<Step["kind"], string> = {
+  check: "Security check",
   message: "Agent",
   tool_call: "Tool call",
   tool_result: "Result",

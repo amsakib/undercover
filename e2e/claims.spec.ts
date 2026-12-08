@@ -7,12 +7,12 @@ test("the queue lists every claim in order", async ({ page }) => {
     page.getByRole("heading", { name: "Claims queue" }),
   ).toBeVisible();
   const rows = queue(page).getByRole("row");
-  await expect(rows).toHaveCount(26);
+  await expect(rows).toHaveCount(27);
   await expect(rows.nth(1)).toContainText("CLM-1001");
   await expect(rows.nth(1)).toContainText("Maya Patel");
   await expect(
     page.getByRole("list", { name: "Claims by status" }),
-  ).toContainText("25Claims");
+  ).toContainText("26Claims");
 });
 
 test("a decided claim shows the decision, reasons and steps", async ({

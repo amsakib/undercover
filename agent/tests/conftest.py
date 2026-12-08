@@ -2,6 +2,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from agent import api, connections, harness
+from agent.tests.stubs import check_with, passes
 from backend import agent_service, auth, judge
 from backend.main import app
 from backend.tests.judging import Judge
@@ -71,3 +72,9 @@ def jev(monkeypatch):
     stand_in = Judge()
     monkeypatch.setattr(judge, "ask", stand_in)
     return stand_in
+
+
+@pytest.fixture(autouse=True)
+def check_passes(monkeypatch):
+    """The check passes every claim unless a test scripts it."""
+    check_with(monkeypatch, passes())

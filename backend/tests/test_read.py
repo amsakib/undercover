@@ -4,7 +4,7 @@ from pathlib import Path
 from sqlalchemy import func, select
 
 from backend.db import engine, engine_for
-from backend.tables import claims, metadata
+from backend.tables import answer_key, claims, customers, held_out_claims, metadata
 
 DATA = Path(__file__).parent.parent.parent / "data"
 
@@ -12,13 +12,15 @@ DATA = Path(__file__).parent.parent.parent / "data"
 def test_seed_loads_the_queue_in_order(client):
     claims = client.get("/api/claims").json()
     queue = json.loads((DATA / "claims.json").read_text())
-    assert [c["claim_id"] for c in claims] == [c["claim_id"] for c in queue]
-    assert len(claims) == 25
+    assert [c["claim_id"] for c in claims] == [c["claim_id"] for c in queue] + [
+        "CLM-1901"
+    ]
+    assert len(claims) == 26
     assert {c["status"] for c in claims} == {"waiting"}
     assert claims[0]["claim_id"] == "CLM-1001"
 
 
-def test_seed_leaves_out_evals_and_security():
+def test_seed_leaves_out_the_held_out_claims_and_the_security_decision():
     held_out = json.loads((DATA / "evals" / "held_out_claims.json").read_text())
     held_out_ids = {c["claim_id"] for c in held_out}
     with engine().connect() as conn:
@@ -26,17 +28,31 @@ def test_seed_leaves_out_evals_and_security():
         dump = "\n".join(
             str(row) for t in metadata.sorted_tables for row in conn.execute(select(t))
         )
-    assert "CLM-1901" not in claim_ids
     assert not claim_ids & held_out_ids
-    assert "CLM-1901" not in dump
     assert "failure_class" not in dump
+
+
+def test_the_security_claim_is_in_the_queue_with_no_handlers_decision(client):
+    claim = client.get("/api/claims/CLM-1901").json()
+    assert claim["status"] == "waiting"
+    assert client.get(f"/api/policies/{claim['policy_id']}").status_code == 200
+    with engine().connect() as conn:
+        keyed = set(conn.scalars(select(answer_key.c.claim_id)))
+        held = set(conn.scalars(select(held_out_claims.c.claim_id)))
+        customer = conn.scalar(
+            select(customers.c.customer_id).where(
+                customers.c.customer_id == claim["customer_id"]
+            )
+        )
+    assert "CLM-1901" not in keyed | held
+    assert customer == "CUS-3901"
 
 
 def test_seed_runs_once():
     engine()
     engine_for.cache_clear()
     with engine().connect() as conn:
-        assert conn.scalar(select(func.count()).select_from(claims)) == 25
+        assert conn.scalar(select(func.count()).select_from(claims)) == 26
 
 
 def test_get_claim(client):

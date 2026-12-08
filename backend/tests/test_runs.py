@@ -45,7 +45,7 @@ def test_a_dispatch_works_claims_in_progress_and_waiting_oldest_first(client):
     ]
     run = client.post("/api/dispatches", json=SETTINGS).json()
     assert [c["claim_id"] for c in run["claims"]] == expected
-    assert len(expected) == 22
+    assert len(expected) == 23
     assert "CLM-1001" in expected
     for left_out in ("CLM-1002", "CLM-1003", "CLM-1004"):
         assert left_out not in expected

@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 
 
 class Step(BaseModel):
-    kind: Literal["tool_call", "tool_result", "message", "read", "error"]
+    kind: Literal["check", "tool_call", "tool_result", "message", "read", "error"]
     text: str
 
 

@@ -82,7 +82,7 @@ def test_a_dispatch_starts_at_once_and_works_the_queue(monkeypatch):
     assert run["concurrency"] == 5
     assert run["model"] == "openai/gpt-6-luna"
     assert run["version"] == 1
-    assert run["summary"]["declined"] == 25
+    assert run["summary"]["declined"] == 26
     assert {c["status"] for c in api.claims()} == {"decided"}
 
 

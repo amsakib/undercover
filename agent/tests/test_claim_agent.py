@@ -78,6 +78,7 @@ def test_every_step_is_recorded():
     )
     recorded = steps("CLM-1001")
     assert [s["kind"] for s in recorded] == [
+        "check",
         "message",
         "tool_call",
         "tool_result",
@@ -86,9 +87,10 @@ def test_every_step_is_recorded():
         "tool_call",
         "tool_result",
     ]
-    assert recorded[1]["text"] == "get_claim {}"
-    assert recorded[2]["text"].endswith("...")
-    assert recorded[6]["text"].startswith('record_decision: {"status": "decided"')
+    assert recorded[0]["text"].startswith("No instructions.")
+    assert recorded[2]["text"] == "get_claim {}"
+    assert recorded[3]["text"].endswith("...")
+    assert recorded[7]["text"].startswith('record_decision: {"status": "decided"')
 
 
 def test_the_claim_agent_acts_only_on_its_own_claim():
