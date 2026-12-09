@@ -206,15 +206,15 @@ Success criteria:
 
 The live checks, after one `npm run seed`, on the direct route with memory off, on the default model (`MODEL_NAME` and `MODEL_REQUESTS_PER_MINUTE` commented out, then put back):
 
-- [ ] `npm run seed` once, then `npm run dev` with the context layer started beside the rest
-- [ ] `uv run -m agent CLM-1001` decides CLM-1001 as before, with a complete decision record (its calculation, maker and manual version)
-- [ ] `uv run -m agent CLM-1005`, then `uv run -m agent CLM-1006`: both decided, with lookups in the context layer and no memory tool
-- [ ] A dispatch at N=25 works the rest of the queue as before (started through the agent's service, as in earlier builds, since the live sign-in is the person's)
-- [ ] An evaluation of the evaluation set's five tiny claims finishes and is scored
-- [ ] Dana Whitfield sees on CLM-1005's and CLM-1006's pages the tool calls, the lookups with where each came from, the Context used panel and the decision with its calculation (Playwright MCP server, in the session Dana signed into beforehand)
-- [ ] The spend from the records: model calls and cost for each run (the check's included) and Jev's cost for the evaluation
-- [ ] `docs/SPEC.md`, `docs/TECH_STACK.md`, `docs/PROCESS.md`, `docs/CODE_STANDARDS.md`, `docs/STATUS.md` and `data/README.md` describe the product as it now is
-- [ ] With `.env` moved out of the way, `npm run check` passes
-- [ ] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
+- [x] `npm run seed` once, then `npm run dev` with the context layer started beside the rest
+- [x] `uv run -m agent CLM-1001` decides CLM-1001 as before, with a complete decision record (its calculation, maker and manual version)
+- [x] `uv run -m agent CLM-1005`, then `uv run -m agent CLM-1006`: both decided, with lookups in the context layer and no memory tool
+- [x] A dispatch at N=25 works the rest of the queue as before (started through the agent's service, as in earlier builds, since the live sign-in is the person's)
+- [x] An evaluation of the evaluation set's five tiny claims finishes and is scored
+- [x] Dana Whitfield sees on CLM-1005's and CLM-1006's pages the tool calls, the lookups with where each came from, the Context used panel and the decision with its calculation (Playwright MCP server, in the session Dana signed into beforehand)
+- [x] The spend from the records: model calls and cost for each run (the check's included) and Jev's cost for the evaluation
+- [x] `docs/SPEC.md`, `docs/TECH_STACK.md`, `docs/PROCESS.md`, `docs/CODE_STANDARDS.md`, `docs/STATUS.md` and `data/README.md` describe the product as it now is
+- [x] With `.env` moved out of the way, `npm run check` passes
+- [x] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
 
 Each phase is committed when its criteria are ticked here and `docs/STATUS.md` is updated, with no `--no-verify` and no co-author line.
