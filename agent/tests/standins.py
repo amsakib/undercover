@@ -1,7 +1,5 @@
-"""Stand-ins on localhost for the AgentCore Gateway and the context layer.
-
-The stand-in context layer has one tool, `lookup_term`, which refuses the term
-"nothing".
+"""A stand-in on localhost for the AgentCore Gateway, and the context layer
+served on localhost.
 
 The stand-in Gateway is an MCP server whose tools are named after their target,
 such as `undercover-app___get_claim`. It forwards the app's operations to the
@@ -21,8 +19,6 @@ from typing import Any, cast
 import anyio
 import uvicorn
 from mcp import types
-from mcp.server.fastmcp import FastMCP
-from mcp.server.fastmcp.exceptions import ToolError
 from mcp.server.lowlevel import Server
 from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
 from mcp.shared.exceptions import McpError
@@ -32,6 +28,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from agent import direct
 from agent.mcp_calls import Target
+from context.server import build_server
 
 PAYMENT_LIMIT = 1000
 DENIED = "Tool Execution Denied: the policy engine refused the call"
@@ -138,22 +135,8 @@ def stand_in_gateway() -> Iterator[tuple[str, Gateway]]:
         yield f"{url}/mcp", gateway
 
 
-def stand_in_context() -> FastMCP:
-    """A context layer with one tool."""
-    server = FastMCP("undercover-context", stateless_http=True, json_response=True)
-
-    @server.tool()
-    def lookup_term(term: str) -> dict[str, str]:
-        """Look up a term."""
-        if term == "nothing":
-            raise ToolError(f"No term {term}")
-        return {"term": term}
-
-    return server
-
-
 @contextmanager
-def stand_in_context_layer() -> Iterator[str]:
-    """Serve the stand-in context layer, yielding its MCP address."""
-    with serving(stand_in_context().streamable_http_app()) as url:
+def context_layer() -> Iterator[str]:
+    """Serve the real context layer, yielding its MCP address."""
+    with serving(build_server().streamable_http_app()) as url:
         yield f"{url}/mcp"

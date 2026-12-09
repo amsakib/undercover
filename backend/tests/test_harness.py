@@ -10,49 +10,6 @@ def release(client, claim_id):
     )
 
 
-def test_contents(client):
-    manual = client.get("/api/documents/manual").json()
-    assert manual["title"] == "UnderCover Claims Handling Manual"
-    assert manual["intro"].startswith("Version 2026.2")
-    assert len(manual["sections"]) == 14
-    assert manual["sections"][8] == {"section": "9", "title": "Repeat claims"}
-    wording = client.get("/api/documents/wording").json()
-    assert len(wording["sections"]) == 12
-
-
-def test_section(client):
-    section = client.get("/api/documents/manual/sections/9").json()
-    assert section["title"] == "Repeat claims"
-    assert "third claim within any 12 month period" in section["text"]
-    assert not section["text"].startswith("##")
-
-
-@pytest.mark.parametrize(
-    "path",
-    [
-        "/api/documents/handbook",
-        "/api/documents/manual/sections/99",
-        "/api/documents/handbook/sections/1",
-    ],
-)
-def test_unknown_document_or_section_is_404(client, path):
-    assert client.get(path).status_code == 404
-
-
-def test_search(client):
-    found = client.get("/api/documents/search", params={"query": "wild animal"}).json()
-    assert {"document": "manual", "section": "7"} in [
-        {"document": f["document"], "section": f["section"]} for f in found
-    ]
-    assert "wild animal" in found[0]["excerpt"].lower()
-    meals = client.get(
-        "/api/documents/search", params={"query": "receipts meals"}
-    ).json()
-    assert ("manual", "10") in [(f["document"], f["section"]) for f in meals]
-    none = client.get("/api/documents/search", params={"query": "zeppelin"}).json()
-    assert none == []
-
-
 def test_release_puts_claim_back(client):
     client.post("/api/claims/CLM-1001/start", json={"thread_id": "thread-1"})
     claim = release(client, "CLM-1001").json()

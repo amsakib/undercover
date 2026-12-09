@@ -1,34 +1,36 @@
 """Filling an empty database from the queue and records in data/, with the claim
-for the security check, its policy and its customer from data/security/."""
+for the security check, its policy and its customer from data/security/, and
+the plans and the two documents from the context layer's files in context/."""
 
 import json
 from pathlib import Path
 from typing import Any
 
+import yaml
 from sqlalchemy import Connection, insert
 
 from backend.clock import now
+from backend.documents import seed_document
 from backend.tables import (
     answer_key,
     claims,
     customers,
-    documents,
     handlers,
     held_out_claims,
     plans,
     policies,
     recipes,
-    sections,
     settings,
     versions,
 )
 
 DATA = Path(__file__).parent.parent / "data"
+CONTEXT = Path(__file__).parent.parent / "context"
 INSTRUCTIONS = Path(__file__).parent / "instructions"
 FIRST_MODEL = "openai/gpt-6-luna"
 FIRST_EFFORT = "low"
 FOUNDER = "UnderCover"
-DOCUMENTS = {"wording": "policy_wording.md", "manual": "claims_manual.md"}
+DOCUMENTS = ("policy_wording", "claims_manual")
 ANSWER_KEYS = {
     "evaluation": "evals/decisions.json",
     "held_out": "evals/held_out_decisions.json",
@@ -43,29 +45,6 @@ def load(name: str) -> Any:
 def load_with_security(name: str) -> list[Any]:
     """Read one JSON list from data/ followed by its data/security/ records."""
     return load(name) + load(f"security/{name}")
-
-
-def seed_document(conn: Connection, document: str, text: str) -> None:
-    """Store a markdown document split into its numbered ## sections."""
-    head, *parts = text.split("\n## ")
-    title, _, intro = head.removeprefix("# ").partition("\n")
-    conn.execute(
-        insert(documents).values(document=document, title=title, intro=intro.strip())
-    )
-    rows = []
-    for position, part in enumerate(parts):
-        heading, _, body = part.partition("\n")
-        section, _, name = heading.partition(". ")
-        rows.append(
-            {
-                "document": document,
-                "section": section,
-                "position": position,
-                "title": name,
-                "text": body.strip(),
-            }
-        )
-    conn.execute(insert(sections), rows)
 
 
 def seed_evals(conn: Connection) -> None:
@@ -162,12 +141,13 @@ def seed(conn: Connection) -> None:
             for h in load("handlers.json")
         ],
     )
-    plan_data = load("plans.json")
+    plan_data = yaml.safe_load((CONTEXT / "plans.yaml").read_text(encoding="utf-8"))
     conn.execute(
         insert(plans), [{"plan": p["plan"], "data": p} for p in plan_data["plans"]]
     )
-    for document, file in DOCUMENTS.items():
-        seed_document(conn, document, (DATA / file).read_text(encoding="utf-8"))
+    for document in DOCUMENTS:
+        text = (CONTEXT / f"{document}.md").read_text(encoding="utf-8")
+        seed_document(conn, document, text)
     seed_evals(conn)
     seed_versions(conn)
     company = load("company.json")

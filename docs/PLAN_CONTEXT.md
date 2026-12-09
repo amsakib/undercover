@@ -139,20 +139,20 @@ Success criteria:
 
 Success criteria:
 
-- [ ] Test: each tool against the real files: `lookup_term("UNATTENDED")` gives the definition and section 5; an unknown term gives the glossary's terms; `describe_fields("previous_claim")`; `get_plan("first")` with the deductible's benefits and the add-ons; `get_claim_rules()`; `search_reference_data("lisbon STRIKE")` gives the Lisbon fact under `events`; `search_documents`; `read_section("claims_manual", 14)` gives "Records"; `read_section("claims_manual", 99)` is an error
-- [ ] Test: every answer names its file with that file's system, owner and review date; a document search names each section's file; no section holds front matter
-- [ ] Test: the files are read once at import, never for a request
-- [ ] Test: every tool is read-only, has a one-line description and no optional inputs
-- [ ] Test: the Lambda handler with Function URL events (a `*.lambda-url.*.on.aws` host), twice in one process, lists the tools and then calls `lookup_term`; both succeed
-- [ ] Test: `context/` imports nothing from `backend/` or `agent/`
-- [ ] `uv run --isolated --only-group context python -c "import context.server"` passes inside `npm run check`
-- [ ] Test: after seeding, the plans match `context/plans.yaml`, the documents are `policy_wording` (version 2026.1) and `claims_manual` (version 2026.2), and the backend's sections match the context layer's
-- [ ] Test: the agent's API document has exactly the six operations; `/api/documents/...` and `/api/plans/...` are 404s
-- [ ] Test: the agent's instructions end with both documents' contents; a version's stored instructions don't
-- [ ] Test: the model's context tools answer on the direct route (a context server on a free port) and on the stand-in Gateway; an unknown section reaches the model as a refusal
-- [ ] `uv run -m context` serves `tools/list` at `http://127.0.0.1:8006/mcp` with seven tools (no model, no database)
-- [ ] With `.env` moved out of the way, `npm run check` passes
-- [ ] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
+- [x] Test: each tool against the real files: `lookup_term("UNATTENDED")` gives the definition and section 5; an unknown term gives the glossary's terms; `describe_fields("previous_claim")`; `get_plan("first")` with the deductible's benefits and the add-ons; `get_claim_rules()`; `search_reference_data("lisbon STRIKE")` gives the Lisbon fact under `events`; `search_documents`; `read_section("claims_manual", 14)` gives "Records"; `read_section("claims_manual", 99)` is an error
+- [x] Test: every answer names its file with that file's system, owner and review date; a document search names each section's file; no section holds front matter
+- [x] Test: the files are read once at import, never for a request
+- [x] Test: every tool is read-only, has a one-line description and no optional inputs
+- [x] Test: the Lambda handler with Function URL events (a `*.lambda-url.*.on.aws` host), twice in one process, lists the tools and then calls `lookup_term`; both succeed
+- [x] Test: `context/` imports nothing from `backend/` or `agent/`
+- [x] `uv run --isolated --only-group context python -c "import context.server"` passes inside `npm run check`
+- [x] Test: after seeding, the plans match `context/plans.yaml`, the documents are `policy_wording` (version 2026.1) and `claims_manual` (version 2026.2), and the backend's sections match the context layer's
+- [x] Test: the agent's API document has exactly the six operations; `/api/documents/...` and `/api/plans/...` are 404s
+- [x] Test: the agent's instructions end with both documents' contents; a version's stored instructions don't
+- [x] Test: the model's context tools answer on the direct route (a context server on a free port) and on the stand-in Gateway; an unknown section reaches the model as a refusal
+- [x] `uv run -m context` serves `tools/list` at `http://127.0.0.1:8006/mcp` with seven tools (no model, no database)
+- [x] With `.env` moved out of the way, `npm run check` passes
+- [x] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
 
 ## Phase 3: A complete decision record
 

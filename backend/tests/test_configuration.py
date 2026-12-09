@@ -67,7 +67,8 @@ def test_the_agent_gets_its_version_and_nothing_else(client):
     assert set(agent) == {"version", "instructions", "model", "reasoning_effort"}
     make_current("New instructions")
     current = client.get("/api/configuration/current/agent").json()
-    assert current == {
+    assert current["instructions"].startswith("New instructions\n\n## The policy")
+    assert current | {"instructions": "New instructions"} == {
         "version": 2,
         "instructions": "New instructions",
         "model": "google/gemini-3.5-flash-lite",

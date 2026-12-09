@@ -79,17 +79,6 @@ def test_get_claim_history_has_no_personal_details(client):
         assert field not in text
 
 
-def test_get_plan(client):
-    plan = client.get("/api/plans/economy").json()
-    assert plan["deductible"] == 100.0
-    assert plan["deductible_applies_to"] == ["baggage", "emergency_medical"]
-    assert {a["add_on"] for a in plan["add_ons"]} == {
-        "adventure_sports",
-        "pre_existing_waiver",
-        "electronics_plus",
-    }
-
-
 def test_list_handlers(client):
     handlers = client.get("/api/handlers").json()
     assert [h["handler_id"] for h in handlers] == ["HND-01", "HND-02", "HND-03"]
@@ -100,7 +89,6 @@ def test_unknown_ids_are_404(client):
         "/api/claims/CLM-0000",
         "/api/policies/POL-0000",
         "/api/customers/CUS-0000/claim-history",
-        "/api/plans/gold",
     ]:
         assert client.get(path).status_code == 404, path
 

@@ -27,6 +27,8 @@ A handler starts a dispatch from the queue page, choosing how many claim agents 
 
 Everything in a claim comes from the customer, so before the claim agent's model sees a claim, a second model checks it for text that tries to instruct whoever handles it, or says that UnderCover has already approved it or waived a rule. A claim the check flags is referred with a payout of zero, the check's reason and the section "Security check", and the claim agent never sees it. The check is the claim's first step on its page, its cost counts in the claim's cost, and it runs once per claim: a claim carried on after a restart or a sign-off isn't checked again. The check isn't part of the claim agent's configuration, so the improver can't change it. Our records include one such claim, CLM-1901, at the end of the queue.
 
+The business's own knowledge is in a context layer of its own, kept by data governance in `context/`: the terms the wording defines, what each field of a claim, a policy and an earlier claim means, the plans, the rules applied to every claim, reference data on events, places and products, and the policy wording and the claims manual. It is a read-only MCP server with seven tools, and every answer names the file it came from with that file's system, owner and review date. The claim agent reads the claim, the policy and the claim history from the app, and everything else from the context layer; the agent's instructions end with the sections of both documents, which it reads one at a time. Seeding loads the plans and the two documents from the same files, so the payout rules and the agent read the same plans.
+
 When the agent approves a payout that needs a handler's sign-off, it stops work on that claim and waits. The handler's sign-off pays the claim there and then, and the payment records who signed off and paid, the handler signed in, and when. The agent is told, so its work on the claim can finish, but it never pays a signed-off claim; if the agent isn't running at that moment, it finishes the next time it runs. The agent itself can pay only up to the approval limit: a payment over it is refused before the claim is even looked at. Only a handler who can sign off payouts over the limit can sign off; anyone else sees why the button is disabled, and the backend refuses them too. For now a handler can only sign off; rejecting a held payout comes later.
 
 The agent's progress on each claim is saved as it goes. If the agent is stopped partway through a claim, by a crash, a restart or Ctrl-C, the next dispatch carries on with that claim from where it got to, and that doesn't count as a new attempt. A dispatch that was stopped shows as stopped.
@@ -71,7 +73,7 @@ On the Settings page, a handler who can sign off payouts over the limit changes 
 
 ## Our records
 
-Everything is in `data/`, described in `data/README.md`: the claims queue, the policies, the customers, the plans, the handlers, the policy wording and the claims manual. The held-out claims in `data/evals/` are for checking the agent later and stay out of the queue.
+Everything is in `data/`, described in `data/README.md`: the claims queue, the policies, the customers and the handlers. The plans, the policy wording and the claims manual are data governance's, in `context/` with the rest of the context layer's files. The held-out claims in `data/evals/` are for checking the agent later and stay out of the queue.
 
 ## Not for now
 

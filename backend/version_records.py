@@ -6,6 +6,7 @@ from typing import Any
 from fastapi import HTTPException
 from sqlalchemy import Connection, Table, func, select
 
+from backend.documents import contents
 from backend.tables import handlers, versions
 
 AGENT_FIELDS = ("instructions", "model", "reasoning_effort")
@@ -49,11 +50,17 @@ def version_row(conn: Connection, version: int) -> dict[str, Any]:
     return row_of(conn, versions, version)
 
 
-def for_agent(conn: Connection, version: int) -> dict[str, Any]:
-    """What the claim agent works from in a version, and nothing else, with the
-    version's number."""
+def as_written(conn: Connection, version: int) -> dict[str, Any]:
+    """A version's number, instructions, model and reasoning effort, as written."""
     row = version_row(conn, version)
     return {"version": version} | {k: row[k] for k in AGENT_FIELDS}
+
+
+def for_agent(conn: Connection, version: int) -> dict[str, Any]:
+    """What the claim agent works from in a version, and nothing else: its
+    instructions end with the documents' contents."""
+    found = as_written(conn, version)
+    return found | {"instructions": f"{found['instructions']}\n\n{contents(conn)}"}
 
 
 def all_rows(conn: Connection, table: Table) -> list[dict[str, Any]]:

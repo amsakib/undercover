@@ -17,7 +17,7 @@ def test_the_document_holds_only_the_claim_agents_operations(client):
     document = client.get(PATH).json()
     found = operations(document)
     assert sorted(op["operationId"] for op in found) == sorted(AGENT_OPERATIONS)
-    assert len(AGENT_OPERATIONS) == 10
+    assert len(AGENT_OPERATIONS) == 6
     for op in found:
         assert op["summary"]
         assert "\n" not in op.get("description", "")

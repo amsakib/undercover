@@ -105,7 +105,7 @@ function step(step_id: number, kind: Step["kind"], text: string): Step {
 it("lists the sections the agent read", async () => {
   mockApi(
     routes(CLAIM, [
-      step(1, "tool_call", 'get_section {"document": "manual"}'),
+      step(1, "tool_call", 'read_section {"document": "claims_manual"}'),
       step(2, "read", "Claims manual 9. Repeat claims"),
       step(3, "read", "Policy wording 3. Trip Delay"),
       step(4, "read", "Claims manual 9. Repeat claims"),

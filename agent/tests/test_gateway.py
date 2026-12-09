@@ -35,10 +35,10 @@ def every_tool():
         call("get_claim", {}, "1"),
         call("get_policy", {}, "2"),
         call("get_claim_history", {}, "3"),
-        call("get_plan", {"plan": "first"}, "4"),
-        call("get_contents", {"document": "manual"}, "5"),
-        call("get_section", {"document": "manual", "section": "9"}, "6"),
-        call("search_documents", {"query": "third claim"}, "7"),
+        call("lookup_term", {"term": "unattended"}, "4"),
+        call("get_plan", {"plan": "first"}, "5"),
+        call("read_section", {"document": "claims_manual", "number": 9}, "6"),
+        call("search_reference_data", {"query": "lisbon strike"}, "7"),
         call(
             "calculate_payout",
             {"benefit": "trip_delay", "lines": LINES, "paid_by_others": 0},
@@ -61,21 +61,18 @@ def kinds(claim_id, kind):
 def test_each_tool_goes_through_the_gateway_signed_with_the_ids_filled_in(gateway):
     line = work("CLM-1001", every_tool())
     assert line == "CLM-1001 approve $120.00 decided"
-    app = "undercover-app___"
+    app, context_layer = "undercover-app___", "undercover-context___"
     assert gateway.names() == [
-        app + name
-        for name in (
-            "get_claim",
-            "get_policy",
-            "get_claim_history",
-            "get_plan",
-            "get_contents",
-            "get_section",
-            "search_documents",
-            "calculate_payout",
-            "record_decision",
-            "pay_claim",
-        )
+        app + "get_claim",
+        app + "get_policy",
+        app + "get_claim_history",
+        context_layer + "lookup_term",
+        context_layer + "get_plan",
+        context_layer + "read_section",
+        context_layer + "search_reference_data",
+        app + "calculate_payout",
+        app + "record_decision",
+        app + "pay_claim",
     ]
     arguments = dict(gateway.calls)
     assert arguments[app + "get_claim"] == {"claim_id": "CLM-1001"}
@@ -91,7 +88,7 @@ def test_each_tool_goes_through_the_gateway_signed_with_the_ids_filled_in(gatewa
         assert signature.startswith(f"AWS4-HMAC-SHA256 {scope}")
 
 
-def test_the_same_claim_is_decided_and_paid_directly():
+def test_the_same_claim_is_decided_and_paid_directly(context_layer):
     assert work("CLM-1001", every_tool()) == "CLM-1001 approve $120.00 decided"
     assert claim("CLM-1001")["payment"]["amount"] == 120
 
@@ -174,8 +171,8 @@ def test_a_payment_the_gateway_refuses_waits_for_a_sign_off_that_pays_it(gateway
 
 def test_the_agents_own_records_go_to_the_app_directly(gateway):
     work("CLM-1001", every_tool())
-    operations = {name.split("___")[1] for name in gateway.names()}
-    assert operations <= set(direct.APP_OPERATIONS)
+    app = {n.split("___")[1] for n in gateway.names() if n.startswith("undercover-app")}
+    assert app <= set(direct.APP_OPERATIONS)
     assert kinds("CLM-1001", "check")
     assert kinds("CLM-1001", "tool_call")
 
@@ -196,11 +193,14 @@ def test_settings_set_after_import_are_used(monkeypatch):
 
 def test_the_context_layer_directly_and_through_the_gateway(gateway):
     for route in (direct, gateway_route):
-        assert route.call(mcp_calls.CONTEXT, "lookup_term", {"term": "gap"}) == {
-            "term": "gap"
-        }
-        with pytest.raises(api.Refused, match="No term nothing"):
-            route.call(mcp_calls.CONTEXT, "lookup_term", {"term": "nothing"})
+        found = route.call(mcp_calls.CONTEXT, "lookup_term", {"term": "unattended"})
+        assert found["sections"] == [5]
+        with pytest.raises(api.Refused, match="No section 99"):
+            route.call(
+                mcp_calls.CONTEXT,
+                "read_section",
+                {"document": "claims_manual", "number": 99},
+            )
     assert "undercover-context___lookup_term" in gateway.names()
 
 
@@ -210,7 +210,7 @@ def test_an_mcp_call_leaves_the_threads_event_loop_alone(context_layer):
     def on_a_thread_with_a_loop():
         loop = asyncio.new_event_loop()
         asyncio.set_event_loop(loop)
-        direct.call(mcp_calls.CONTEXT, "lookup_term", {"term": "gap"})
+        direct.call(mcp_calls.CONTEXT, "lookup_term", {"term": "unattended"})
         policy = asyncio.get_event_loop_policy()
         found.append(policy.get_event_loop() is loop and not loop.is_closed())
         loop.close()
@@ -219,5 +219,5 @@ def test_an_mcp_call_leaves_the_threads_event_loop_alone(context_layer):
     thread.start()
     thread.join()
     assert found == [True]
-    direct.call(mcp_calls.CONTEXT, "lookup_term", {"term": "gap"})
+    direct.call(mcp_calls.CONTEXT, "lookup_term", {"term": "unattended"})
     assert asyncio.get_event_loop_policy().get_event_loop()

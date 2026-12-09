@@ -3,13 +3,11 @@ with the agent's key (UNDERCOVER_API_KEY) in the X-API-Key header."""
 
 import os
 from functools import cache
-from typing import Any, Literal
+from typing import Any
 
 import httpx
 
 BACKEND_URL = "http://127.0.0.1:8000"
-
-Document = Literal["wording", "manual"]
 
 
 @cache
@@ -60,22 +58,6 @@ def policy(policy_id: str) -> dict[str, Any]:
 
 def claim_history(customer_id: str) -> list[dict[str, Any]]:
     return request("GET", f"/customers/{customer_id}/claim-history")
-
-
-def plan(name: str) -> dict[str, Any]:
-    return request("GET", f"/plans/{name}")
-
-
-def contents(document: Document) -> dict[str, Any]:
-    return request("GET", f"/documents/{document}")
-
-
-def section(document: Document, number: str) -> dict[str, str]:
-    return request("GET", f"/documents/{document}/sections/{number}")
-
-
-def search(query: str) -> list[dict[str, str]]:
-    return request("GET", "/documents/search", params={"query": query})
 
 
 def version(number: int) -> dict[str, Any]:

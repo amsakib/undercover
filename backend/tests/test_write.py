@@ -204,7 +204,7 @@ def test_steps_in_order(client):
 def test_every_operation_is_named_documented_and_has_no_optional_inputs(client):
     spec = client.get("/openapi.json").json()
     operations = [op for path in spec["paths"].values() for op in path.values()]
-    assert len(operations) == 61
+    assert len(operations) == 57
     for op in operations:
         assert op["operationId"]
         assert op["summary"] or op["description"]

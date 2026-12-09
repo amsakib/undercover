@@ -84,15 +84,13 @@ documents = Table(
     "documents",
     metadata,
     Column("document", Text, primary_key=True),
-    Column("title", Text),
-    Column("intro", Text),
+    Column("version", Text),
 )
 sections = Table(
     "sections",
     metadata,
     Column("document", Text, primary_key=True),
-    Column("section", Text, primary_key=True),
-    Column("position", Integer),
+    Column("number", Integer, primary_key=True, autoincrement=False),
     Column("title", Text),
     Column("text", Text),
 )

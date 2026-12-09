@@ -3,8 +3,6 @@
 import re
 from pathlib import Path
 
-from langchain_core.messages import SystemMessage
-
 from agent import api, dispatcher
 from agent.tests.stubs import declines, on_model
 from backend.tests.test_configuration import make_current
@@ -36,7 +34,7 @@ def test_a_dispatch_works_from_the_current_version(monkeypatch):
     assert run["version"] == 2
     one = {c["claim_id"] for c in run["claims"]} - {"CLM-1001"}
     dispatcher.dispatch(run, one)
-    assert seen[0] == SystemMessage("You are version 2.")
+    assert seen[0].text.startswith("You are version 2.\n\n## The policy wording's")
     assert models == [("google/gemini-3.5-flash-lite", "low")]
 
 

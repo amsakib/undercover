@@ -107,14 +107,14 @@ def test_the_claim_agent_cannot_pay():
     assert "calculate_payout" in names
 
 
-def test_sections_read_are_recorded_and_refusals_reach_the_model():
+def test_sections_read_are_recorded_and_refusals_reach_the_model(context_layer):
     work(
         "CLM-1001",
         stub(
             call("search_documents", {"query": "third claim"}),
-            call("get_section", {"document": "manual", "section": "9"}, "2"),
-            call("get_section", {"document": "wording", "section": "5"}, "3"),
-            call("get_section", {"document": "manual", "section": "99"}, "4"),
+            call("read_section", {"document": "claims_manual", "number": 9}, "2"),
+            call("read_section", {"document": "policy_wording", "number": 5}, "3"),
+            call("read_section", {"document": "claims_manual", "number": 99}, "4"),
             decision("decline", 0, "5"),
         ),
     )
@@ -122,7 +122,7 @@ def test_sections_read_are_recorded_and_refusals_reach_the_model():
         "Claims manual 9. Repeat claims",
         "Policy wording 5. Baggage and Personal Effects",
     ]
-    assert "Refused (404)" in kinds("CLM-1001", "tool_result")[3]
+    assert "No section 99 in claims_manual" in kinds("CLM-1001", "tool_result")[3]
     assert claim("CLM-1001")["status"] == "decided"
 
 

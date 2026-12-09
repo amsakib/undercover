@@ -25,8 +25,8 @@ from backend.tables import (
 )
 from backend.verdict import RULE
 from backend.version_records import (
+    as_written,
     current_version,
-    for_agent,
     handler_names,
     latest,
     row_of,
@@ -311,7 +311,7 @@ def results(conn: Connection, round_id: int) -> dict[str, Any]:
     current = current_version(conn)
     scores = version_scores(conn, current)
     return {
-        "current_version": {"version": current, **for_agent(conn, current)},
+        "current_version": as_written(conn, current),
         "scores": {name: s["measures"] for name, s in scores.items()},
         "evaluation_set": mistakes(conn, current),
         "earlier_rounds": earlier_rounds(conn, round_id),

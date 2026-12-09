@@ -2,7 +2,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from agent import api, connections, graph
-from agent.tests.standins import stand_in_context_layer, stand_in_gateway
+from agent.tests.standins import context_layer as serve_context_layer
+from agent.tests.standins import stand_in_gateway
 from agent.tests.stubs import check_with, passes
 from backend import agent_service, auth, judge
 from backend.main import app
@@ -87,8 +88,8 @@ REGION = "eu-west-2"
 
 @pytest.fixture
 def context_layer(monkeypatch):
-    """The stand-in context layer, at UNDERCOVER_CONTEXT."""
-    with stand_in_context_layer() as url:
+    """The context layer on localhost, at UNDERCOVER_CONTEXT."""
+    with serve_context_layer() as url:
         monkeypatch.setenv("UNDERCOVER_CONTEXT", url)
         yield url
 
