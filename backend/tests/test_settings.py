@@ -5,7 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from backend.main import app
-from backend.tests.test_write import decide
+from backend.tests.records import decide
 from backend.tests.tokens import MARCUS, headers
 
 

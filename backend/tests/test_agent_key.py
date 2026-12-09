@@ -10,14 +10,10 @@ from fastapi.testclient import TestClient
 
 from backend import auth
 from backend.main import app
+from backend.tests.records import record
 from backend.tests.tokens import agent_headers, headers
 
-DECISION = {
-    "decision": "decline",
-    "payout": 0,
-    "reasons": "Not covered.",
-    "policy_section": "Section 5. Baggage and Personal Effects",
-}
+DECISION = record("decline", 0)
 
 HANDLER_ACTIONS = [
     ("/api/claims/CLM-1001/sign-off", None),

@@ -62,7 +62,7 @@ function ClaimRow({ claim }: Readonly<{ claim: ScoredClaim }>) {
       <td className="num mono">{duration(claim.seconds)}</td>
       <td className="num mono">{cost(claim.cost)}</td>
       <td className="reason">
-        {claim.decision?.reasons ?? <span className="muted">None yet</span>}
+        {claim.decision?.reason ?? <span className="muted">None yet</span>}
       </td>
       <JudgeCells grade={claim.grade} />
     </tr>

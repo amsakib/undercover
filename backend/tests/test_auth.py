@@ -9,7 +9,7 @@ from sqlalchemy import select
 from backend.db import engine
 from backend.main import app
 from backend.tables import handlers
-from backend.tests.test_write import decide
+from backend.tests.records import decide
 from backend.tests.tokens import DANA, MARCUS, headers, token
 
 OTHER_KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)

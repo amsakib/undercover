@@ -6,7 +6,7 @@ import threading
 from fastapi.testclient import TestClient
 
 from agent import api, connections, dispatcher, harness, service
-from agent.tests.stubs import claim, decision, declines, on_model, stub
+from agent.tests.stubs import approval, claim, declines, on_model, stub
 
 SETTINGS = {"model": "stub", "reasoning_effort": "none"}
 
@@ -35,7 +35,7 @@ def test_an_evaluation_leaves_the_queue_as_it_was(monkeypatch):
 
 
 def test_an_approval_held_for_sign_off_counts_as_finished(monkeypatch):
-    on_model(monkeypatch, lambda: stub(decision("approve", 1250)))
+    on_model(monkeypatch, lambda: stub(*approval(1250)))
     run = new_evaluation("held_out", tiny=True, concurrency=5)
     finished = dispatcher.dispatch(run, set())
     held = claim(finished["claims"][0]["claim_id"])

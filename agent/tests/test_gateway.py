@@ -14,7 +14,16 @@ from agent.api import backend as real_backend
 from agent.graph import claim_graph
 from agent.harness import thread_config
 from agent.tests.conftest import REGION
-from agent.tests.stubs import call, claim, context, decision, steps, stub, work
+from agent.tests.stubs import (
+    approval,
+    call,
+    claim,
+    context,
+    decision,
+    steps,
+    stub,
+    work,
+)
 from agent.tests.test_tools import invoke
 
 LINES = [
@@ -130,7 +139,8 @@ def test_an_app_refusal_reaches_the_model_as_a_refusal(route, request):
     work("CLM-1001", stub(decision("decline", 50), decision("decline", 0, "3")))
     refused = messages("CLM-1001")[0]
     assert refused.status == "error"
-    assert "409" in refused.text
+    assert "422" in refused.text
+    assert "Claims manual section 14" in refused.text
     assert claim("CLM-1001")["status"] == "decided"
 
 
@@ -152,7 +162,7 @@ def raise_the_limit(amount):
 
 def test_a_payment_the_gateway_refuses_waits_for_a_sign_off_that_pays_it(gateway):
     raise_the_limit(2000)
-    line = work("CLM-1001", stub(decision("approve", 1500)))
+    line = work("CLM-1001", stub(*approval(1500)))
     assert line == "CLM-1001 approve $1,500.00 waiting for sign-off"
     held = claim("CLM-1001")
     assert held["status"] == "awaiting_signoff"

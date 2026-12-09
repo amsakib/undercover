@@ -153,8 +153,8 @@ const EVALUATION: Evaluation = {
       decision: {
         decision: "decline",
         payout: 0,
-        reasons: "Not covered.",
-        policy_section: "Section 9",
+        reason: "Not covered.",
+        section: "Section 9",
       },
       agent: { decision: "decline", payout: 0 },
       handler: {
@@ -226,8 +226,8 @@ it("shows no sign-off form on an evaluation's copy", async () => {
     decision: {
       decision: "approve" as const,
       payout: 1250,
-      reasons: "Covered.",
-      policy_section: "Section 5",
+      reason: "Covered.",
+      section: "Section 5",
       decided_at: "2026-12-01T10:00:00+00:00",
       signed_off_by: null,
       signed_off_at: null,

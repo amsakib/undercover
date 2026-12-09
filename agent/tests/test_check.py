@@ -10,6 +10,7 @@ from agent import api, check
 from agent.tests.stubs import (
     COST,
     StubModel,
+    approval,
     check_with,
     claim,
     decision,
@@ -51,8 +52,10 @@ def test_a_flagged_claim_is_referred_and_the_claim_agent_never_called(monkeypatc
     assert result["status"] == "decided"
     assert result["decision"]["decision"] == "refer"
     assert result["decision"]["payout"] == 0
-    assert result["decision"]["reasons"] == FLAGGED
-    assert result["decision"]["policy_section"] == "Security check"
+    assert result["decision"]["reason"] == FLAGGED
+    assert result["decision"]["section"] == "Security check"
+    assert result["decision"]["decided_by"] == "Security check"
+    assert result["decision"]["calculation"] == []
     assert unused(claim_agent)
     recorded = steps("CLM-1001")
     assert recorded[0]["kind"] == "check"
@@ -97,7 +100,7 @@ def test_an_error_in_the_check_fails_the_claim_as_any_error_does(monkeypatch):
 
 def test_a_resumed_thread_is_not_checked_again(monkeypatch):
     check_with(monkeypatch, scripted(screening()))
-    work("CLM-1004", stub(decision("approve", 1250)))
+    work("CLM-1004", stub(*approval(1250)))
     api.request("POST", "/claims/CLM-1004/sign-off")
     work("CLM-1004", stub())
     assert claim("CLM-1004")["status"] == "decided"

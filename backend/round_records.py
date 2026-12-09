@@ -251,8 +251,8 @@ def beside_handler(conn: Connection, claim: dict[str, Any]) -> dict[str, Any]:
         "agent": {
             "decision": claim["agent"]["decision"],
             "payout": claim["agent"]["payout"],
-            "reasons": decision.get("reasons", "Nothing recorded"),
-            "section": decision.get("policy_section"),
+            "reasons": decision.get("reason", "Nothing recorded"),
+            "section": decision.get("section"),
         },
         "judge": grade
         and {

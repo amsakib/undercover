@@ -22,8 +22,9 @@ class Release(BaseModel):
 class Decision(BaseModel):
     decision: Literal["approve", "decline", "refer"]
     payout: float = Field(ge=0)
-    reasons: str
-    policy_section: str
+    section: str
+    reason: str
+    decided_by: str
 
 
 class Hold(BaseModel):

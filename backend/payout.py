@@ -1,8 +1,8 @@
 """UnderCover's payout rules for an approved claim.
 
-The rules come from section 10 of the policy wording, the plan limits in
-data/plans.json, the settings in data/company.json and sections 6, 7 and 10 of the
-claims manual.
+The rules come from section 10 of the policy wording, the plan limits in the
+context layer's context/plans.yaml, the settings in data/company.json and sections
+6, 7 and 10 of the claims manual.
 """
 
 from dataclasses import dataclass

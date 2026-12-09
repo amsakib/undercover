@@ -9,8 +9,8 @@ from backend import judge
 from backend.db import engine
 from backend.tables import answer_key
 from backend.tests.judging import response
+from backend.tests.records import decide
 from backend.tests.test_evaluations import evaluation
-from backend.tests.test_write import decide
 
 HANDLER = {"decision": "decline", "reason": "Not covered.", "reference": "Section 9"}
 AGENT = {"decision": "decline", "reason": "Excluded.", "section": "Section 9"}

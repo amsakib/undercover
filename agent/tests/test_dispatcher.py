@@ -15,6 +15,7 @@ from agent import api, connections, dispatcher, harness
 from agent.graph import claim_graph
 from agent.tests.stubs import (
     StubModel,
+    approval,
     assignment,
     call,
     claim,
@@ -75,7 +76,13 @@ def test_never_more_than_n_claims_at_once(monkeypatch, concurrency):
         api.start_claim(claim_id, "t")
         api.record_decision(
             claim_id,
-            {"decision": "decline", "payout": 0, "reasons": "-", "policy_section": "-"},
+            {
+                "decision": "decline",
+                "payout": 0,
+                "section": "-",
+                "reason": "-",
+                "decided_by": "A test",
+            },
         )
         with lock:
             working[0] -= 1
@@ -186,20 +193,20 @@ def test_nothing_is_decided_or_paid_twice_across_a_retry(monkeypatch):
         return pay(claim_id, amount)
 
     monkeypatch.setattr(api, "pay", times_out_once)
-    scripted(monkeypatch, {"CLM-1001": [stub(decision("approve", 420)), stub()]})
+    scripted(monkeypatch, {"CLM-1001": [stub(*approval(420)), stub()]})
     run = new_dispatch()
     finished = dispatcher.dispatch(run, only(run, ["CLM-1001"]))
     result = claim("CLM-1001")
     assert result["status"] == "decided"
     assert result["payment"]["amount"] == 420
-    assert tool_calls("CLM-1001") == ["record_decision"]
+    assert tool_calls("CLM-1001") == ["calculate_payout", "record_decision"]
     paid = [s for s in steps("CLM-1001") if s["text"] == "Paid the approved payout."]
     assert len(paid) == 1
     assert finished["summary"]["approved"] == 1
 
 
 def test_a_dispatch_leaves_a_claim_waiting_for_sign_off(monkeypatch):
-    scripted(monkeypatch, {"CLM-1003": [stub(decision("approve", 1250))]})
+    scripted(monkeypatch, {"CLM-1003": [stub(*approval(1250))]})
     run = new_dispatch()
     finished = dispatcher.dispatch(run, only(run, ["CLM-1003"]))
     held = claim("CLM-1003")

@@ -23,8 +23,8 @@ function DecisionPanel({ claim }: Readonly<{ claim: Claim }>) {
         <DecisionBadge decision={decision.decision} />
       </div>
       <p className="payout mono">{money(decision.payout)}</p>
-      <p>{decision.reasons}</p>
-      <p className="muted">Policy wording: {decision.policy_section}</p>
+      <p>{decision.reason}</p>
+      <p className="muted">Relied on: {decision.section}</p>
       {decision.signed_off_by && decision.signed_off_at && (
         <p className="muted">
           Signed off by {decision.signed_off_by} on{" "}

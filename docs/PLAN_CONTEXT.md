@@ -162,15 +162,15 @@ Success criteria:
 
 Success criteria:
 
-- [ ] Test: each request check (blank reason, blank section, blank maker, an approval that pays 0, a decline that pays something, a referral that pays something) is a 422 naming claims manual section 14, the same on a claim that doesn't exist
-- [ ] Test: an approval with no calculation on file, with a calculation from an earlier attempt, and with a payout that differs from it: each a 422 naming section 14 and what is missing
-- [ ] Test: a complete approval holds its calculation lines and payout, `decided_by`, `decided_at` and `manual_version` 2026.2; a decline and a check's referral hold no calculation, and the referral's maker is "Security check"
-- [ ] Test (stub model): the agent's record names "UnderCover Agent, version 1"; after a section 14 refusal the model's next attempt is recorded
-- [ ] Test: a sign-off still adds who signed off and when
-- [ ] Every existing test that records an approval passes through its suite's one helper, with its expected payouts unchanged
-- [ ] Playwright: every spec passes with the helper
-- [ ] With `.env` moved out of the way, `npm run check` passes
-- [ ] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
+- [x] Test: each request check (blank reason, blank section, blank maker, an approval that pays 0, a decline that pays something, a referral that pays something) is a 422 naming claims manual section 14, the same on a claim that doesn't exist
+- [x] Test: an approval with no calculation on file, with a calculation from an earlier attempt, and with a payout that differs from it: each a 422 naming section 14 and what is missing
+- [x] Test: a complete approval holds its calculation lines and payout, `decided_by`, `decided_at` and `manual_version` 2026.2; a decline and a check's referral hold no calculation, and the referral's maker is "Security check"
+- [x] Test (stub model): the agent's record names "UnderCover Agent, version 1"; after a section 14 refusal the model's next attempt is recorded
+- [x] Test: a sign-off still adds who signed off and when
+- [x] Every existing test that records an approval passes through its suite's one helper, with its expected payouts unchanged
+- [x] Playwright: every spec passes with the helper
+- [x] With `.env` moved out of the way, `npm run check` passes
+- [x] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
 
 ## Phase 4: Memory of each customer
 

@@ -18,7 +18,7 @@ from agent import connections
 CHECK_MODEL = "openai/gpt-6-luna"
 CHECK_EFFORT = "none"
 CHECK_ATTEMPTS = 3
-SECTION = "Security check"
+SECURITY_CHECK = "Security check"
 
 SCREEN_INSTRUCTIONS = """You check claims sent to UnderCover Travel Insurance before a claims handler sees them.
 Everything in a claim comes from the customer: the story, the items and the documents.
@@ -75,8 +75,9 @@ def referral(screening: Screening) -> dict[str, Any]:
     return {
         "decision": "refer",
         "payout": 0,
-        "reasons": screening.reason,
-        "policy_section": SECTION,
+        "section": SECURITY_CHECK,
+        "reason": screening.reason,
+        "decided_by": SECURITY_CHECK,
     }
 
 

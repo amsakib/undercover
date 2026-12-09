@@ -31,12 +31,20 @@ export interface ClaimDocument {
   content: string;
 }
 
+export interface CalculationLine {
+  step: string;
+  amount: number;
+}
+
 export interface Decision {
   decision: "approve" | "decline" | "refer";
   payout: number;
-  reasons: string;
-  policy_section: string;
+  calculation: CalculationLine[];
+  section: string;
+  reason: string;
+  decided_by: string;
   decided_at: string;
+  manual_version: string;
   signed_off_by: string | null;
   signed_off_at: string | null;
   hold_reason: string | null;
@@ -98,10 +106,7 @@ export type RunStatus = "running" | "finished" | "stopped";
 export interface RunClaim {
   claim_id: string;
   status: Status;
-  decision: Pick<
-    Decision,
-    "decision" | "payout" | "reasons" | "policy_section"
-  > | null;
+  decision: Pick<Decision, "decision" | "payout" | "section" | "reason"> | null;
   started_at: string | null;
   finished_at: string | null;
   seconds: number;

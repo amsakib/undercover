@@ -4,7 +4,7 @@ from sqlalchemy import func, select
 from backend import agent_service
 from backend.db import engine, reseed
 from backend.tables import answer_key, held_out_claims, runs
-from backend.tests.test_write import decide
+from backend.tests.records import decide
 
 TINY = {"concurrency": 5, "model": "stub", "reasoning_effort": "none", "tiny": True}
 

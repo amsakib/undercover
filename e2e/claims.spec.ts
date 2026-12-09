@@ -28,7 +28,7 @@ test("a decided claim shows the decision, reasons and steps", async ({
   await expect(page.getByText("Reasons for CLM-1003.")).toBeVisible();
   await expect(page.getByText("Declined", { exact: true })).toBeVisible();
   await expect(
-    page.getByText("Policy wording: Section 5. Baggage and Personal Effects"),
+    page.getByText("Relied on: Section 5. Baggage and Personal Effects"),
   ).toBeVisible();
   await expect(page.getByText("Working on CLM-1003.")).toBeVisible();
   await page.goBack();

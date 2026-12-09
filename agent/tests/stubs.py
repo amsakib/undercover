@@ -5,7 +5,7 @@ from itertools import repeat
 from typing import Any
 
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import AIMessage
+from langchain_core.messages import AIMessage, HumanMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 
 from agent import api, check, connections, harness, tools
@@ -15,7 +15,8 @@ COST = 0.002
 
 
 class StubModel(BaseChatModel):
-    """A chat model that gives scripted replies, or raises a scripted error."""
+    """A chat model that gives scripted replies, or raises a scripted error. A
+    reply can be a function of the messages so far."""
 
     replies: Iterator[Any]
     cost: float = COST
@@ -28,7 +29,8 @@ class StubModel(BaseChatModel):
         return self
 
     def _generate(self, messages, stop=None, run_manager=None, **kwargs):
-        reply = next(self.replies)
+        scripted = next(self.replies)
+        reply: Any = scripted(messages) if callable(scripted) else scripted
         if isinstance(reply, BaseException):
             raise reply
         message = reply.model_copy(
@@ -50,17 +52,51 @@ def call(name, args=None, n="1"):
     )
 
 
-def decision(kind, payout, n="2"):
+def decision(
+    kind,
+    payout,
+    n="2",
+    section="Section 3. Trip Delay",
+    reason="Covered by the wording.",
+):
     return call(
         "record_decision",
-        {
-            "decision": kind,
-            "payout": payout,
-            "reasons": "Covered by the wording.",
-            "policy_section": "Section 3. Trip Delay",
-        },
+        {"decision": kind, "payout": payout, "section": section, "reason": reason},
         n,
     )
+
+
+def hospital_bill(amount):
+    """A payout request for one expense line under emergency_medical."""
+    line = {
+        "description": "Hospital bill",
+        "amount": amount,
+        "quantity": 1,
+        "kind": "expense",
+        "nights": 0,
+        "hours": 0,
+    }
+    return {"benefit": "emergency_medical", "lines": [line], "paid_by_others": 0}
+
+
+def claim_in(messages):
+    """The claim a claim agent was asked to decide."""
+    first = next(m for m in messages if isinstance(m, HumanMessage))
+    return first.text.removeprefix("Please decide ").removesuffix(".")
+
+
+def approval(payout, n="2", **record):
+    """The model working out a payout, then approving it: one expense line under
+    emergency_medical for the payout plus the claim's deductible, read from a
+    first calculation."""
+
+    def calculation(messages):
+        claim_id = claim_in(messages)
+        first = api.calculate_payout(claim_id, hospital_bill(payout))["payout"]
+        bill = hospital_bill(round(2 * payout - first, 2))
+        return call("calculate_payout", bill, f"{n}-payout")
+
+    return calculation, decision("approve", payout, n, **record)
 
 
 def screening(found=False, reason="No instructions to whoever handles it."):

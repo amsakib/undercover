@@ -9,10 +9,10 @@ from agent import api, connections, harness
 from agent.graph import claim_graph
 from agent.tests.stubs import (
     StubModel,
+    approval,
     assignment,
     call,
     claim,
-    decision,
     declines,
     steps,
     stub,
@@ -38,7 +38,7 @@ def stopped_after_two_steps(claim_id):
 
 
 def test_after_a_paying_sign_off_the_thread_finishes_without_paying(monkeypatch):
-    work("CLM-1001", stub(decision("approve", 1250)))
+    work("CLM-1001", stub(*approval(1250)))
     api.request(
         "POST",
         "/claims/CLM-1001/sign-off",
@@ -67,7 +67,7 @@ def test_after_a_paying_sign_off_the_thread_finishes_without_paying(monkeypatch)
 
 
 def test_a_claim_waiting_for_sign_off_is_left_alone():
-    work("CLM-1001", stub(decision("approve", 1250)))
+    work("CLM-1001", stub(*approval(1250)))
     line = work("CLM-1001", stub())
     assert line == "CLM-1001 is awaiting_signoff, so there is nothing to work on"
     assert claim("CLM-1001")["payment"] is None
@@ -79,13 +79,18 @@ def test_a_stopped_claim_carries_on_from_its_last_step():
     assert stopped["status"] == "in_progress"
     assert stopped["attempts"] == 0
 
-    line = work("CLM-1001", stub(decision("approve", 420, "3")))
+    line = work("CLM-1001", stub(*approval(420, "3")))
     assert line == "CLM-1001 approve $420.00 decided"
     result = claim("CLM-1001")
     assert result["thread_id"] == stopped["thread_id"]
     assert result["attempts"] == 0
     assert result["payment"]["amount"] == 420
-    assert tool_calls("CLM-1001") == ["get_claim", "get_policy", "record_decision"]
+    assert tool_calls("CLM-1001") == [
+        "get_claim",
+        "get_policy",
+        "calculate_payout",
+        "record_decision",
+    ]
 
 
 def test_a_stop_after_the_decision_is_recorded_leaves_one_decision(monkeypatch):
@@ -97,7 +102,7 @@ def test_a_stop_after_the_decision_is_recorded_leaves_one_decision(monkeypatch):
 
     monkeypatch.setattr(api, "record_decision", record_then_stop)
     with pytest.raises(KeyboardInterrupt):
-        work("CLM-1001", stub(decision("approve", 420)))
+        work("CLM-1001", stub(*approval(420)))
     decided_at = claim("CLM-1001")["decision"]["decided_at"]
     monkeypatch.setattr(api, "record_decision", record)
 
@@ -132,7 +137,7 @@ def test_a_claim_with_no_saved_step_starts_its_thread():
 
 
 def test_an_evaluation_clears_a_held_claims_saved_progress():
-    harness.work("CLM-1001", assignment(7, False), stub(decision("approve", 1250)))
+    harness.work("CLM-1001", assignment(7, False), stub(*approval(1250)))
     held = claim("CLM-1001")
     assert held["status"] == "awaiting_signoff"
     config = harness.thread_config(held["thread_id"])
@@ -140,7 +145,7 @@ def test_an_evaluation_clears_a_held_claims_saved_progress():
 
 
 def test_signed_off_claims_are_the_ones_the_service_picks_up():
-    work("CLM-1001", stub(decision("approve", 1250)))
+    work("CLM-1001", stub(*approval(1250)))
     stopped_after_two_steps("CLM-1002")
     api.request(
         "POST",

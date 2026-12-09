@@ -1,29 +1,70 @@
-"""The decision on a claim, its payment, and a handler's sign-off."""
+"""The decision on a claim with its complete record, its payment, a hold for a
+sign-off, and a handler's sign-off."""
 
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException
-from sqlalchemy import Connection, insert, update
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+from sqlalchemy import Connection, insert, select, update
 
-from backend import agent_service
+from backend import agent_service, section14
 from backend.auth import AgentKey, Approver
 from backend.business_settings import approval_limit
 from backend.claim_records import claim_record, require_status, set_claim
 from backend.clock import now
 from backend.db import DB
+from backend.documents import manual_version
 from backend.schemas import Decision, Hold, Payment
-from backend.tables import decisions, payments
+from backend.tables import calculations, claims, decisions, payments
 
 AGENT_NAME = "UnderCover Agent"
 
 router = APIRouter(prefix="/api/claims")
 
 
+def complete(decision: Decision) -> Decision:
+    """A decision with everything claims manual section 14 asks of it, or a 422,
+    before the claim is read."""
+    missing = section14.missing_from(decision)
+    if missing:
+        raise HTTPException(422, section14.refusal(missing))
+    return decision
+
+
+def latest_calculation(conn: Connection, claim_id: str) -> dict[str, Any] | None:
+    """The latest calculation for the claim's current attempt, if any."""
+    row = conn.execute(
+        select(calculations.c.calculation, calculations.c.payout)
+        .join(claims, claims.c.claim_id == calculations.c.claim_id)
+        .where(
+            calculations.c.claim_id == claim_id,
+            calculations.c.attempt == claims.c.attempts,
+        )
+    ).first()
+    return dict(row._mapping) if row else None
+
+
+def calculation_on_file(
+    conn: Connection, claim_id: str, decision: Decision
+) -> list[dict[str, Any]]:
+    """An approval's calculation, line by line, or a 422 if the calculation on
+    file for this attempt doesn't give its payout; none for a decline or a
+    referral."""
+    if decision.decision != "approve":
+        return []
+    calculation = latest_calculation(conn, claim_id)
+    missing = section14.missing_calculation(decision, calculation)
+    if missing:
+        raise HTTPException(422, section14.refusal(missing))
+    return calculation["calculation"] if calculation else []
+
+
 @router.post(
     "/{claim_id}/decision", operation_id="record_decision", dependencies=[AgentKey]
 )
-def record_decision(claim_id: str, decision: Decision, conn: DB) -> dict[str, Any]:
-    """Record the decision on a claim in progress; a repeat of it is done."""
+def record_decision(
+    claim_id: str, decision: Annotated[Decision, Depends(complete)], conn: DB
+) -> dict[str, Any]:
+    """Record the decision on a claim in progress with its complete record."""
     payout = round(decision.payout, 2)
     recorded = claim_record(conn, claim_id)["decision"]
     if recorded is not None:
@@ -31,21 +72,19 @@ def record_decision(claim_id: str, decision: Decision, conn: DB) -> dict[str, An
             return claim_record(conn, claim_id)
         raise HTTPException(409, f"Claim {claim_id} is already decided")
     require_status(conn, claim_id, "in_progress")
-    if decision.decision != "approve" and payout != 0:
-        raise HTTPException(409, "A decline or a referral has a payout of 0")
-    if decision.decision == "approve" and payout == 0:
-        raise HTTPException(
-            409, "An approval pays more than 0; decline or refer a claim that pays 0"
-        )
+    calculation = calculation_on_file(conn, claim_id, decision)
     limit = approval_limit(conn)
     conn.execute(
         insert(decisions).values(
             claim_id=claim_id,
             decision=decision.decision,
             payout=payout,
-            reasons=decision.reasons,
-            policy_section=decision.policy_section,
+            calculation=calculation,
+            section=decision.section,
+            reason=decision.reason,
+            decided_by=decision.decided_by,
             decided_at=now(),
+            manual_version=manual_version(conn),
             approval_limit=limit,
         )
     )

@@ -6,7 +6,16 @@ from datetime import timedelta
 from sqlalchemy import select
 
 from agent import api, harness
-from agent.tests.stubs import COST, StubModel, call, claim, decision, stub, work
+from agent.tests.stubs import (
+    COST,
+    StubModel,
+    approval,
+    call,
+    claim,
+    decision,
+    stub,
+    work,
+)
 from backend.db import engine
 from backend.tables import model_calls, work_periods
 
@@ -41,7 +50,7 @@ def test_the_wait_for_a_sign_off_is_not_counted(monkeypatch):
         return start + offset + timedelta(seconds=next(ticks))
 
     monkeypatch.setattr(harness, "clock", clock)
-    work("CLM-1001", stub(decision("approve", 1250)), run_id=7)
+    work("CLM-1001", stub(*approval(1250)), run_id=7)
     assert [p["run_id"] for p in rows(work_periods, "CLM-1001")] == [7]
 
     api.request(

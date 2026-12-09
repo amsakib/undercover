@@ -1,6 +1,6 @@
 import pytest
 
-from backend.tests.test_write import decide
+from backend.tests.records import decide
 
 
 def release(client, claim_id):

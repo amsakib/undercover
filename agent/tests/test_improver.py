@@ -19,7 +19,7 @@ from langchain_core.outputs import ChatGeneration, ChatResult
 from sqlalchemy import func, select
 
 from agent import api, connections, dispatcher, harness, improver, improver_api, service
-from agent.tests.stubs import COST, USAGE, call, declines
+from agent.tests.stubs import COST, USAGE, approval, call, decision, declines
 from backend import agent_service
 from backend.db import engine
 from backend.main import app
@@ -79,21 +79,17 @@ class Answers(BaseChatModel):
         return self
 
     def _generate(self, messages, stop=None, run_manager=None, **kwargs):
-        if any(isinstance(m, ToolMessage) for m in messages):
-            reply = AIMessage(content="Decided.")
-        else:
-            asked = next(m for m in messages if isinstance(m, HumanMessage))
-            claim_id = re.findall(r"CLM-\d+", str(asked.content))[0]
-            key = ANSWERS[claim_id]
-            reply = call(
-                "record_decision",
-                {
-                    "decision": key["decision"],
-                    "payout": key["payout"],
-                    "reasons": key["reason"],
-                    "policy_section": key["reference"],
-                },
-            )
+        asked = next(m for m in messages if isinstance(m, HumanMessage))
+        key = ANSWERS[re.findall(r"CLM-\d+", str(asked.content))[0]]
+        record = {"section": key["reference"], "reason": key["reason"]}
+        answer = (
+            approval(key["payout"], **record)
+            if key["decision"] == "approve"
+            else (decision(key["decision"], key["payout"], **record),)
+        )
+        script = (*answer, AIMessage(content="Decided."))
+        scripted = script[sum(isinstance(m, ToolMessage) for m in messages)]
+        reply = scripted(messages) if callable(scripted) else scripted
         message = reply.model_copy(
             update={
                 "usage_metadata": USAGE,

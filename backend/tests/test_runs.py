@@ -1,4 +1,4 @@
-from backend.tests.test_write import decide
+from backend.tests.records import decide
 
 SETTINGS = {"concurrency": 3, "model": "openai/gpt-6-luna", "reasoning_effort": "low"}
 

@@ -53,13 +53,24 @@ decisions = Table(
     Column("claim_id", Text, primary_key=True),
     Column("decision", Text),
     Column("payout", Float),
-    Column("reasons", Text),
-    Column("policy_section", Text),
+    Column("calculation", JSON),
+    Column("section", Text),
+    Column("reason", Text),
+    Column("decided_by", Text),
     Column("decided_at", Text),
+    Column("manual_version", Text),
     Column("signed_off_by", Text),
     Column("signed_off_at", Text),
     Column("approval_limit", Float),
     Column("hold_reason", Text),
+)
+calculations = Table(
+    "calculations",
+    metadata,
+    Column("claim_id", Text, primary_key=True),
+    Column("attempt", Integer, primary_key=True, autoincrement=False),
+    Column("calculation", JSON),
+    Column("payout", Float),
 )
 payments = Table(
     "payments",

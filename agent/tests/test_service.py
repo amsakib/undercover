@@ -5,11 +5,11 @@ from fastapi.testclient import TestClient
 from langchain_core.exceptions import ModelRateLimitError
 
 from agent import api, dispatcher, harness, service
-from agent.tests.stubs import claim, decision, declines, on_model, stub, work
+from agent.tests.stubs import approval, claim, declines, on_model, stub, work
 
 
 def held(claim_id):
-    work(claim_id, stub(decision("approve", 1250)))
+    work(claim_id, stub(*approval(1250)))
 
 
 def sign_off(claim_id):

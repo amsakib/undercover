@@ -4,6 +4,7 @@ import httpx
 
 from backend import agent_service
 from backend.agent_service import resume
+from backend.tests.records import decide
 
 
 def test_resume_calls_the_agents_service(monkeypatch):
@@ -30,16 +31,7 @@ def test_an_unreachable_agent_is_logged_not_raised(monkeypatch, caplog):
 def test_a_sign_off_stands_when_the_agent_is_unreachable(client, monkeypatch):
     monkeypatch.setattr(agent_service, "resume", resume)
     monkeypatch.setenv("UNDERCOVER_AGENT", "http://127.0.0.1:9")
-    client.post("/api/claims/CLM-1001/start", json={"thread_id": "t"})
-    client.post(
-        "/api/claims/CLM-1001/decision",
-        json={
-            "decision": "approve",
-            "payout": 1250,
-            "reasons": "Covered.",
-            "policy_section": "Section 5",
-        },
-    )
+    decide(client, "CLM-1001", "approve", 1250)
     signed = client.post(
         "/api/claims/CLM-1001/sign-off",
     )

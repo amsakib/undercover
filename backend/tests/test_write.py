@@ -4,19 +4,7 @@ from sqlalchemy import func, select
 from backend import agent_service
 from backend.db import engine
 from backend.tables import payments
-
-
-def decide(client, claim_id, decision="approve", payout=200.0):
-    client.post(f"/api/claims/{claim_id}/start", json={"thread_id": "thread-1"})
-    return client.post(
-        f"/api/claims/{claim_id}/decision",
-        json={
-            "decision": decision,
-            "payout": payout,
-            "reasons": "The delay is covered.",
-            "policy_section": "Section 3. Trip Delay",
-        },
-    )
+from backend.tests.records import decide, record
 
 
 def test_start_claim(client):
@@ -44,25 +32,13 @@ def test_decline_and_refer_are_decided(client, decision):
     claim = decide(client, "CLM-1001", decision, 0).json()
     assert claim["status"] == "decided"
     assert claim["decision"]["decision"] == decision
-    assert claim["decision"]["policy_section"] == "Section 3. Trip Delay"
+    assert claim["decision"]["section"] == "Section 3. Trip Delay"
     paid = client.post("/api/claims/CLM-1001/payments", json={"amount": 1})
     assert paid.status_code == 409
 
 
-def test_decline_with_payout_is_409(client):
-    assert decide(client, "CLM-1001", "decline", 50).status_code == 409
-
-
 def test_decision_needs_claim_in_progress(client):
-    response = client.post(
-        "/api/claims/CLM-1001/decision",
-        json={
-            "decision": "decline",
-            "payout": 0,
-            "reasons": "x",
-            "policy_section": "x",
-        },
-    )
+    response = client.post("/api/claims/CLM-1001/decision", json=record("decline", 0))
     assert response.status_code == 409
 
 
@@ -222,7 +198,7 @@ def test_queue_shows_the_decision(client):
 
 def test_an_approval_at_0_is_refused(client):
     refused = decide(client, "CLM-1024", "approve", 0)
-    assert refused.status_code == 409
+    assert refused.status_code == 422
     assert "decline or refer" in refused.json()["detail"]
     claim = client.get("/api/claims/CLM-1024").json()
     assert claim["decision"] is None

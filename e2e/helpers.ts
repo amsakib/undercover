@@ -37,6 +37,35 @@ export function queue(page: Page) {
   return page.getByRole("table", { name: "Claims queue" });
 }
 
+function hospitalBill(amount: number) {
+  const line = {
+    description: "Hospital bill",
+    amount,
+    quantity: 1,
+    kind: "expense",
+    nights: 0,
+    hours: 0,
+  };
+  return { benefit: "emergency_medical", lines: [line], paid_by_others: 0 };
+}
+
+/** Put on file a calculation that gives the payout: one hospital bill for the
+ * payout plus the deductible, read from a first calculation. */
+async function calculate(
+  request: APIRequestContext,
+  claimId: string,
+  payout: number,
+) {
+  const url = `/api/claims/${claimId}/payout`;
+  const first = await request.post(url, { data: hospitalBill(payout) });
+  const found = (await first.json()) as { payout: number };
+  const bill = hospitalBill(
+    Math.round((2 * payout - found.payout) * 100) / 100,
+  );
+  const second = await request.post(url, { data: bill });
+  expect(((await second.json()) as { payout: number }).payout).toBe(payout);
+}
+
 export async function decide(
   request: APIRequestContext,
   claimId: string,
@@ -49,12 +78,14 @@ export async function decide(
   await request.post(`/api/claims/${claimId}/steps`, {
     data: { kind: "message", text: `Working on ${claimId}.` },
   });
+  if (decision === "approve") await calculate(request, claimId, payout);
   const response = await request.post(`/api/claims/${claimId}/decision`, {
     data: {
       decision,
       payout,
-      reasons: `Reasons for ${claimId}.`,
-      policy_section: "Section 5. Baggage and Personal Effects",
+      section: "Section 5. Baggage and Personal Effects",
+      reason: `Reasons for ${claimId}.`,
+      decided_by: "UnderCover Agent, version 1",
     },
   });
   expect(response.ok()).toBe(true);

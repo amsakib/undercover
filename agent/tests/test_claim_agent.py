@@ -13,6 +13,7 @@ from agent import connections, harness
 from agent.graph import claim_graph
 from agent.tests.stubs import (
     StubModel,
+    approval,
     call,
     claim,
     decision,
@@ -35,7 +36,7 @@ def payments(claim_id):
 
 
 def test_approve_under_limit_is_paid_once_by_the_graph():
-    line = work("CLM-1001", stub(call("get_claim"), decision("approve", 420)))
+    line = work("CLM-1001", stub(call("get_claim"), *approval(420)))
     assert line == "CLM-1001 approve $420.00 decided"
     result = claim("CLM-1001")
     assert result["status"] == "decided"
@@ -45,7 +46,7 @@ def test_approve_under_limit_is_paid_once_by_the_graph():
 
 
 def test_approve_over_limit_waits_for_sign_off():
-    line = work("CLM-1001", stub(decision("approve", 1250)))
+    line = work("CLM-1001", stub(*approval(1250)))
     assert line == "CLM-1001 approve $1,250.00 waiting for sign-off"
     result = claim("CLM-1001")
     assert result["status"] == "awaiting_signoff"
@@ -126,13 +127,17 @@ def test_sections_read_are_recorded_and_refusals_reach_the_model(context_layer):
     assert claim("CLM-1001")["status"] == "decided"
 
 
-def test_a_refused_decision_goes_back_to_the_model():
-    work(
-        "CLM-1001",
-        stub(decision("decline", 50), decision("decline", 0, "3")),
-    )
-    assert "Refused (409)" in kinds("CLM-1001", "tool_result")[0]
-    assert claim("CLM-1001")["status"] == "decided"
+def test_a_decision_section_14_refuses_goes_back_to_the_model():
+    work("CLM-1001", stub(decision("approve", 420), *approval(420, "3")))
+    refused = kinds("CLM-1001", "tool_result")[0]
+    assert "Refused (422): Claims manual section 14" in refused
+    assert "the calculation for this attempt" in refused
+    recorded = claim("CLM-1001")["decision"]
+    assert recorded["decided_by"] == "UnderCover Agent, version 1"
+    assert recorded["calculation"][0]["step"] == "Hospital bill"
+    assert sum(line["amount"] for line in recorded["calculation"]) == 420
+    assert recorded["manual_version"] == "2026.2"
+    assert claim("CLM-1001")["payment"]["amount"] == 420
 
 
 def test_only_seeding_reads_the_evals():

@@ -93,8 +93,8 @@ def grade_evaluation(conn: Connection, run_id: int) -> None:
             c["decision"]
             and {
                 "decision": c["decision"]["decision"],
-                "reason": c["decision"]["reasons"],
-                "section": c["decision"]["policy_section"],
+                "reason": c["decision"]["reason"],
+                "section": c["decision"]["section"],
             },
         )
         for c in claims_scored

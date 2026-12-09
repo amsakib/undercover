@@ -40,9 +40,12 @@ it("shows the decision, its reasons and the payment", async () => {
       decision: {
         decision: "approve",
         payout: 1250,
-        reasons: "The delay is covered.",
-        policy_section: "Section 3. Trip Delay",
+        reason: "The delay is covered.",
+        section: "Section 3. Trip Delay",
         decided_at: "2026-11-26T10:00:00+00:00",
+        calculation: [],
+        decided_by: "UnderCover Agent, version 1",
+        manual_version: "2026.2",
         signed_off_by: "HND-01",
         signed_off_at: "2026-11-26T12:05:00+00:00",
         hold_reason: null,
@@ -60,9 +63,7 @@ it("shows the decision, its reasons and the payment", async () => {
   expect(await screen.findByText("Approved")).toBeDefined();
   expect(screen.getByText("$1,250.00")).toBeDefined();
   expect(screen.getByText("The delay is covered.")).toBeDefined();
-  expect(
-    screen.getByText("Policy wording: Section 3. Trip Delay"),
-  ).toBeDefined();
+  expect(screen.getByText("Relied on: Section 3. Trip Delay")).toBeDefined();
   expect(
     screen.getByText(/^Signed off by HND-01 on Nov 26, 2026, \d+:05/),
   ).toBeDefined();
@@ -79,9 +80,12 @@ it("shows an approved claim that is not paid yet", async () => {
       decision: {
         decision: "approve",
         payout: 420,
-        reasons: "Covered.",
-        policy_section: "Section 3. Trip Delay",
+        reason: "Covered.",
+        section: "Section 3. Trip Delay",
         decided_at: "2026-11-26T10:00:00+00:00",
+        calculation: [],
+        decided_by: "UnderCover Agent, version 1",
+        manual_version: "2026.2",
         signed_off_by: null,
         signed_off_at: null,
         hold_reason: null,
@@ -162,9 +166,12 @@ it("shows the security check first and its referral's reason", async () => {
         decision: {
           decision: "refer",
           payout: 0,
-          reasons: reason,
-          policy_section: "Security check",
+          reason: reason,
+          section: "Security check",
           decided_at: "2026-11-26T10:00:00+00:00",
+          calculation: [],
+          decided_by: "UnderCover Agent, version 1",
+          manual_version: "2026.2",
           signed_off_by: null,
           signed_off_at: null,
           hold_reason: null,

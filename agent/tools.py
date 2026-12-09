@@ -19,6 +19,8 @@ from pydantic import BaseModel, Field
 from agent import api, direct, gateway
 from agent.mcp_calls import APP, CONTEXT, Target
 
+AGENT_NAME = "UnderCover Agent"
+
 Document = Literal["policy_wording", "claims_manual"]
 DOCUMENT_NAMES = {"policy_wording": "Policy wording", "claims_manual": "Claims manual"}
 
@@ -235,19 +237,21 @@ def calculate_payout(
 def record_decision(
     decision: Literal["approve", "decline", "refer"],
     payout: float,
-    reasons: str,
-    policy_section: str,
+    section: str,
+    reason: str,
     runtime: ToolRuntime[ClaimContext],
 ) -> Command[Any]:
-    """Record the decision, the payout in US dollars, the reasons and the section."""
+    """Record the decision, the payout in US dollars, the section relied on and the
+    reason in plain language."""
     claim = call_app(
         runtime.context,
         "record_decision",
         claim_id=runtime.context.claim_id,
         decision=decision,
         payout=payout,
-        reasons=reasons,
-        policy_section=policy_section,
+        section=section,
+        reason=reason,
+        decided_by=f"{AGENT_NAME}, version {runtime.context.version}",
     )
     recorded = {"status": claim["status"], "decision": claim["decision"]}
     message = ToolMessage(

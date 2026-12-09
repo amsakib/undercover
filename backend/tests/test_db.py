@@ -4,6 +4,7 @@ from sqlalchemy import QueuePool, func, select
 
 from backend.db import build_engine, database_url, engine, reseed
 from backend.tables import claims, decisions, runs, steps
+from backend.tests.records import decide
 
 SUPABASE = "postgresql://postgres.ref:secret@aws-0-eu.pooler.supabase.com:5432/postgres"
 
@@ -37,16 +38,7 @@ def test_supabase_with_database_url(monkeypatch):
 
 
 def test_reseed_empties_the_database(client):
-    client.post("/api/claims/CLM-1001/start", json={"thread_id": "thread-1"})
-    client.post(
-        "/api/claims/CLM-1001/decision",
-        json={
-            "decision": "decline",
-            "payout": 0,
-            "reasons": "Not covered.",
-            "policy_section": "Section 2",
-        },
-    )
+    decide(client, "CLM-1001", "decline", 0)
     run = client.post(
         "/api/dispatches",
         json={"concurrency": 3, "model": "stub", "reasoning_effort": "none"},
