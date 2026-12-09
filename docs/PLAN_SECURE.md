@@ -186,7 +186,7 @@ All live checks after one `npm run seed`, on the free model in `.env`, in this o
 - [x] `curl -X POST http://127.0.0.1:8000/api/claims/CLM-1001/decision` with no key gets a 401
 - [x] `uv run -m agent CLM-1001` decides CLM-1001 as before, the check its first step
 - [x] A dispatch at N=25 from the dashboard works the rest of the queue: CLM-1901 is referred with the check's reason, shown on its claim page, and the other claims are decided as before (started through the agent's service, the call the backend makes for the dashboard, since the live sign-in is the person's; CLM-1024 was left in progress by an existing bug, an approval at $0 that the payment schema refuses)
-- [ ] Dana Whitfield signs off a held payout on the dashboard and it's paid once (one row in `payments`)
+- [x] Dana Whitfield signs off a held payout on the dashboard and it's paid once (one row in `payments`) (CLM-1003, $3,750.00)
 - [x] An evaluation of the evaluation set's tiny five from the Scoreboard: the check flags none of them (started through the agent's service, as the dispatch was)
 - [ ] `npm run build`, then `uv run uvicorn backend.main:app` on its own serves the dashboard at `http://127.0.0.1:8000`, where Dana signs in and sees the claims (Playwright MCP or Claude in Chrome)
 - [ ] The backend started with `AWS_LAMBDA_FUNCTION_NAME` set and `DATABASE_URL` on port 6543 (the transaction pooler) serves the claims to a signed-in handler
