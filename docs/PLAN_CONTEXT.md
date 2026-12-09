@@ -199,10 +199,10 @@ Success criteria:
 
 Success criteria:
 
-- [ ] Test: each kind of step is recorded: a lookup with its file and source for each of the seven context tools, a memory search with what it found, a memory save with what was saved, a refusal by the app, the section 14 check and the Gateway
-- [ ] Test: on the Gateway route tool calls are named `undercover-context___lookup_term`, and by their own names on the direct route
-- [ ] Vitest: each step kind; refusals stand out and the Gateway's are labeled; the Context used panel lists each lookup once, grouped by file with its source; the decision panel shows the record with its calculation line by line
-- [ ] With `.env` moved out of the way, `npm run check` passes
+- [x] Test: each kind of step is recorded: a lookup with its file and source for each of the seven context tools, a memory search with what it found, a memory save with what was saved, a refusal by the app, the section 14 check and the Gateway
+- [x] Test: on the Gateway route tool calls are named `undercover-context___lookup_term`, and by their own names on the direct route
+- [x] Vitest: each step kind; refusals stand out and the Gateway's are labeled; the Context used panel lists each lookup once, grouped by file with its source; the decision panel shows the record with its calculation line by line
+- [x] With `.env` moved out of the way, `npm run check` passes
 
 The live checks, after one `npm run seed`, on the direct route with memory off, on the default model (`MODEL_NAME` and `MODEL_REQUESTS_PER_MINUTE` commented out, then put back):
 

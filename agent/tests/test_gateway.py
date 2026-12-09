@@ -102,6 +102,37 @@ def test_the_same_claim_is_decided_and_paid_directly(context_layer):
     assert claim("CLM-1001")["payment"]["amount"] == 120
 
 
+def tool_calls(claim_id):
+    return [s["text"].split()[0] for s in steps(claim_id) if s["kind"] == "tool_call"]
+
+
+@pytest.mark.parametrize(
+    ("route", "names"),
+    [
+        ("direct", ["get_claim", "lookup_term", "record_decision"]),
+        (
+            "gateway",
+            [
+                "undercover-app___get_claim",
+                "undercover-context___lookup_term",
+                "undercover-app___record_decision",
+            ],
+        ),
+    ],
+)
+def test_tool_calls_are_named_as_the_route_names_them(route, names, request):
+    request.getfixturevalue("gateway" if route == "gateway" else "context_layer")
+    model = stub(
+        call("get_claim"),
+        call("lookup_term", {"term": "unattended"}, "2"),
+        decision("decline", 0, "3"),
+    )
+    work("CLM-1001", model)
+    assert tool_calls("CLM-1001") == names
+    lookup = next(s for s in steps("CLM-1001") if s["kind"] == "lookup")
+    assert lookup["detail"]["tool"] == names[1]
+
+
 def test_the_model_sees_the_same_tools_without_the_ids_it_knows():
     schemas = {
         t.name: convert_to_openai_tool(t)["function"]["parameters"]
@@ -149,9 +180,12 @@ def test_a_gateway_refusal_is_recorded_as_the_gateways(gateway):
     work("CLM-1001", stub(call("get_claim_history"), decision("decline", 0, "2")))
     refused = messages("CLM-1001")[0]
     assert refused.status == "error"
-    assert kinds("CLM-1001", "tool_result")[0].startswith(
-        "get_claim_history: Refused by the Gateway: Tool Execution Denied"
+    refusal = next(s for s in steps("CLM-1001") if s["kind"] == "refusal")
+    assert refusal["text"].startswith(
+        "undercover-app___get_claim_history: Refused by the Gateway: "
+        "Tool Execution Denied"
     )
+    assert refusal["detail"] == {"by": "the Gateway"}
     assert claim("CLM-1001")["status"] == "decided"
 
 

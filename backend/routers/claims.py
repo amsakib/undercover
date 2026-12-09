@@ -115,7 +115,7 @@ def release_claim(claim_id: str, release: Release, conn: DB) -> dict[str, Any]:
 def record_step(claim_id: str, step: Step, conn: DB) -> dict[str, str]:
     """Record one step of the agent's work on a claim."""
     claim_row(conn, claim_id)
-    add_step(conn, claim_id, step.kind, step.text)
+    add_step(conn, claim_id, step.kind, step.text, step.detail)
     conn.commit()
     return {"status": "recorded"}
 
@@ -125,7 +125,7 @@ def list_steps(claim_id: str, conn: DB) -> list[dict[str, Any]]:
     """List the steps of the agent's work on a claim, in order."""
     claim_row(conn, claim_id)
     rows = conn.execute(
-        select(steps.c.step_id, steps.c.kind, steps.c.text, steps.c.at)
+        select(steps.c.step_id, steps.c.kind, steps.c.text, steps.c.detail, steps.c.at)
         .where(steps.c.claim_id == claim_id)
         .order_by(steps.c.step_id)
     )

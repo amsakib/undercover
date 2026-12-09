@@ -5,8 +5,10 @@ const KIND_LABELS: Record<Step["kind"], string> = {
   message: "Agent",
   tool_call: "Tool call",
   tool_result: "Result",
-  read: "Read",
+  lookup: "Looked up",
+  memory_search: "Searched memory",
   memory_save: "Saved to memory",
+  refusal: "Refused",
   error: "Problem",
 };
 
@@ -14,17 +16,59 @@ function time(at: string): string {
   return new Date(at).toLocaleTimeString("en-US", { hour12: false });
 }
 
-function StepText({ step }: Readonly<{ step: Step }>) {
-  if (step.kind !== "tool_call" && step.kind !== "tool_result")
-    return <p>{step.text}</p>;
-  if (step.kind === "tool_call") return <p className="mono">{step.text}</p>;
-  const [name = "", ...rest] = step.text.split(": ");
+function kindLabel(step: Step): string {
+  if (step.kind === "refusal") return `Refused by ${step.detail.by}`;
+  return KIND_LABELS[step.kind];
+}
+
+function Result({ text }: Readonly<{ text: string }>) {
+  const [name = "", ...rest] = text.split(": ");
   return (
     <details>
       <summary className="mono">{name}</summary>
       <p className="mono result">{rest.join(": ")}</p>
     </details>
   );
+}
+
+function StepText({ step }: Readonly<{ step: Step }>) {
+  switch (step.kind) {
+    case "tool_call":
+      return <p className="mono">{step.text}</p>;
+    case "tool_result":
+      return <Result text={step.text} />;
+    case "lookup": {
+      const files = step.detail.files.map((f) => f.file).join(", ");
+      return (
+        <details>
+          <summary>
+            {step.text}{" "}
+            <span className="muted">
+              {files ? `from ${files}` : "found nothing"}
+            </span>
+          </summary>
+          <p className="mono result">{step.detail.answer}</p>
+        </details>
+      );
+    }
+    case "memory_search":
+      return (
+        <>
+          <p>{step.text}</p>
+          {step.detail.memories.length > 0 && (
+            <ul className="memories">
+              {step.detail.memories.map((memory) => (
+                <li key={memory}>{memory}</li>
+              ))}
+            </ul>
+          )}
+        </>
+      );
+    case "memory_save":
+      return <p className="saved">{step.text}</p>;
+    default:
+      return <p>{step.text}</p>;
+  }
 }
 
 export function Activity({
@@ -44,8 +88,7 @@ export function Activity({
           {steps.map((step) => (
             <li key={step.step_id} className={`step step-${step.kind}`}>
               <span className="step-meta">
-                <span className="mono">{time(step.at)}</span>{" "}
-                {KIND_LABELS[step.kind]}
+                <span className="mono">{time(step.at)}</span> {kindLabel(step)}
               </span>
               <StepText step={step} />
             </li>

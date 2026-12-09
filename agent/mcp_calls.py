@@ -21,6 +21,7 @@ Target = Literal["undercover-app", "undercover-context"]
 APP: Target = "undercover-app"
 CONTEXT: Target = "undercover-context"
 SERVER = "server"
+GATEWAY_REFUSAL = "Refused by the Gateway"
 
 
 class GatewayRefused(api.Refused):
@@ -38,7 +39,7 @@ def call_tool(
     with asyncio.Runner(loop_factory=asyncio.new_event_loop) as runner:
         answer = runner.run(call(connection, name, arguments))
     if isinstance(answer, McpError):
-        message = f"Refused by the Gateway: {answer.error.message}"
+        message = f"{GATEWAY_REFUSAL}: {answer.error.message}"
         raise GatewayRefused(message) from answer
     text = "".join(b.text for b in answer.content if isinstance(b, TextContent))
     if answer.isError:

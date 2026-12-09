@@ -10,26 +10,49 @@ async function release(request: APIRequestContext, claimId: string) {
   });
 }
 
-test("a claim shows the sections the agent read", async ({ page, agent }) => {
+const MANUAL = {
+  file: "claims_manual.md",
+  source: {
+    system: "The claims manual, version 2026.2",
+    owner: "Claims operations",
+    reviewed: "2026-10-01",
+  },
+};
+
+test("a claim shows what the agent looked up, by file", async ({
+  page,
+  agent,
+}) => {
   await agent.post("/api/claims/CLM-1010/start", {
     data: { thread_id: "CLM-1010-e2e" },
   });
   for (const text of [
     "Claims manual 9. Repeat claims",
-    "Policy wording 3. Trip Delay",
+    "Claims manual 14. Decision records",
+    "Claims manual 9. Repeat claims",
   ]) {
     await agent.post("/api/claims/CLM-1010/steps", {
-      data: { kind: "read", text },
+      data: {
+        kind: "lookup",
+        text,
+        detail: {
+          lookup: "section",
+          subject: text,
+          files: [MANUAL],
+          tool: "read_section",
+          answer: "{}",
+        },
+      },
     });
   }
   await signIn(page, DANA, "/#/claims/CLM-1010");
-  const panel = page
-    .getByRole("heading", { name: "What the agent read" })
-    .locator("..");
+  const panel = page.getByRole("region", { name: "claims_manual.md" });
   await expect(panel.getByRole("listitem")).toHaveText([
     "Claims manual 9. Repeat claims",
-    "Policy wording 3. Trip Delay",
+    "Claims manual 14. Decision records",
   ]);
+  await expect(panel).toContainText("Claims operations");
+  await expect(page.getByText(/\d Looked up$/)).toHaveCount(3);
 });
 
 test("a claim that fails twice is left for a handler", async ({

@@ -229,8 +229,12 @@ it("shows no sign-off form on an evaluation's copy", async () => {
       reason: "Covered.",
       section: "Section 5",
       decided_at: "2026-12-01T10:00:00+00:00",
+      calculation: [],
+      decided_by: "UnderCover Agent, version 1",
+      manual_version: "2026.2",
       signed_off_by: null,
       signed_off_at: null,
+      hold_reason: null,
     },
   };
   mockApi({

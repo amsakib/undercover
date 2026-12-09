@@ -34,10 +34,18 @@ def set_claim(conn: Connection, claim_id: str, **values: Any) -> None:
     conn.execute(update(claims).where(claims.c.claim_id == claim_id).values(**values))
 
 
-def add_step(conn: Connection, claim_id: str, kind: str, text: str) -> None:
-    """Add one step to a claim's activity."""
+def add_step(
+    conn: Connection,
+    claim_id: str,
+    kind: str,
+    text: str,
+    detail: dict[str, Any] | None = None,
+) -> None:
+    """Add one step to a claim's activity, with any detail the dashboard shows."""
     conn.execute(
-        insert(steps).values(claim_id=claim_id, kind=kind, text=text, at=now())
+        insert(steps).values(
+            claim_id=claim_id, kind=kind, text=text, detail=detail, at=now()
+        )
     )
 
 

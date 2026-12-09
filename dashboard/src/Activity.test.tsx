@@ -21,18 +21,21 @@ const STEPS: Step[] = [
     step_id: 1,
     kind: "message",
     text: "Reading the claim.",
+    detail: null,
     at: "2026-11-26T10:00:01+00:00",
   },
   {
     step_id: 2,
     kind: "tool_call",
     text: 'get_claim {"claim_id": "CLM-1001"}',
+    detail: null,
     at: "2026-11-26T10:00:02+00:00",
   },
   {
     step_id: 3,
     kind: "tool_result",
     text: 'get_claim: {"claim_id": "CLM-1001"}',
+    detail: null,
     at: "2026-11-26T10:00:03+00:00",
   },
 ];
@@ -212,4 +215,103 @@ it("says when the sign-off fails", async () => {
   expect(
     await screen.findByText(/The sign-off did not go through/),
   ).toBeDefined();
+});
+
+const AT = "2026-11-26T10:00:00+00:00";
+
+const LOOKUP: Extract<Step, { kind: "lookup" }> = {
+  step_id: 1,
+  kind: "lookup",
+  text: 'The term "unattended"',
+  detail: {
+    lookup: "term",
+    subject: 'The term "unattended"',
+    files: [
+      {
+        file: "glossary.yaml",
+        source: {
+          system: "The policy wording, version 2026.1",
+          owner: "Legal",
+          reviewed: "2026-09-01",
+        },
+      },
+    ],
+    tool: "undercover-context___lookup_term",
+    answer: '{"term": "Unattended"}',
+  },
+  at: AT,
+};
+
+const EVERY_KIND: Step[] = [
+  LOOKUP,
+  {
+    step_id: 2,
+    kind: "memory_search",
+    text: '"earlier delays": found 1 memories',
+    detail: {
+      memory: "search",
+      query: "earlier delays",
+      memories: ["Maya Patel claimed a trip delay in Lisbon."],
+    },
+    at: AT,
+  },
+  {
+    step_id: 3,
+    kind: "memory_save",
+    text: "Claim CLM-1001 under trip_delay.\nDecision on CLM-1001: approve.",
+    detail: null,
+    at: AT,
+  },
+  {
+    step_id: 4,
+    kind: "refusal",
+    text: "record_decision: Refused (422): Claims manual section 14: the decision record needs a reason",
+    detail: { by: "the app" },
+    at: AT,
+  },
+  {
+    step_id: 5,
+    kind: "refusal",
+    text: "undercover-app___get_claim_history: Refused by the Gateway: Tool Execution Denied",
+    detail: { by: "the Gateway" },
+    at: AT,
+  },
+];
+
+it("shows each kind of step, with refusals standing out", async () => {
+  mockApi({
+    "GET /api/claims/CLM-1001": CLAIM,
+    "GET /api/policies/POL-2001": POLICY,
+    "GET /api/claims/CLM-1001/steps": EVERY_KIND,
+  });
+  render(<ClaimPage claimId="CLM-1001" />);
+  const looked = await screen.findByText("Looked up");
+  const lookup = looked.closest("li");
+  expect(lookup?.textContent).toContain(
+    'The term "unattended" from glossary.yaml',
+  );
+  expect(lookup?.textContent).toContain('{"term": "Unattended"}');
+  expect(screen.getByText("Searched memory")).toBeDefined();
+  expect(
+    screen.getByText("Maya Patel claimed a trip delay in Lisbon."),
+  ).toBeDefined();
+  expect(screen.getByText("Saved to memory")).toBeDefined();
+  const app = screen.getByText("Refused by the app").closest("li");
+  expect(app?.className).toContain("step-refusal");
+  expect(app?.textContent).toContain("Claims manual section 14");
+  const gateway = screen.getByText("Refused by the Gateway").closest("li");
+  expect(gateway?.className).toContain("step-refusal");
+  expect(gateway?.textContent).toContain("Tool Execution Denied");
+});
+
+it("says when a lookup found nothing", async () => {
+  mockApi({
+    "GET /api/claims/CLM-1001": CLAIM,
+    "GET /api/policies/POL-2001": POLICY,
+    "GET /api/claims/CLM-1001/steps": [
+      { ...LOOKUP, detail: { ...LOOKUP.detail, files: [] } },
+    ],
+  });
+  render(<ClaimPage claimId="CLM-1001" />);
+  expect(await screen.findByText("found nothing")).toBeDefined();
 });

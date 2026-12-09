@@ -1,3 +1,5 @@
+import json
+
 import httpx
 import pytest
 from langchain.tools import ToolRuntime
@@ -29,26 +31,44 @@ def test_read_tools():
     assert history[0]["claim_id"] == "CLM-0412"
 
 
+def looked_up(tool, **args):
+    """A context tool's answer for the model, as JSON, and its artifact."""
+    content, artifact = invoke(tool, context(), **args)
+    return json.loads(content), artifact
+
+
 def test_lookup_tools(context_layer):
-    found = invoke(tools.lookup_term, context(), term="unattended")
+    found, _ = looked_up(tools.lookup_term, term="unattended")
     assert found["sections"] == [5]
-    fields = invoke(tools.describe_fields, context(), record="policy")
+    fields, _ = looked_up(tools.describe_fields, record="policy")
     assert fields["record"] == "policy"
-    assert "per_item_limit" in invoke(tools.get_plan, context(), plan="first")
-    assert invoke(tools.get_claim_rules, context())["rules"]
-    facts = invoke(tools.search_reference_data, context(), query="lisbon strike")
+    assert "per_item_limit" in looked_up(tools.get_plan, plan="first")[0]
+    assert looked_up(tools.get_claim_rules)[0]["rules"]
+    facts, _ = looked_up(tools.search_reference_data, query="lisbon strike")
     assert facts["facts"][0]["topic"] == "events"
-    found = invoke(tools.search_documents, context(), query="wild animal")
+    found, _ = looked_up(tools.search_documents, query="wild animal")
     sections = [(s["document"], s["number"]) for s in found["sections"]]
     assert ("claims_manual", 7) in sections
 
 
-def test_read_section_records_the_read(context_layer):
-    section = invoke(tools.read_section, context(), document="claims_manual", number=10)
+def test_a_lookup_names_what_it_looked_up_and_where(context_layer):
+    section, artifact = looked_up(
+        tools.read_section, document="claims_manual", number=10
+    )
     assert section["title"] == "Meals without receipts"
-    assert [s["text"] for s in steps("CLM-1001")] == [
-        "Claims manual 10. Meals without receipts"
+    assert artifact["lookup"] == "section"
+    assert artifact["subject"] == "Claims manual 10. Meals without receipts"
+    assert artifact["files"] == [
+        {"file": "claims_manual.md", "source": section["source"]}
     ]
+    assert steps("CLM-1001") == []
+
+
+def test_a_document_search_names_each_file_once(context_layer):
+    found, artifact = looked_up(tools.search_documents, query="deductible")
+    files = [f["file"] for f in artifact["files"]]
+    assert sorted(files) == ["claims_manual.md", "policy_wording.md"]
+    assert len(found["sections"]) > len(files)
 
 
 def test_a_refusal_is_raised(context_layer):

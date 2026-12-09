@@ -183,10 +183,13 @@ def test_a_search_stays_with_the_claims_customer(store):
     search = call("search_memory", {"query": "earlier delays"})
     work("CLM-1001", stub(search, decision("decline", 0, "2")))
     assert store.searches == [(("customers", "CUS-3001"), "earlier delays", 5)]
-    result = kinds("CLM-1001", "tool_result")[0]
-    assert "travels to Italy often" in result
-    assert "An earlier hotel claim." in result
-    assert "This very claim." not in result
+    searched = next(s for s in steps("CLM-1001") if s["kind"] == "memory_search")
+    assert searched["text"] == '"earlier delays": found 2 memories'
+    assert searched["detail"] == {
+        "memory": "search",
+        "query": "earlier delays",
+        "memories": ["Maya Patel travels to Italy often.", "An earlier hotel claim."],
+    }
 
 
 def test_a_store_that_fails_to_save_leaves_the_decision(monkeypatch, caplog):
@@ -206,8 +209,9 @@ def test_a_failed_search_reaches_the_model_as_a_refusal(monkeypatch):
     monkeypatch.setattr(connections, "memory_store", lambda: down)
     search = call("search_memory", {"query": "earlier delays"})
     work("CLM-1001", stub(search, decision("decline", 0, "2")))
-    refused = kinds("CLM-1001", "tool_result")[0]
-    assert "search_memory: Memory couldn't be searched" in refused
+    refused = next(s for s in steps("CLM-1001") if s["kind"] == "refusal")
+    assert refused["text"].startswith("search_memory: Memory couldn't be searched")
+    assert refused["detail"] == {"by": "memory"}
     assert claim("CLM-1001")["decision"]["decision"] == "decline"
 
 

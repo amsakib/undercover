@@ -31,6 +31,10 @@ def kinds(claim_id, kind):
     return [s["text"] for s in steps(claim_id) if s["kind"] == kind]
 
 
+def refusals(claim_id):
+    return [s for s in steps(claim_id) if s["kind"] == "refusal"]
+
+
 def payments(claim_id):
     return [t for t in kinds(claim_id, "message") if t.startswith("Paid")]
 
@@ -119,19 +123,64 @@ def test_sections_read_are_recorded_and_refusals_reach_the_model(context_layer):
             decision("decline", 0, "5"),
         ),
     )
-    assert kinds("CLM-1001", "read") == [
+    assert kinds("CLM-1001", "lookup") == [
+        'The documents on "third claim"',
         "Claims manual 9. Repeat claims",
         "Policy wording 5. Baggage and Personal Effects",
     ]
-    assert "No section 99 in claims_manual" in kinds("CLM-1001", "tool_result")[3]
+    refused = refusals("CLM-1001")[0]
+    assert "read_section: No section 99 in claims_manual" in refused["text"]
+    assert refused["detail"] == {"by": "the context layer"}
     assert claim("CLM-1001")["status"] == "decided"
+
+
+def test_each_context_tool_is_a_lookup_with_its_file_and_source(context_layer):
+    work(
+        "CLM-1001",
+        stub(
+            call("lookup_term", {"term": "unattended"}),
+            call("describe_fields", {"record": "previous_claim"}, "2"),
+            call("get_plan", {"plan": "premium"}, "3"),
+            call("get_claim_rules", {}, "4"),
+            call("search_reference_data", {"query": "lisbon strike"}, "5"),
+            call("search_documents", {"query": "wild animal"}, "6"),
+            call("read_section", {"document": "policy_wording", "number": 3}, "7"),
+            decision("decline", 0, "8"),
+        ),
+    )
+    lookups = [s for s in steps("CLM-1001") if s["kind"] == "lookup"]
+    assert [(s["detail"]["lookup"], s["text"]) for s in lookups] == [
+        ("term", 'The term "unattended"'),
+        ("fields", "The fields of an earlier claim"),
+        ("plan", "The premium plan"),
+        ("claim_rules", "The claim rules"),
+        ("reference_search", 'Reference data on "lisbon strike"'),
+        ("document_search", 'The documents on "wild animal"'),
+        ("section", "Policy wording 3. Trip Delay"),
+    ]
+    files = [[f["file"] for f in s["detail"]["files"]] for s in lookups]
+    assert files == [
+        ["glossary.yaml"],
+        ["data_dictionary.yaml"],
+        ["plans.yaml"],
+        ["claim_rules.yaml"],
+        ["reference_data.yaml"],
+        ["claims_manual.md"],
+        ["policy_wording.md"],
+    ]
+    for lookup in lookups:
+        for found in lookup["detail"]["files"]:
+            assert set(found["source"]) == {"system", "owner", "reviewed"}
+    assert '"sections": [5]' in lookups[0]["detail"]["answer"]
+    assert kinds("CLM-1001", "tool_result")[-1].startswith("record_decision:")
 
 
 def test_a_decision_section_14_refuses_goes_back_to_the_model():
     work("CLM-1001", stub(decision("approve", 420), *approval(420, "3")))
-    refused = kinds("CLM-1001", "tool_result")[0]
-    assert "Refused (422): Claims manual section 14" in refused
-    assert "the calculation for this attempt" in refused
+    refused = refusals("CLM-1001")[0]
+    assert "record_decision: Refused (422): Claims manual section 14" in refused["text"]
+    assert "the calculation for this attempt" in refused["text"]
+    assert refused["detail"] == {"by": "the app"}
     recorded = claim("CLM-1001")["decision"]
     assert recorded["decided_by"] == "UnderCover Agent, version 1"
     assert recorded["calculation"][0]["step"] == "Hospital bill"
@@ -373,7 +422,7 @@ def test_an_approval_at_0_goes_back_to_the_model_and_ends_decided():
         "CLM-1024",
         stub(decision("approve", 0), decision("refer", 0, "3")),
     )
-    assert "decline or refer" in kinds("CLM-1024", "tool_result")[0]
+    assert "decline or refer" in kinds("CLM-1024", "refusal")[0]
     result = claim("CLM-1024")
     assert result["status"] == "decided"
     assert result["decision"]["decision"] == "refer"

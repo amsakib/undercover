@@ -72,8 +72,14 @@ def start_claim(claim_id: str, thread_id: str) -> dict[str, Any]:
     return request("POST", f"/claims/{claim_id}/start", json={"thread_id": thread_id})
 
 
-def record_step(claim_id: str, kind: str, text: str) -> None:
-    request("POST", f"/claims/{claim_id}/steps", json={"kind": kind, "text": text})
+def record_step(
+    claim_id: str, kind: str, text: str, detail: dict[str, Any] | None
+) -> None:
+    request(
+        "POST",
+        f"/claims/{claim_id}/steps",
+        json={"kind": kind, "text": text, "detail": detail},
+    )
 
 
 def record_model_call(claim_id: str, call: dict[str, Any]) -> None:

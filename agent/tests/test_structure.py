@@ -46,7 +46,7 @@ def test_modules_depend_in_one_direction():
         "direct.py": {"api", "mcp_calls"},
         "memory.py": set(),
         "tools.py": {"api", "direct", "gateway", "mcp_calls", "memory"},
-        "steps.py": set(),
+        "steps.py": {"tools"},
         "graph.py": {"api", "check", "connections", "mcp_calls", "memory", "tools"},
         "harness.py": {"api", "connections", "graph", "steps", "tools"},
         "dispatcher.py": {"api", "harness"},

@@ -85,19 +85,54 @@ export interface Policy {
   travelers: string[];
 }
 
-export interface Step {
+export interface ContextFile {
+  file: string;
+  source: { system: string; owner: string; reviewed: string };
+}
+
+/** A lookup in the context layer: what was looked up and the files it came
+ * from. */
+export interface Lookup {
+  lookup:
+    | "term"
+    | "plan"
+    | "claim_rules"
+    | "fields"
+    | "reference_search"
+    | "document_search"
+    | "section";
+  subject: string;
+  files: ContextFile[];
+  tool: string;
+  answer: string;
+}
+
+export interface MemorySearch {
+  memory: "search";
+  query: string;
+  memories: string[];
+}
+
+interface StepBase {
   step_id: number;
-  kind:
-    | "check"
-    | "tool_call"
-    | "tool_result"
-    | "message"
-    | "read"
-    | "memory_save"
-    | "error";
   text: string;
   at: string;
 }
+
+export type Step =
+  | (StepBase & { kind: "lookup"; detail: Lookup })
+  | (StepBase & { kind: "memory_search"; detail: MemorySearch })
+  | (StepBase & { kind: "refusal"; detail: { by: string } })
+  | (StepBase & {
+      kind:
+        | "check"
+        | "tool_call"
+        | "tool_result"
+        | "message"
+        | "memory_save"
+        | "error";
+      detail: null;
+    });
 
 export interface Handler {
   handler_id: string;

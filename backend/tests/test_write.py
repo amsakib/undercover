@@ -170,11 +170,46 @@ def test_sign_off_needs_awaiting_signoff(client):
 def test_steps_in_order(client):
     for i in range(3):
         client.post(
-            "/api/claims/CLM-1001/steps", json={"kind": "message", "text": str(i)}
+            "/api/claims/CLM-1001/steps",
+            json={"kind": "message", "text": str(i), "detail": None},
         )
     steps = client.get("/api/claims/CLM-1001/steps").json()
     assert [s["text"] for s in steps] == ["0", "1", "2"]
+    assert [s["detail"] for s in steps] == [None, None, None]
     assert client.get("/api/claims/CLM-0000/steps").status_code == 404
+
+
+LOOKUP = {
+    "lookup": "term",
+    "subject": 'The term "unattended"',
+    "files": [
+        {
+            "file": "glossary.yaml",
+            "source": {"system": "Wording", "owner": "Legal", "reviewed": "2026-09-01"},
+        }
+    ],
+}
+
+
+@pytest.mark.parametrize(
+    ("kind", "detail"),
+    [
+        ("lookup", LOOKUP),
+        ("memory_search", {"memory": "search", "query": "delays", "memories": []}),
+        ("memory_save", None),
+        ("refusal", {"by": "the Gateway"}),
+    ],
+)
+def test_a_step_keeps_its_kind_and_detail(client, kind, detail):
+    step = {"kind": kind, "text": "What happened.", "detail": detail}
+    client.post("/api/claims/CLM-1001/steps", json=step)
+    found = client.get("/api/claims/CLM-1001/steps").json()[0]
+    assert {k: found[k] for k in step} == step
+
+
+def test_a_read_step_is_now_a_lookup(client):
+    step = {"kind": "read", "text": "Claims manual 9.", "detail": None}
+    assert client.post("/api/claims/CLM-1001/steps", json=step).status_code == 422
 
 
 def test_every_operation_is_named_documented_and_has_no_optional_inputs(client):

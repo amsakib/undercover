@@ -116,8 +116,8 @@ def stream(
         durability="sync",
     ):
         for node, written in update.items():
-            for kind, text in node_steps(node, written):
-                api.record_step(claim_id, kind, text)
+            for kind, text, detail in node_steps(node, written, context.route):
+                api.record_step(claim_id, kind, text, detail)
 
 
 def outcome(claim: dict[str, Any]) -> str:

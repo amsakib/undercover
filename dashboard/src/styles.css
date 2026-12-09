@@ -315,6 +315,43 @@ dd {
   font-weight: 600;
 }
 
+.step-lookup summary {
+  cursor: pointer;
+  margin-top: 0.15rem;
+}
+
+.step-refusal {
+  background: var(--removed);
+  border-radius: 8px;
+  padding: 0.5rem 0.75rem;
+}
+
+.step-refusal .step-meta,
+.step-refusal p {
+  color: var(--danger-text);
+}
+
+.step-memory_save .saved {
+  white-space: pre-wrap;
+}
+
+.memories {
+  margin: 0.25rem 0 0;
+  padding-left: 1.25rem;
+}
+
+.context-file + .context-file {
+  margin-top: 1rem;
+}
+
+.context-file h3 {
+  margin: 0;
+}
+
+.context-file p {
+  margin: 0.15rem 0 0.35rem;
+}
+
 .run-totals {
   display: flex;
   flex-wrap: wrap;

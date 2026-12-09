@@ -102,38 +102,154 @@ it("says when there is no such claim", async () => {
   expect(await screen.findByText("There is no claim CLM-0000.")).toBeDefined();
 });
 
-function step(step_id: number, kind: Step["kind"], text: string): Step {
-  return { step_id, kind, text, at: "2026-11-26T10:00:00+00:00" };
+function step(
+  step_id: number,
+  kind: Extract<Step, { detail: null }>["kind"],
+  text: string,
+): Step {
+  return { step_id, kind, text, detail: null, at: "2026-11-26T10:00:00+00:00" };
 }
 
-it("lists the sections the agent read", async () => {
+const MANUAL = {
+  system: "The claims manual, version 2026.2",
+  owner: "Claims operations",
+  reviewed: "2026-10-01",
+};
+
+function lookup(step_id: number, text: string, files: string[]): Step {
+  return {
+    step_id,
+    kind: "lookup",
+    text,
+    detail: {
+      lookup: "section",
+      subject: text,
+      files: files.map((file) => ({ file, source: MANUAL })),
+      tool: "read_section",
+      answer: "{}",
+    },
+    at: "2026-11-26T10:00:00+00:00",
+  };
+}
+
+it("lists what the agent looked up once each, by file with its source", async () => {
   mockApi(
     routes(CLAIM, [
       step(1, "tool_call", 'read_section {"document": "claims_manual"}'),
-      step(2, "read", "Claims manual 9. Repeat claims"),
-      step(3, "read", "Policy wording 3. Trip Delay"),
-      step(4, "read", "Claims manual 9. Repeat claims"),
+      lookup(2, "Claims manual 9. Repeat claims", ["claims_manual.md"]),
+      lookup(3, 'The term "unattended"', ["glossary.yaml"]),
+      lookup(4, "Claims manual 9. Repeat claims", ["claims_manual.md"]),
+      lookup(5, 'The documents on "strike"', [
+        "claims_manual.md",
+        "policy_wording.md",
+      ]),
     ]),
   );
   render(<ClaimPage claimId="CLM-1001" />);
   const panel = (
-    await screen.findByRole("heading", { name: "What the agent read" })
+    await screen.findByRole("heading", { name: "Context used" })
   ).closest("section");
-  const items = within(panel ?? document.body).getAllByRole("listitem");
-  expect(items.map((li) => li.textContent)).toEqual([
-    "Claims manual 9. Repeat claims",
-    "Policy wording 3. Trip Delay",
+  const files = within(panel ?? document.body).getAllByRole("heading", {
+    level: 3,
+  });
+  expect(files.map((h) => h.textContent)).toEqual([
+    "claims_manual.md",
+    "glossary.yaml",
+    "policy_wording.md",
   ]);
+  const manual = within(panel ?? document.body).getByRole("region", {
+    name: "claims_manual.md",
+  });
+  expect(
+    within(manual)
+      .getAllByRole("listitem")
+      .map((li) => li.textContent),
+  ).toEqual(["Claims manual 9. Repeat claims", 'The documents on "strike"']);
+  expect(
+    within(manual).getByText(
+      /The claims manual, version 2026.2 · Claims operations/,
+    ),
+  ).toBeDefined();
+  expect(within(manual).getByText("2026-10-01")).toBeDefined();
 });
 
-it("says when the agent has read nothing yet", async () => {
+it("says when the agent has looked nothing up yet", async () => {
   mockApi(routes(CLAIM));
   render(<ClaimPage claimId="CLM-1001" />);
   expect(
     await screen.findByText(
-      "The agent has not read the wording or the manual yet.",
+      "The agent has not looked anything up in the context layer yet.",
     ),
   ).toBeDefined();
+});
+
+it("shows the whole decision record with its calculation line by line", async () => {
+  mockApi(
+    routes({
+      ...CLAIM,
+      status: "decided",
+      decision: {
+        decision: "approve",
+        payout: 370,
+        reason: "The delay is covered, less the deductible.",
+        section: "Section 3. Trip Delay",
+        decided_at: "2026-11-26T10:00:00+00:00",
+        calculation: [
+          { step: "Airport hotel, one night", amount: 245 },
+          { step: "Dinner and breakfast", amount: 95 },
+          { step: "Taxis", amount: 80 },
+          { step: "Less the deductible", amount: -50 },
+        ],
+        decided_by: "UnderCover Agent, version 1",
+        manual_version: "2026.2",
+        signed_off_by: null,
+        signed_off_at: null,
+        hold_reason: null,
+      },
+    }),
+  );
+  render(<ClaimPage claimId="CLM-1001" />);
+  const table = await screen.findByRole("table", { name: "Calculation" });
+  const rows = within(table)
+    .getAllByRole("row")
+    .map((row) => row.textContent);
+  expect(rows).toEqual([
+    "Airport hotel, one night$245.00",
+    "Dinner and breakfast$95.00",
+    "Taxis$80.00",
+    "Less the deductible-$50.00",
+    "Payout$370.00",
+  ]);
+  expect(
+    screen.getByText(
+      /^Decided by UnderCover Agent, version 1 on Nov 26, 2026, .*, under claims manual version 2026.2$/,
+    ),
+  ).toBeDefined();
+});
+
+it("shows no calculation for a decline", async () => {
+  mockApi(
+    routes({
+      ...CLAIM,
+      status: "decided",
+      decision: {
+        decision: "decline",
+        payout: 0,
+        reason: "Not covered.",
+        section: "Section 3. Trip Delay",
+        decided_at: "2026-11-26T10:00:00+00:00",
+        calculation: [],
+        decided_by: "UnderCover Agent, version 1",
+        manual_version: "2026.2",
+        signed_off_by: null,
+        signed_off_at: null,
+        hold_reason: null,
+      },
+    }),
+  );
+  render(<ClaimPage claimId="CLM-1001" />);
+  expect(await screen.findByText("Not covered.")).toBeDefined();
+  expect(screen.queryByRole("table", { name: "Calculation" })).toBeNull();
 });
 
 it("shows a claim left for a handler and its problems", async () => {
@@ -182,6 +298,7 @@ it("shows the security check first and its referral's reason", async () => {
           step_id: 1,
           kind: "check",
           text: `Instructions found. ${reason}`,
+          detail: null,
           at: "2026-11-26T10:00:00+00:00",
         },
       ],

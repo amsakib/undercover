@@ -1,16 +1,25 @@
 """The bodies the API accepts."""
 
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field
 
 
 class Step(BaseModel):
     kind: Literal[
-        "check", "tool_call", "tool_result", "message", "read", "memory_save", "error"
+        "check",
+        "tool_call",
+        "tool_result",
+        "message",
+        "lookup",
+        "memory_search",
+        "memory_save",
+        "refusal",
+        "error",
     ]
     text: str
+    detail: dict[str, Any] | None
 
 
 class ClaimStart(BaseModel):

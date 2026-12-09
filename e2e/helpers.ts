@@ -76,7 +76,7 @@ export async function decide(
     data: { thread_id: `${claimId}-e2e` },
   });
   await request.post(`/api/claims/${claimId}/steps`, {
-    data: { kind: "message", text: `Working on ${claimId}.` },
+    data: { kind: "message", text: `Working on ${claimId}.`, detail: null },
   });
   if (decision === "approve") await calculate(request, claimId, payout);
   const response = await request.post(`/api/claims/${claimId}/decision`, {

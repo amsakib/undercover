@@ -89,6 +89,7 @@ steps = Table(
     Column("claim_id", Text),
     Column("kind", Text),
     Column("text", Text),
+    Column("detail", JSON),
     Column("at", Text),
 )
 documents = Table(

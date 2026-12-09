@@ -1,69 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { Activity } from "./Activity";
 import { api, POLL_MS, type Claim, type Policy, type Step } from "./api";
+import { ContextUsed } from "./ContextUsed";
+import { DecisionPanel } from "./DecisionPanel";
 import { PageHeader } from "./PageHeader";
-import { ClaimBadge, DecisionBadge } from "./StatusBadge";
-import { dateTime, label, money } from "./format";
+import { ClaimBadge } from "./StatusBadge";
+import { label, money } from "./format";
 import { SignOff } from "./SignOff";
-
-function DecisionPanel({ claim }: Readonly<{ claim: Claim }>) {
-  const { decision, payment } = claim;
-  if (!decision) {
-    return (
-      <section className="panel">
-        <h2>Decision</h2>
-        <p className="muted">The agent has not decided this claim yet.</p>
-      </section>
-    );
-  }
-  return (
-    <section className="panel">
-      <div className="panel-head">
-        <h2>Decision</h2>
-        <DecisionBadge decision={decision.decision} />
-      </div>
-      <p className="payout mono">{money(decision.payout)}</p>
-      <p>{decision.reason}</p>
-      <p className="muted">Relied on: {decision.section}</p>
-      {decision.signed_off_by && decision.signed_off_at && (
-        <p className="muted">
-          Signed off by {decision.signed_off_by} on{" "}
-          {dateTime(decision.signed_off_at)}
-        </p>
-      )}
-      {payment ? (
-        <p className="muted">
-          Paid {money(payment.amount)} by {payment.paid_by} on{" "}
-          {dateTime(payment.paid_at)}
-        </p>
-      ) : (
-        decision.decision === "approve" && <p className="muted">Not paid yet</p>
-      )}
-    </section>
-  );
-}
-
-function ReadPanel({ steps }: Readonly<{ steps: Step[] }>) {
-  const reads = [
-    ...new Set(steps.filter((s) => s.kind === "read").map((s) => s.text)),
-  ];
-  return (
-    <section className="panel">
-      <h2>What the agent read</h2>
-      {reads.length === 0 ? (
-        <p className="muted">
-          The agent has not read the wording or the manual yet.
-        </p>
-      ) : (
-        <ul className="reads">
-          {reads.map((text) => (
-            <li key={text}>{text}</li>
-          ))}
-        </ul>
-      )}
-    </section>
-  );
-}
 
 function PolicyPanel({ policy }: Readonly<{ policy: Policy }>) {
   return (
@@ -135,7 +78,8 @@ function ClaimPanel({ claim }: Readonly<{ claim: Claim }>) {
   );
 }
 
-const PURPOSE = "The claim, what the agent read and did, and its decision.";
+const PURPOSE =
+  "The claim, what the agent looked up and did, and its decision.";
 
 export function ClaimPage({ claimId }: Readonly<{ claimId: string }>) {
   const [claim, setClaim] = useState<Claim | null>(null);
@@ -227,7 +171,7 @@ export function ClaimPage({ claimId }: Readonly<{ claimId: string }>) {
         </div>
         <div className="column">
           {policy && <PolicyPanel policy={policy} />}
-          <ReadPanel steps={steps} />
+          <ContextUsed steps={steps} />
           <Activity steps={steps} working={claim.status === "in_progress"} />
         </div>
       </div>
