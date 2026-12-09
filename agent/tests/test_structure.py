@@ -24,7 +24,7 @@ def imports(path):
     }
 
 
-CLIENTS = {"api.py", "improver_api.py"}
+CLIENTS = {"api.py", "improver_api.py", "mcp_calls.py", "gateway.py"}
 
 
 def test_only_the_clients_talk_to_the_backend():
@@ -41,8 +41,13 @@ def test_modules_depend_in_one_direction():
         "api.py": set(),
         "connections.py": set(),
         "check.py": {"connections"},
-        "tools.py": {"api"},
-        "harness.py": {"api", "check", "connections", "tools"},
+        "mcp_calls.py": {"api"},
+        "gateway.py": {"connections", "mcp_calls"},
+        "direct.py": {"api", "mcp_calls"},
+        "tools.py": {"api", "direct", "gateway", "mcp_calls"},
+        "steps.py": set(),
+        "graph.py": {"api", "check", "connections", "mcp_calls", "tools"},
+        "harness.py": {"api", "connections", "graph", "steps", "tools"},
         "dispatcher.py": {"api", "harness"},
         "__main__.py": {"api", "harness"},
         "improver_api.py": {"api"},

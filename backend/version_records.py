@@ -49,10 +49,11 @@ def version_row(conn: Connection, version: int) -> dict[str, Any]:
     return row_of(conn, versions, version)
 
 
-def for_agent(conn: Connection, version: int) -> dict[str, str]:
-    """What the claim agent works from in a version, and nothing else."""
+def for_agent(conn: Connection, version: int) -> dict[str, Any]:
+    """What the claim agent works from in a version, and nothing else, with the
+    version's number."""
     row = version_row(conn, version)
-    return {k: row[k] for k in AGENT_FIELDS}
+    return {"version": version} | {k: row[k] for k in AGENT_FIELDS}
 
 
 def all_rows(conn: Connection, table: Table) -> list[dict[str, Any]]:

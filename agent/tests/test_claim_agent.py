@@ -10,6 +10,7 @@ from langchain_core.rate_limiters import InMemoryRateLimiter
 from langchain_core.runnables import RunnableLambda
 
 from agent import connections, harness
+from agent.graph import claim_graph
 from agent.tests.stubs import (
     StubModel,
     call,
@@ -20,6 +21,7 @@ from agent.tests.stubs import (
     stub,
     work,
 )
+from agent.tools import CLAIM_TOOLS
 
 ROOT = Path(__file__).parent.parent.parent
 
@@ -48,7 +50,7 @@ def test_approve_over_limit_waits_for_sign_off():
     result = claim("CLM-1001")
     assert result["status"] == "awaiting_signoff"
     assert result["payment"] is None
-    graph = harness.claim_graph(stub(), "")
+    graph = claim_graph(stub(), "")
     state = graph.get_state(harness.thread_config(result["thread_id"]))
     assert state.next == ("sign_off",)
     assert state.interrupts[0].value == {"claim_id": "CLM-1001", "payout": 1250}
@@ -100,9 +102,9 @@ def test_the_claim_agent_acts_only_on_its_own_claim():
 
 
 def test_the_claim_agent_cannot_pay():
-    names = [t.name for t in harness.CLAIM_TOOLS]
+    names = [t.name for t in CLAIM_TOOLS]
     assert "pay_claim" not in names
-    assert "work_out_payout" in names
+    assert "calculate_payout" in names
 
 
 def test_sections_read_are_recorded_and_refusals_reach_the_model():
@@ -174,9 +176,15 @@ def test_rate_limiter_is_shared(monkeypatch):
 
 
 def test_the_harness_reaches_outside_services_only_through_connections():
-    text = (ROOT / "agent" / "harness.py").read_text()
-    for name in ("ChatOpenAI", "ConnectionPool", "CallbackHandler", "PostgresSaver"):
-        assert name not in text
+    for module in ("harness.py", "graph.py"):
+        text = (ROOT / "agent" / module).read_text()
+        for name in (
+            "ChatOpenAI",
+            "ConnectionPool",
+            "CallbackHandler",
+            "PostgresSaver",
+        ):
+            assert name not in text
 
 
 def test_work_claim_reports_the_decision():
@@ -294,13 +302,13 @@ def test_payout_tool_returns_the_backends_calculation():
         "CLM-1001",
         stub(
             call(
-                "work_out_payout",
+                "calculate_payout",
                 {"benefit": "trip_delay", "lines": lines, "paid_by_others": 0},
             ),
             decision("approve", 120),
         ),
     )
-    result = [t for t in kinds("CLM-1001", "tool_result") if "work_out_payout" in t]
+    result = [t for t in kinds("CLM-1001", "tool_result") if "calculate_payout" in t]
     assert '"payout": 120.0' in result[0]
     assert '"needs_sign_off": false' in result[0]
 

@@ -1,69 +1,30 @@
 """The harness: runs the claim agent, saves its progress, and recovers when it stops.
 
-The claim agent is a LangGraph graph that first has the claim checked for hidden
-instructions, then decides it and pays an approval up to the limit. A payout
-over the limit waits for a handler's sign-off, which pays it; the thread then
-finishes without paying. Its progress is
-saved after every step, so a claim that is stopped partway, or signed off while
-the agent was away, carries on from where it got to. `work` is the one way in:
-the dispatcher, the command line and the agent's service all call it.
+The claim agent's graph is in `graph.py`. Its progress is saved after every
+step, so a claim that is stopped partway, or signed off while the agent was
+away, carries on from where it got to. `work` is the one way in: the
+dispatcher, the command line and the agent's service all call it.
 """
 
 import contextvars
-import json
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Annotated, Any, TypedDict
+from typing import Any
 from uuid import uuid4
 
-from langchain_core.exceptions import ModelError, ModelRateLimitError, ModelTimeoutError
+from langchain_core.exceptions import ModelRateLimitError, ModelTimeoutError
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import (
-    AIMessage,
-    AnyMessage,
-    BaseMessage,
-    HumanMessage,
-    SystemMessage,
-    ToolMessage,
-)
 from langchain_core.runnables import RunnableConfig
-from langgraph.graph import END, START, StateGraph
-from langgraph.graph.message import add_messages
-from langgraph.graph.state import CompiledStateGraph
-from langgraph.prebuilt import ToolNode
-from langgraph.runtime import Runtime
-from langgraph.types import Command, RetryPolicy, interrupt
+from langgraph.types import Command
 
-from agent import api, check, connections
-from agent.tools import CLAIM_TOOLS, ClaimContext
+from agent import api, connections, tools
+from agent.graph import ClaimGraph, claim_graph, first_input
+from agent.steps import node_steps
+from agent.tools import ClaimContext
 
-MAX_MODEL_CALLS = 30
-RETRIES = 2
-RETRY_DELAY = 2.0
-RATE_LIMIT_RETRIES = 4
-RATE_LIMIT_DELAY = 10.0
-MAX_DELAY = 60.0
-STEP_TEXT_LIMIT = 1000
 REASON_LIMIT = 200
 PASSED_ON = (ModelRateLimitError, ModelTimeoutError)
-
-ClaimGraph = CompiledStateGraph[Any, ClaimContext, Any, Any]
-
-
-class ModelCallLimitExceeded(Exception):
-    """A claim agent made more model calls than any claim should need."""
-
-
-class ClaimState(TypedDict):
-    """What the claim agent's graph keeps for one claim."""
-
-    messages: Annotated[list[AnyMessage], add_messages]
-    claim_id: str
-    model_calls: int
-    status: str
-    decision: dict[str, Any]
-    check: str
 
 
 @dataclass(frozen=True)
@@ -74,7 +35,7 @@ class Assignment:
     run_id: int | None
     round_id: int | None
     keep_waiting: bool
-    version: dict[str, str]
+    version: dict[str, Any]
 
     def tags(self) -> list[str]:
         """The run and round to tag the claim's trace with."""
@@ -88,7 +49,7 @@ def current_assignment() -> Assignment:
     return Assignment(None, None, True, api.current_version())
 
 
-def model_settings(version: dict[str, str]) -> dict[str, str]:
+def model_settings(version: dict[str, Any]) -> dict[str, str]:
     """The model and reasoning effort a version actually runs with, as a run
     records them."""
     return connections.model_settings(version["model"], version["reasoning_effort"])
@@ -113,174 +74,10 @@ def clock() -> datetime:
     return datetime.now(UTC)
 
 
-def record_model_call(context: ClaimContext, reply: AIMessage) -> None:
-    """Record one model call's tokens and its cost, with its run."""
-    api.record_model_call(
-        context.claim_id, {"run_id": context.run_id, **connections.usage(reply)}
-    )
-
-
-def rate_limited(error: Exception) -> bool:
-    """Whether the model provider refused a request for its rate limit."""
-    return isinstance(error, ModelRateLimitError)
-
-
-def retryable(error: Exception) -> bool:
-    """Whether another error from the model provider is worth retrying."""
-    if isinstance(error, ModelError):
-        return error.is_retryable and not rate_limited(error)
-    return not isinstance(
-        error, (api.Refused, ModelCallLimitExceeded, check.Unreadable)
-    )
-
-
-def retry_policies() -> list[RetryPolicy]:
-    """Retry the model, rate limits with a longer backoff."""
-    return [
-        RetryPolicy(
-            initial_interval=RATE_LIMIT_DELAY,
-            max_interval=MAX_DELAY,
-            max_attempts=RATE_LIMIT_RETRIES + 1,
-            jitter=False,
-            retry_on=rate_limited,
-        ),
-        RetryPolicy(
-            initial_interval=RETRY_DELAY,
-            max_interval=MAX_DELAY,
-            max_attempts=RETRIES + 1,
-            jitter=False,
-            retry_on=retryable,
-        ),
-    ]
-
-
-def show_refusal(refusal: api.Refused) -> str:
-    """Show the agent why the backend refused a tool call, so it can carry on."""
-    return str(refusal)
-
-
-def check_claim(state: ClaimState, runtime: Runtime[ClaimContext]) -> dict[str, Any]:
-    """Screen the claim before the claim agent's model sees it, recording each
-    attempt's cost; a flagged claim is referred with the check's reason."""
-    context = runtime.context
-    screening = check.screen(
-        api.claim(context.claim_id), lambda reply: record_model_call(context, reply)
-    )
-    found = {"check": check.summary(screening)}
-    if not screening.instructions_found:
-        return found
-    claim = api.record_decision(context.claim_id, check.referral(screening))
-    return found | {"status": claim["status"], "decision": claim["decision"]}
-
-
-def after_check(state: ClaimState) -> str:
-    """Go on to the claim agent, unless the check referred the claim."""
-    return END if state["status"] == "decided" else "agent"
-
-
-def after_agent(state: ClaimState) -> str:
-    """Run the tools the model asked for, or stop when it asks for none."""
-    last = state["messages"][-1]
-    if isinstance(last, AIMessage) and last.tool_calls:
-        return "tools"
-    return END
-
-
-def after_tools(state: ClaimState) -> str:
-    """Pay an approval, after a sign-off when the backend asks for one."""
-    status = state["status"]
-    if status == "awaiting_signoff":
-        return "sign_off"
-    if status == "in_progress" and state["decision"]:
-        return "pay"
-    if status == "decided":
-        return END
-    return "agent"
-
-
-def sign_off(state: ClaimState) -> dict[str, Any]:
-    """Wait for a handler to sign off a payout over the limit; the sign-off pays
-    it."""
-    decision = state["decision"]
-    signed = interrupt({"claim_id": state["claim_id"], "payout": decision["payout"]})
-    return {"status": "decided", "decision": {**decision, **signed}}
-
-
-def pay(state: ClaimState) -> dict[str, Any]:
-    """Pay the approved claim its payout; the backend treats a repeat as done."""
-    claim = api.pay(state["claim_id"], state["decision"]["payout"])
-    return {"status": claim["status"]}
-
-
-def claim_graph(llm: BaseChatModel, instructions: str) -> ClaimGraph:
-    """Build the claim agent's graph on its instructions, saving its progress
-    after every step."""
-    model_with_tools = llm.bind_tools(CLAIM_TOOLS)
-    system = SystemMessage(instructions)
-
-    def agent(state: ClaimState, runtime: Runtime[ClaimContext]) -> dict[str, Any]:
-        """Call the model with the conversation so far, recording its cost."""
-        if state["model_calls"] >= MAX_MODEL_CALLS:
-            raise ModelCallLimitExceeded(f"over {MAX_MODEL_CALLS} model calls")
-        reply = model_with_tools.invoke([system, *state["messages"]])
-        record_model_call(runtime.context, reply)
-        return {"messages": [reply], "model_calls": state["model_calls"] + 1}
-
-    builder = StateGraph(ClaimState, context_schema=ClaimContext)
-    builder.add_node("check", check_claim, retry_policy=retry_policies())
-    builder.add_node("agent", agent, retry_policy=retry_policies())
-    builder.add_node("tools", ToolNode(CLAIM_TOOLS, handle_tool_errors=show_refusal))
-    builder.add_node("sign_off", sign_off)
-    builder.add_node("pay", pay)
-    builder.add_edge(START, "check")
-    builder.add_conditional_edges("check", after_check, ["agent", END])
-    builder.add_conditional_edges("agent", after_agent, ["tools", END])
-    builder.add_conditional_edges(
-        "tools", after_tools, ["agent", "sign_off", "pay", END]
-    )
-    builder.add_edge("sign_off", END)
-    builder.add_edge("pay", END)
-    return builder.compile(checkpointer=connections.checkpointer())
-
-
-def steps(message: BaseMessage) -> list[tuple[str, str]]:
-    """Turn one message from the agent into the steps the dashboard shows."""
-    if isinstance(message, ToolMessage):
-        text = message.text
-        if len(text) > STEP_TEXT_LIMIT:
-            text = text[:STEP_TEXT_LIMIT] + "..."
-        return [("tool_result", f"{message.name}: {text}")]
-    found: list[tuple[str, str]] = []
-    if message.text:
-        found.append(("message", str(message.text)))
-    if isinstance(message, AIMessage):
-        found.extend(
-            ("tool_call", f"{c['name']} {json.dumps(c['args'])}")
-            for c in message.tool_calls
-        )
-    return found
-
-
-def node_steps(node: str, update: Any) -> Iterator[tuple[str, str]]:
-    """The steps one node's update shows on the claim."""
-    if node == "__interrupt__":
-        yield ("message", "Waiting for a handler's sign-off.")
-        return
-    for written in update if isinstance(update, list) else [update]:
-        if node == "check":
-            yield ("check", written["check"])
-        for message in (written or {}).get("messages", []):
-            yield from steps(message)
-    if node == "pay":
-        yield ("message", "Paid the approved payout.")
-    if node == "sign_off":
-        yield ("message", "Signed off and paid by the handler.")
-
-
 def run_graph(
     graph: ClaimGraph,
     assignment: Assignment,
-    claim_id: str,
+    context: ClaimContext,
     thread_id: str,
     inputs: Any,
 ) -> None:
@@ -292,13 +89,12 @@ def run_graph(
     ends the period, and the resume is a period of its own.
     """
     started = clock()
-    context = ClaimContext(claim_id, assignment.run_id)
     config = thread_config(thread_id, tuple(assignment.tags()))
     try:
         contextvars.Context().run(stream, graph, context, config, inputs)
     finally:
         api.record_work_period(
-            claim_id,
+            context.claim_id,
             {
                 "run_id": assignment.run_id,
                 "started_at": started.isoformat(),
@@ -322,18 +118,6 @@ def stream(
         for node, written in update.items():
             for kind, text in node_steps(node, written):
                 api.record_step(claim_id, kind, text)
-
-
-def first_input(claim_id: str) -> ClaimState:
-    """The start of a claim's thread."""
-    return {
-        "messages": [HumanMessage(f"Please decide {claim_id}.")],
-        "claim_id": claim_id,
-        "model_calls": 0,
-        "status": "in_progress",
-        "decision": {},
-        "check": "",
-    }
 
 
 def outcome(claim: dict[str, Any]) -> str:
@@ -432,6 +216,9 @@ def work(
             version["model"], version["reasoning_effort"]
         )
         graph = claim_graph(model, version["instructions"])
+        context = tools.claim_context(
+            claim, assignment.run_id, version["version"], tools.chosen_route()
+        )
         if claim["status"] == "waiting":
             thread_id = new_thread(claim_id)
             api.start_claim(claim_id, thread_id)
@@ -441,7 +228,7 @@ def work(
             if signed(claim) and not graph.get_state(thread_config(thread_id)).next:
                 return
             inputs = carry_on_input(graph, claim)
-        run_graph(graph, assignment, claim_id, thread_id, inputs)
+        run_graph(graph, assignment, context, thread_id, inputs)
         waiting = graph.get_state(thread_config(thread_id)).interrupts
         if not assignment.keep_waiting and waiting:
             connections.checkpointer().delete_thread(thread_id)

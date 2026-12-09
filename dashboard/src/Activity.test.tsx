@@ -6,7 +6,7 @@ import {
   screen,
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import type { Claim, Step } from "./api";
+import type { Claim, Decision, Step } from "./api";
 import { ClaimPage } from "./ClaimPage";
 import { CLAIM, DANA, MARCUS, mockApi, POLICY, renderAs } from "./testApi";
 
@@ -37,18 +37,21 @@ const STEPS: Step[] = [
   },
 ];
 
+const APPROVAL: Decision = {
+  decision: "approve",
+  payout: 1250,
+  reasons: "Covered.",
+  policy_section: "Section 5. Baggage and Personal Effects",
+  decided_at: "2026-11-26T10:00:00+00:00",
+  signed_off_by: null,
+  signed_off_at: null,
+  hold_reason: null,
+};
+
 const OVER_LIMIT: Claim = {
   ...CLAIM,
   status: "awaiting_signoff",
-  decision: {
-    decision: "approve",
-    payout: 1250,
-    reasons: "Covered.",
-    policy_section: "Section 5. Baggage and Personal Effects",
-    decided_at: "2026-11-26T10:00:00+00:00",
-    signed_off_by: null,
-    signed_off_at: null,
-  },
+  decision: APPROVAL,
 };
 
 it("shows the agent's steps in order", async () => {
@@ -136,6 +139,42 @@ it("lets Dana sign off a payout over the limit, which pays it", async () => {
   expect(screen.queryByText("Sign-off needed")).toBeNull();
   const post = fetchMock.mock.calls.find(([, init]) => init?.method === "POST");
   expect(post?.[1]?.body).toBe("{}");
+});
+
+it("says the approval limit asked for the sign-off", async () => {
+  mockApi({
+    "GET /api/claims/CLM-1001": OVER_LIMIT,
+    "GET /api/policies/POL-2001": POLICY,
+    "GET /api/claims/CLM-1001/steps": [],
+  });
+  renderAs(DANA, <ClaimPage claimId="CLM-1001" />);
+  expect(
+    await screen.findByText(/which is over the limit it may pay alone/),
+  ).toBeDefined();
+  expect(screen.queryByText(/the Gateway refused/)).toBeNull();
+});
+
+it("says when the Gateway refused the payment", async () => {
+  const held: Claim = {
+    ...OVER_LIMIT,
+    decision: {
+      ...APPROVAL,
+      payout: 1500,
+      hold_reason: "Refused by the Gateway: Tool Execution Denied",
+    },
+  };
+  mockApi({
+    "GET /api/claims/CLM-1001": held,
+    "GET /api/policies/POL-2001": POLICY,
+    "GET /api/claims/CLM-1001/steps": [],
+  });
+  renderAs(DANA, <ClaimPage claimId="CLM-1001" />);
+  expect(
+    await screen.findByText(
+      /the Gateway refused the payment: Refused by the Gateway: Tool Execution Denied\./,
+    ),
+  ).toBeDefined();
+  expect(screen.queryByText(/over the limit it may pay alone/)).toBeNull();
 });
 
 it("tells Marcus why he can't sign off, with the button disabled", async () => {

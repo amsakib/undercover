@@ -26,6 +26,10 @@ class Decision(BaseModel):
     policy_section: str
 
 
+class Hold(BaseModel):
+    reason: str = Field(min_length=1)
+
+
 class Payment(BaseModel):
     amount: float = Field(gt=0)
 

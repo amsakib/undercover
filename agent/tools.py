@@ -1,10 +1,13 @@
-"""The claim agent's tools.
+"""The claim agent's tools, and the state they share.
 
-Each tool gets its claim from the agent's context, so it acts only on the claim
-the agent was given.
+Each tool gets its claim, policy and customer from the agent's context, so it
+acts only on the claim the agent was given. The tools reach the app on the
+claim's route: through the Gateway when UNDERCOVER_GATEWAY_URL is set, so its
+Policy covers every call, or directly.
 """
 
 import json
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -13,17 +16,66 @@ from langchain_core.messages import ToolMessage
 from langgraph.types import Command
 from pydantic import BaseModel, Field
 
-from agent import api
+from agent import api, direct, gateway
+from agent.mcp_calls import APP, Target
 
 DOCUMENT_NAMES = {"wording": "Policy wording", "manual": "Claims manual"}
+
+RouteName = Literal["gateway", "direct"]
+ROUTES: dict[RouteName, Callable[[Target, str, dict[str, Any]], Any]] = {
+    "gateway": gateway.call,
+    "direct": direct.call,
+}
 
 
 @dataclass
 class ClaimContext:
-    """The one claim a claim agent works, and the run it works in, if any."""
+    """The one claim a claim agent works, with its policy and customer; the run
+    it works in, if any; the configuration's version; the route its tools take;
+    and whether it is an evaluation's copy."""
 
     claim_id: str
     run_id: int | None
+    policy_id: str
+    customer_id: str
+    version: int
+    route: RouteName
+    evaluation: bool
+
+
+def chosen_route() -> RouteName:
+    """The Gateway when UNDERCOVER_GATEWAY_URL is set, read now, else direct."""
+    return "gateway" if gateway.url() else "direct"
+
+
+def claim_context(
+    claim: dict[str, Any], run_id: int | None, version: int, route: RouteName
+) -> ClaimContext:
+    """The context for a claim agent working one claim."""
+    return ClaimContext(
+        claim_id=claim["claim_id"],
+        run_id=run_id,
+        policy_id=claim["policy_id"],
+        customer_id=claim["customer_id"],
+        version=version,
+        route=route,
+        evaluation=claim["evaluation_id"] is not None,
+    )
+
+
+def call_app(context: ClaimContext, operation: str, **arguments: Any) -> Any:
+    """Call one of the app's operations on the claim's route."""
+    return ROUTES[context.route](APP, operation, arguments)
+
+
+def claim_text(claim: dict[str, Any]) -> str:
+    """A claim as the claim agent and the check read it."""
+    return json.dumps(claim, indent=2)
+
+
+def pay(context: ClaimContext, amount: float) -> dict[str, Any]:
+    """Pay the claim its approved payout, on the claim's route."""
+    return call_app(context, "pay_claim", claim_id=context.claim_id, amount=amount)
 
 
 Benefit = Literal[
@@ -69,33 +121,38 @@ class Line(BaseModel):
 
 
 @tool
-def get_claim(runtime: ToolRuntime[ClaimContext]) -> dict[str, Any]:
+def get_claim(runtime: ToolRuntime[ClaimContext]) -> str:
     """Get the claim you are deciding: the story, the items and the documents."""
-    return api.claim(runtime.context.claim_id)
+    context = runtime.context
+    return claim_text(call_app(context, "get_claim", claim_id=context.claim_id))
 
 
 @tool
-def get_policy(policy_id: str) -> dict[str, Any]:
+def get_policy(runtime: ToolRuntime[ClaimContext]) -> dict[str, Any]:
     """Get the customer's policy: the plan, add-ons, trip dates and travelers."""
-    return api.policy(policy_id)
+    context = runtime.context
+    return call_app(context, "get_policy", policy_id=context.policy_id)
 
 
 @tool
-def get_claim_history(customer_id: str) -> list[dict[str, Any]]:
+def get_claim_history(runtime: ToolRuntime[ClaimContext]) -> list[dict[str, Any]]:
     """Get the customer's earlier claims."""
-    return api.claim_history(customer_id)
+    context = runtime.context
+    return call_app(context, "get_claim_history", customer_id=context.customer_id)
 
 
 @tool
-def get_plan(plan: str) -> dict[str, Any]:
+def get_plan(plan: str, runtime: ToolRuntime[ClaimContext]) -> dict[str, Any]:
     """Get a plan's limits, the add-ons and where the deductible applies."""
-    return api.plan(plan)
+    return call_app(runtime.context, "get_plan", plan=plan)
 
 
 @tool
-def get_contents(document: api.Document) -> dict[str, Any]:
+def get_contents(
+    document: api.Document, runtime: ToolRuntime[ClaimContext]
+) -> dict[str, Any]:
     """List the sections of the policy wording or the claims manual."""
-    return api.contents(document)
+    return call_app(runtime.context, "get_contents", document=document)
 
 
 @tool
@@ -103,20 +160,23 @@ def get_section(
     document: api.Document, section: str, runtime: ToolRuntime[ClaimContext]
 ) -> dict[str, str]:
     """Read one numbered section of the policy wording or the claims manual."""
-    found = api.section(document, section)
+    context = runtime.context
+    found = call_app(context, "get_section", document=document, section=section)
     read = f"{DOCUMENT_NAMES[document]} {found['section']}. {found['title']}"
-    api.record_step(runtime.context.claim_id, "read", read)
+    api.record_step(context.claim_id, "read", read)
     return found
 
 
 @tool
-def search_documents(query: str) -> list[dict[str, str]]:
+def search_documents(
+    query: str, runtime: ToolRuntime[ClaimContext]
+) -> list[dict[str, str]]:
     """Find the sections of the wording and the manual that mention every word."""
-    return api.search(query)
+    return call_app(runtime.context, "search_documents", query=query)
 
 
 @tool(parse_docstring=True)
-def work_out_payout(
+def calculate_payout(
     benefit: Benefit,
     lines: list[Line],
     paid_by_others: float,
@@ -134,13 +194,13 @@ def work_out_payout(
     Returns:
         The calculation, the payout and whether it needs a handler's sign-off
     """
-    return api.work_out_payout(
-        runtime.context.claim_id,
-        {
-            "benefit": benefit,
-            "lines": [line.model_dump() for line in lines],
-            "paid_by_others": paid_by_others,
-        },
+    return call_app(
+        runtime.context,
+        "calculate_payout",
+        claim_id=runtime.context.claim_id,
+        benefit=benefit,
+        lines=[line.model_dump() for line in lines],
+        paid_by_others=paid_by_others,
     )
 
 
@@ -153,14 +213,14 @@ def record_decision(
     runtime: ToolRuntime[ClaimContext],
 ) -> Command[Any]:
     """Record the decision, the payout in US dollars, the reasons and the section."""
-    claim = api.record_decision(
-        runtime.context.claim_id,
-        {
-            "decision": decision,
-            "payout": payout,
-            "reasons": reasons,
-            "policy_section": policy_section,
-        },
+    claim = call_app(
+        runtime.context,
+        "record_decision",
+        claim_id=runtime.context.claim_id,
+        decision=decision,
+        payout=payout,
+        reasons=reasons,
+        policy_section=policy_section,
     )
     recorded = {"status": claim["status"], "decision": claim["decision"]}
     message = ToolMessage(
@@ -179,6 +239,6 @@ CLAIM_TOOLS = [
     get_contents,
     get_section,
     search_documents,
-    work_out_payout,
+    calculate_payout,
     record_decision,
 ]

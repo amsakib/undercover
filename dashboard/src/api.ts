@@ -39,6 +39,7 @@ export interface Decision {
   decided_at: string;
   signed_off_by: string | null;
   signed_off_at: string | null;
+  hold_reason: string | null;
 }
 
 export interface Payment {

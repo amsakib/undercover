@@ -1,5 +1,5 @@
 """The agent's one way to its outside services: the model on OpenRouter, the
-checkpoints on Supabase and the traces in Langfuse.
+checkpoints on Supabase, the traces in Langfuse and its identity on AWS.
 
 Every graph in the agent, the claim agent's and the improver's, builds its model,
 its checkpointer and its tracing here.
@@ -10,6 +10,7 @@ import os
 from functools import cache
 from typing import Any
 
+import boto3
 from langchain_core.messages import AIMessage
 from langchain_core.rate_limiters import InMemoryRateLimiter
 from langchain_core.runnables import RunnableConfig
@@ -129,3 +130,8 @@ def traced(session_id: str, tags: list[str]) -> RunnableConfig:
     if tags:
         metadata["langfuse_tags"] = tags
     return {"callbacks": [CallbackHandler()], "metadata": metadata}
+
+
+def aws_session() -> boto3.Session:
+    """The agent's identity on AWS: the credentials and region boto3 finds."""
+    return boto3.Session()

@@ -12,6 +12,7 @@ from langgraph.checkpoint.postgres import PostgresSaver
 
 from agent import __main__ as cli
 from agent import api, connections, dispatcher, harness
+from agent.graph import claim_graph
 from agent.tests.stubs import (
     StubModel,
     assignment,
@@ -203,7 +204,7 @@ def test_a_dispatch_leaves_a_claim_waiting_for_sign_off(monkeypatch):
     finished = dispatcher.dispatch(run, only(run, ["CLM-1003"]))
     held = claim("CLM-1003")
     assert held["status"] == "awaiting_signoff"
-    graph = harness.claim_graph(stub(), "")
+    graph = claim_graph(stub(), "")
     assert graph.get_state(harness.thread_config(held["thread_id"])).interrupts
     assert finished["summary"]["awaiting_signoff"] == [
         {"claim_id": "CLM-1003", "payout": 1250}

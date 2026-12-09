@@ -17,7 +17,7 @@ AGENT_OPERATIONS = (
     "get_contents",
     "get_section",
     "search_documents",
-    "work_out_payout",
+    "calculate_payout",
     "record_decision",
     "pay_claim",
 )

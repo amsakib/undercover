@@ -59,6 +59,7 @@ decisions = Table(
     Column("signed_off_by", Text),
     Column("signed_off_at", Text),
     Column("approval_limit", Float),
+    Column("hold_reason", Text),
 )
 payments = Table(
     "payments",

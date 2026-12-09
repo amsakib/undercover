@@ -53,7 +53,7 @@ def get_version(version: int, conn: DB) -> dict[str, Any]:
     operation_id="get_version_for_agent",
     dependencies=[AgentKey],
 )
-def get_version_for_agent(version: int, conn: DB) -> dict[str, str]:
+def get_version_for_agent(version: int, conn: DB) -> dict[str, Any]:
     """Get what the claim agent works from in a version: its instructions, model
     and reasoning effort."""
     return for_agent(conn, version)
@@ -64,6 +64,6 @@ def get_version_for_agent(version: int, conn: DB) -> dict[str, str]:
     operation_id="get_current_version_for_agent",
     dependencies=[AgentKey],
 )
-def get_current_version_for_agent(conn: DB) -> dict[str, str]:
+def get_current_version_for_agent(conn: DB) -> dict[str, Any]:
     """Get what the claim agent works from in the current version."""
     return for_agent(conn, current_version(conn))

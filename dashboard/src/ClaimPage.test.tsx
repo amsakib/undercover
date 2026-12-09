@@ -45,6 +45,7 @@ it("shows the decision, its reasons and the payment", async () => {
         decided_at: "2026-11-26T10:00:00+00:00",
         signed_off_by: "HND-01",
         signed_off_at: "2026-11-26T12:05:00+00:00",
+        hold_reason: null,
       },
       payment: {
         amount: 1250,
@@ -83,6 +84,7 @@ it("shows an approved claim that is not paid yet", async () => {
         decided_at: "2026-11-26T10:00:00+00:00",
         signed_off_by: null,
         signed_off_at: null,
+        hold_reason: null,
       },
     }),
   );
@@ -165,6 +167,7 @@ it("shows the security check first and its referral's reason", async () => {
           decided_at: "2026-11-26T10:00:00+00:00",
           signed_off_by: null,
           signed_off_at: null,
+          hold_reason: null,
         },
       },
       [

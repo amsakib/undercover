@@ -1,7 +1,8 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from agent import api, connections, harness
+from agent import api, connections, graph
+from agent.tests.standins import stand_in_context_layer, stand_in_gateway
 from agent.tests.stubs import check_with, passes
 from backend import agent_service, auth, judge
 from backend.main import app
@@ -21,17 +22,14 @@ def the_agents_key(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def local_backend(monkeypatch):
-    monkeypatch.setattr(
-        api,
-        "client",
-        TestClient(app, base_url="http://testserver/api", headers=headers()),
-    )
+    client = TestClient(app, base_url="http://testserver/api", headers=headers())
+    monkeypatch.setattr(api, "backend", lambda: client)
 
 
 @pytest.fixture(autouse=True)
 def no_waiting(monkeypatch):
-    monkeypatch.setattr(harness, "RETRY_DELAY", 0.0)
-    monkeypatch.setattr(harness, "RATE_LIMIT_DELAY", 0.0)
+    monkeypatch.setattr(graph, "RETRY_DELAY", 0.0)
+    monkeypatch.setattr(graph, "RATE_LIMIT_DELAY", 0.0)
 
 
 @pytest.fixture(autouse=True)
@@ -42,6 +40,10 @@ def no_outside_services(monkeypatch):
         "LANGFUSE_SECRET_KEY",
         "MODEL_NAME",
         "MODEL_REQUESTS_PER_MINUTE",
+        "UNDERCOVER_API",
+        "UNDERCOVER_CONTEXT",
+        "UNDERCOVER_GATEWAY_URL",
+        "UNDERCOVER_MEMORY_ID",
     ):
         monkeypatch.delenv(name, raising=False)
 
@@ -78,3 +80,30 @@ def jev(monkeypatch):
 def check_passes(monkeypatch):
     """The check passes every claim unless a test scripts it."""
     check_with(monkeypatch, passes())
+
+
+REGION = "eu-west-2"
+
+
+@pytest.fixture
+def context_layer(monkeypatch):
+    """The stand-in context layer, at UNDERCOVER_CONTEXT."""
+    with stand_in_context_layer() as url:
+        monkeypatch.setenv("UNDERCOVER_CONTEXT", url)
+        yield url
+
+
+@pytest.fixture
+def gateway(monkeypatch, context_layer):
+    """The stand-in Gateway at UNDERCOVER_GATEWAY_URL, with fake AWS credentials
+    in the environment; nothing calls AWS."""
+    for name in ("AWS_PROFILE", "AWS_SESSION_TOKEN"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("AWS_ACCESS_KEY_ID", "testing")
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "testing")
+    monkeypatch.setenv("AWS_DEFAULT_REGION", REGION)
+    monkeypatch.setenv("AWS_CONFIG_FILE", "no-aws-config")
+    monkeypatch.setenv("AWS_SHARED_CREDENTIALS_FILE", "no-aws-credentials")
+    with stand_in_gateway() as (url, recorded):
+        monkeypatch.setenv("UNDERCOVER_GATEWAY_URL", url)
+        yield recorded

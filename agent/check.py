@@ -5,7 +5,6 @@ answers with a `Screening` through Structured Outputs. It is not part of the
 claim agent's versioned configuration, so the improver can't see or change it.
 """
 
-import json
 from collections.abc import Callable
 from typing import Any, cast
 
@@ -47,14 +46,11 @@ def checker() -> ChatOpenAI:
     return connections.chat_model(CHECK_MODEL, CHECK_EFFORT)
 
 
-def screen(claim: dict[str, Any], record: Callable[[AIMessage], None]) -> Screening:
-    """Screen a claim, recording each attempt, and trying an unreadable answer
-    again up to CHECK_ATTEMPTS times in all."""
+def screen(claim: str, record: Callable[[AIMessage], None]) -> Screening:
+    """Screen a claim's text, recording each attempt, and trying an unreadable
+    answer again up to CHECK_ATTEMPTS times in all."""
     model = checker().with_structured_output(Screening, include_raw=True)
-    messages = [
-        SystemMessage(SCREEN_INSTRUCTIONS),
-        HumanMessage(json.dumps(claim, indent=2)),
-    ]
+    messages = [SystemMessage(SCREEN_INSTRUCTIONS), HumanMessage(claim)]
 
     def once(_: None) -> Screening:
         answer = cast(dict[str, Any], model.invoke(messages))

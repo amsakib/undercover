@@ -64,10 +64,11 @@ def test_recipe_version_1_is_the_labs():
 
 def test_the_agent_gets_its_version_and_nothing_else(client):
     agent = client.get("/api/configuration/versions/1/agent").json()
-    assert set(agent) == {"instructions", "model", "reasoning_effort"}
+    assert set(agent) == {"version", "instructions", "model", "reasoning_effort"}
     make_current("New instructions")
     current = client.get("/api/configuration/current/agent").json()
     assert current == {
+        "version": 2,
         "instructions": "New instructions",
         "model": "google/gemini-3.5-flash-lite",
         "reasoning_effort": "low",

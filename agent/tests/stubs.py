@@ -8,7 +8,7 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 
-from agent import api, check, connections, harness
+from agent import api, check, connections, harness, tools
 
 USAGE = {"input_tokens": 1000, "output_tokens": 50, "total_tokens": 1050}
 COST = 0.002
@@ -83,6 +83,11 @@ def declines():
 
 def claim(claim_id):
     return api.claim(claim_id)
+
+
+def context(claim_id="CLM-1001", route: tools.RouteName = "direct", run_id=None):
+    """The context a claim agent works one claim in, on version 1."""
+    return tools.claim_context(api.claim(claim_id), run_id, 1, route)
 
 
 def steps(claim_id):

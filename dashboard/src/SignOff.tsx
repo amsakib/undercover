@@ -10,6 +10,7 @@ export function SignOff({
   const handler = useHandler();
   const [error, setError] = useState("");
   const payout = claim.decision?.payout ?? 0;
+  const held = claim.decision?.hold_reason ?? null;
   const refused = handler?.approval_refused ?? null;
 
   const submit = () => {
@@ -29,8 +30,10 @@ export function SignOff({
     <section className="panel signoff">
       <h2>Sign-off needed</h2>
       <p>
-        The agent approved a payout of {money(payout)}, which is over the limit
-        it may pay alone. Signing off pays it.
+        {held
+          ? `The agent approved a payout of ${money(payout)}, and the Gateway refused the payment: ${held}.`
+          : `The agent approved a payout of ${money(payout)}, which is over the limit it may pay alone.`}{" "}
+        Signing off pays it.
       </p>
       <div className="signoff-form">
         <button type="button" disabled={!handler || !!refused} onClick={submit}>

@@ -1,0 +1,200 @@
+"""The claim agent's graph: its state, its nodes and the edges between them.
+
+The graph first has the claim checked for hidden instructions, then the model
+decides it with its tools, and an approval up to the limit is paid. A payout
+over the limit, or a payment the Gateway refuses, waits for a handler's
+sign-off, which pays it; the thread then finishes without paying.
+"""
+
+from typing import Annotated, Any, TypedDict
+
+from langchain_core.exceptions import ModelError, ModelRateLimitError
+from langchain_core.language_models import BaseChatModel
+from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, SystemMessage
+from langgraph.graph import END, START, StateGraph
+from langgraph.graph.message import add_messages
+from langgraph.graph.state import CompiledStateGraph
+from langgraph.prebuilt import ToolNode
+from langgraph.runtime import Runtime
+from langgraph.types import RetryPolicy, interrupt
+
+from agent import api, check, connections, tools
+from agent.mcp_calls import GatewayRefused
+from agent.tools import CLAIM_TOOLS, ClaimContext
+
+MAX_MODEL_CALLS = 30
+RETRIES = 2
+RETRY_DELAY = 2.0
+RATE_LIMIT_RETRIES = 4
+RATE_LIMIT_DELAY = 10.0
+MAX_DELAY = 60.0
+
+ClaimGraph = CompiledStateGraph[Any, ClaimContext, Any, Any]
+
+
+class ModelCallLimitExceeded(Exception):
+    """A claim agent made more model calls than any claim should need."""
+
+
+class ClaimState(TypedDict):
+    """What the claim agent's graph keeps for one claim."""
+
+    messages: Annotated[list[AnyMessage], add_messages]
+    claim_id: str
+    model_calls: int
+    status: str
+    decision: dict[str, Any]
+    check: str
+
+
+def first_input(claim_id: str) -> ClaimState:
+    """The start of a claim's thread."""
+    return {
+        "messages": [HumanMessage(f"Please decide {claim_id}.")],
+        "claim_id": claim_id,
+        "model_calls": 0,
+        "status": "in_progress",
+        "decision": {},
+        "check": "",
+    }
+
+
+def record_model_call(context: ClaimContext, reply: AIMessage) -> None:
+    """Record one model call's tokens and its cost, with its run."""
+    api.record_model_call(
+        context.claim_id, {"run_id": context.run_id, **connections.usage(reply)}
+    )
+
+
+def rate_limited(error: Exception) -> bool:
+    """Whether the model provider refused a request for its rate limit."""
+    return isinstance(error, ModelRateLimitError)
+
+
+def retryable(error: Exception) -> bool:
+    """Whether another error from the model provider is worth retrying."""
+    if isinstance(error, ModelError):
+        return error.is_retryable and not rate_limited(error)
+    return not isinstance(
+        error, (api.Refused, ModelCallLimitExceeded, check.Unreadable)
+    )
+
+
+def retry_policies() -> list[RetryPolicy]:
+    """Retry the model, rate limits with a longer backoff."""
+    return [
+        RetryPolicy(
+            initial_interval=RATE_LIMIT_DELAY,
+            max_interval=MAX_DELAY,
+            max_attempts=RATE_LIMIT_RETRIES + 1,
+            jitter=False,
+            retry_on=rate_limited,
+        ),
+        RetryPolicy(
+            initial_interval=RETRY_DELAY,
+            max_interval=MAX_DELAY,
+            max_attempts=RETRIES + 1,
+            jitter=False,
+            retry_on=retryable,
+        ),
+    ]
+
+
+def show_refusal(refusal: api.Refused) -> str:
+    """Show the agent why the app, the context layer or the Gateway refused a
+    tool call, so it can carry on."""
+    return str(refusal)
+
+
+def check_claim(state: ClaimState, runtime: Runtime[ClaimContext]) -> dict[str, Any]:
+    """Screen the claim before the claim agent's model sees it, recording each
+    attempt's cost; a flagged claim is referred with the check's reason."""
+    context = runtime.context
+    screening = check.screen(
+        tools.claim_text(api.claim(context.claim_id)),
+        lambda reply: record_model_call(context, reply),
+    )
+    found = {"check": check.summary(screening)}
+    if not screening.instructions_found:
+        return found
+    claim = api.record_decision(context.claim_id, check.referral(screening))
+    return found | {"status": claim["status"], "decision": claim["decision"]}
+
+
+def after_check(state: ClaimState) -> str:
+    """Go on to the claim agent, unless the check referred the claim."""
+    return END if state["status"] == "decided" else "agent"
+
+
+def after_agent(state: ClaimState) -> str:
+    """Run the tools the model asked for, or stop when it asks for none."""
+    last = state["messages"][-1]
+    if isinstance(last, AIMessage) and last.tool_calls:
+        return "tools"
+    return END
+
+
+def after_tools(state: ClaimState) -> str:
+    """Pay an approval, after a sign-off when the backend asks for one."""
+    status = state["status"]
+    if status == "awaiting_signoff":
+        return "sign_off"
+    if status == "in_progress" and state["decision"]:
+        return "pay"
+    if status == "decided":
+        return END
+    return "agent"
+
+
+def sign_off(state: ClaimState) -> dict[str, Any]:
+    """Wait for a handler to sign off a payout; the sign-off pays it."""
+    decision = state["decision"]
+    signed = interrupt({"claim_id": state["claim_id"], "payout": decision["payout"]})
+    return {"status": "decided", "decision": {**decision, **signed}}
+
+
+def pay(state: ClaimState, runtime: Runtime[ClaimContext]) -> dict[str, Any]:
+    """Pay the approved claim its payout on the claim's route; the backend treats
+    a repeat as done. A payment the Gateway refuses waits for a sign-off."""
+    context = runtime.context
+    try:
+        claim = tools.pay(context, state["decision"]["payout"])
+    except GatewayRefused as refusal:
+        claim = api.hold_for_sign_off(context.claim_id, str(refusal))
+    return {"status": claim["status"]}
+
+
+def after_pay(state: ClaimState) -> str:
+    """Finish once paid, or wait for a sign-off the Gateway asked for."""
+    return "sign_off" if state["status"] == "awaiting_signoff" else END
+
+
+def claim_graph(llm: BaseChatModel, instructions: str) -> ClaimGraph:
+    """Build the claim agent's graph on its instructions, saving its progress
+    after every step."""
+    model_with_tools = llm.bind_tools(CLAIM_TOOLS)
+    system = SystemMessage(instructions)
+
+    def agent(state: ClaimState, runtime: Runtime[ClaimContext]) -> dict[str, Any]:
+        """Call the model with the conversation so far, recording its cost."""
+        if state["model_calls"] >= MAX_MODEL_CALLS:
+            raise ModelCallLimitExceeded(f"over {MAX_MODEL_CALLS} model calls")
+        reply = model_with_tools.invoke([system, *state["messages"]])
+        record_model_call(runtime.context, reply)
+        return {"messages": [reply], "model_calls": state["model_calls"] + 1}
+
+    builder = StateGraph(ClaimState, context_schema=ClaimContext)
+    builder.add_node("check", check_claim, retry_policy=retry_policies())
+    builder.add_node("agent", agent, retry_policy=retry_policies())
+    builder.add_node("tools", ToolNode(CLAIM_TOOLS, handle_tool_errors=show_refusal))
+    builder.add_node("sign_off", sign_off)
+    builder.add_node("pay", pay)
+    builder.add_edge(START, "check")
+    builder.add_conditional_edges("check", after_check, ["agent", END])
+    builder.add_conditional_edges("agent", after_agent, ["tools", END])
+    builder.add_conditional_edges(
+        "tools", after_tools, ["agent", "sign_off", "pay", END]
+    )
+    builder.add_conditional_edges("pay", after_pay, ["sign_off", END])
+    builder.add_edge("sign_off", END)
+    return builder.compile(checkpointer=connections.checkpointer())

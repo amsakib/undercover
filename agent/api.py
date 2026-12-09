@@ -1,16 +1,23 @@
-"""Every call the agent makes to the UnderCover backend, each with the agent's key
-(UNDERCOVER_API_KEY) in the X-API-Key header."""
+"""Every call the agent makes to the UnderCover backend at UNDERCOVER_API, each
+with the agent's key (UNDERCOVER_API_KEY) in the X-API-Key header."""
 
 import os
+from functools import cache
 from typing import Any, Literal
 
 import httpx
 
-BACKEND_URL = "http://localhost:8000/api"
+BACKEND_URL = "http://127.0.0.1:8000"
 
 Document = Literal["wording", "manual"]
 
-client = httpx.Client(base_url=BACKEND_URL, timeout=30)
+
+@cache
+def backend() -> httpx.Client:
+    """The client for the backend, at UNDERCOVER_API when its first request is
+    sent."""
+    url = os.getenv("UNDERCOVER_API", BACKEND_URL)
+    return httpx.Client(base_url=f"{url}/api", timeout=30)
 
 
 class Refused(Exception):
@@ -20,7 +27,7 @@ class Refused(Exception):
 def request(method: str, path: str, **kwargs: Any) -> Any:
     """Send one request and return its JSON, or raise Refused with the reason."""
     headers = {"X-API-Key": os.environ.get("UNDERCOVER_API_KEY", "")}
-    response = client.request(method, path, headers=headers, **kwargs)
+    response = backend().request(method, path, headers=headers, **kwargs)
     if response.is_error:
         try:
             reason = response.json()["detail"]
@@ -33,7 +40,7 @@ def request(method: str, path: str, **kwargs: Any) -> Any:
 def backend_up() -> bool:
     """Whether the backend answers."""
     try:
-        client.get("/health")
+        backend().get("/health")
     except httpx.TransportError:
         return False
     return True
@@ -71,11 +78,11 @@ def search(query: str) -> list[dict[str, str]]:
     return request("GET", "/documents/search", params={"query": query})
 
 
-def version(number: int) -> dict[str, str]:
+def version(number: int) -> dict[str, Any]:
     return request("GET", f"/configuration/versions/{number}/agent")
 
 
-def current_version() -> dict[str, str]:
+def current_version() -> dict[str, Any]:
     return request("GET", "/configuration/current/agent")
 
 
@@ -103,7 +110,7 @@ def release(claim_id: str, reason: str) -> dict[str, Any]:
     )
 
 
-def work_out_payout(claim_id: str, body: dict[str, Any]) -> dict[str, Any]:
+def calculate_payout(claim_id: str, body: dict[str, Any]) -> dict[str, Any]:
     return request("POST", f"/claims/{claim_id}/payout", json=body)
 
 
@@ -113,6 +120,10 @@ def record_decision(claim_id: str, decision: dict[str, Any]) -> dict[str, Any]:
 
 def pay(claim_id: str, amount: float) -> dict[str, Any]:
     return request("POST", f"/claims/{claim_id}/payments", json={"amount": amount})
+
+
+def hold_for_sign_off(claim_id: str, reason: str) -> dict[str, Any]:
+    return request("POST", f"/claims/{claim_id}/hold", json={"reason": reason})
 
 
 def create_dispatch(settings: dict[str, Any]) -> dict[str, Any]:

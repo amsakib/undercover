@@ -162,5 +162,6 @@ def test_backend_up():
 
 
 def test_backend_down(monkeypatch):
-    monkeypatch.setattr(api, "client", httpx.Client(base_url="http://127.0.0.1:9"))
+    client = httpx.Client(base_url="http://127.0.0.1:9")
+    monkeypatch.setattr(api, "backend", lambda: client)
     assert not api.backend_up()

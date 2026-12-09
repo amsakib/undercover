@@ -6,6 +6,7 @@ import itertools
 import pytest
 
 from agent import api, connections, harness
+from agent.graph import claim_graph
 from agent.tests.stubs import (
     StubModel,
     assignment,
@@ -50,7 +51,7 @@ def test_after_a_paying_sign_off_the_thread_finishes_without_paying(monkeypatch)
         raise AssertionError("the agent paid after a sign-off")
 
     monkeypatch.setattr(api, "pay", no_payment)
-    graph = harness.claim_graph(stub(), "")
+    graph = claim_graph(stub(), "")
     config = harness.thread_config(signed["thread_id"])
     assert graph.get_state(config).interrupts
     line = work("CLM-1001", stub())

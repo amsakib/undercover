@@ -12,7 +12,7 @@ from backend.tables import claims, plans, policies
 router = APIRouter(prefix="/api/claims", dependencies=[AgentKey])
 
 
-@router.post("/{claim_id}/payout", operation_id="work_out_payout")
+@router.post("/{claim_id}/payout", operation_id="calculate_payout")
 def payout(claim_id: str, request: PayoutRequest, conn: DB) -> Payout:
     """Work out the payout on an approved claim with UnderCover's payout rules."""
     claim = fetch(conn, claims, claim_id)
