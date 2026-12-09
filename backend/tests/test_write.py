@@ -218,3 +218,12 @@ def test_queue_shows_the_decision(client):
     decide(client, "CLM-1001", "decline", 0)
     first = client.get("/api/claims").json()[0]
     assert first["decision"] == {"decision": "decline", "payout": 0}
+
+
+def test_an_approval_at_0_is_refused(client):
+    refused = decide(client, "CLM-1024", "approve", 0)
+    assert refused.status_code == 409
+    assert "decline or refer" in refused.json()["detail"]
+    claim = client.get("/api/claims/CLM-1024").json()
+    assert claim["decision"] is None
+    assert claim["status"] == "in_progress"

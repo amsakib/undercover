@@ -214,6 +214,10 @@ def record_decision(claim_id: str, decision: Decision, conn: DB) -> dict[str, An
     require_status(conn, claim_id, "in_progress")
     if decision.decision != "approve" and payout != 0:
         raise HTTPException(409, "A decline or a referral has a payout of 0")
+    if decision.decision == "approve" and payout == 0:
+        raise HTTPException(
+            409, "An approval pays more than 0; decline or refer a claim that pays 0"
+        )
     limit = approval_limit(conn)
     conn.execute(
         insert(decisions).values(

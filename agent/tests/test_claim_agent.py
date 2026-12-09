@@ -353,3 +353,14 @@ def test_a_claim_is_a_trace_of_its_own_inside_another_graphs_node():
     )
     assert recorder.names == ["work_claim_tool"]
     assert claim("CLM-1001")["status"] == "decided"
+
+
+def test_an_approval_at_0_goes_back_to_the_model_and_ends_decided():
+    work(
+        "CLM-1024",
+        stub(decision("approve", 0), decision("refer", 0, "3")),
+    )
+    assert "decline or refer" in kinds("CLM-1024", "tool_result")[0]
+    result = claim("CLM-1024")
+    assert result["status"] == "decided"
+    assert result["decision"]["decision"] == "refer"

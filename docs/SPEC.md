@@ -66,6 +66,7 @@ On the Settings page, a handler who can sign off payouts over the limit changes 
 - Decisions follow the policy wording and the claims manual. The wording always comes first; the manual covers what it leaves open.
 - Our handlers' own decisions on these claims are in `data/evals/`. We use them to check the agent's work. The claim agent must never see them. The improver reads the evaluation set's decisions and reasons, to learn from the claim agent's mistakes, and only the held-out set's scores: nothing in the agent reads the held-out set's decisions or reasons.
 - Only a handler who can sign off payouts over the limit can start, stop or decide on a round, or change the settings.
+- An approval pays something: a claim that pays nothing is declined or referred, and a decline or a referral pays nothing.
 - Amounts are in US dollars.
 
 ## Our records
