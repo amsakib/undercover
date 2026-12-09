@@ -1554,6 +1554,20 @@ wheels = [
 ]
 
 [[package]]
+name = "langgraph-checkpoint-aws"
+version = "1.3.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "boto3" },
+    { name = "langgraph" },
+    { name = "langgraph-checkpoint" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/97/ba/d9e58a06f10865fdd80c6c1d9371dbd27784d3626cf9398ddce0a62dfba8/langgraph_checkpoint_aws-1.3.1.tar.gz", hash = "sha256:529b7c820099e6b2dd741e61b00d3c436fde2e1a14f54158b347376518f78f87", size = 376302, upload-time = "2026-12-08T20:45:18.516Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/d6/f0/4d3439313e62cee00ea1998ccd00466870eb3eb2bfde1ddd4b8e7d5fd55c/langgraph_checkpoint_aws-1.3.1-py3-none-any.whl", hash = "sha256:03a6b35708c8307b50302d04d943081153fb2f3778c03b4aa00eeff0d247bb96", size = 193561, upload-time = "2026-12-08T20:45:17.452Z" },
+]
+
+[[package]]
 name = "langgraph-checkpoint-postgres"
 version = "3.1.2"
 source = { registry = "https://pypi.org/simple" }
@@ -3493,6 +3507,7 @@ dependencies = [
     { name = "langchain-openai" },
     { name = "langfuse" },
     { name = "langgraph" },
+    { name = "langgraph-checkpoint-aws" },
     { name = "langgraph-checkpoint-postgres" },
     { name = "mangum" },
     { name = "mcp" },
@@ -3551,6 +3566,7 @@ requires-dist = [
     { name = "langchain-openai", specifier = ">=1.6.2" },
     { name = "langfuse", specifier = ">=4.16.0" },
     { name = "langgraph", specifier = ">=1.2.25" },
+    { name = "langgraph-checkpoint-aws", specifier = ">=1.3.1" },
     { name = "langgraph-checkpoint-postgres", specifier = ">=3.1.2" },
     { name = "mangum", specifier = ">=0.22.0" },
     { name = "mcp", specifier = ">=1.30.0" },

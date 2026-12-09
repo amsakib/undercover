@@ -20,12 +20,14 @@ class StubModel(BaseChatModel):
 
     replies: Iterator[Any]
     cost: float = COST
+    bound: list[str] = []
 
     @property
     def _llm_type(self):
         return "stub"
 
     def bind_tools(self, tools, **kwargs):
+        self.bound = [getattr(t, "name", "") for t in tools]
         return self
 
     def _generate(self, messages, stop=None, run_manager=None, **kwargs):

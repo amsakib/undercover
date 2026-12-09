@@ -215,10 +215,11 @@ def work(
         model = llm or connections.chat_model(
             version["model"], version["reasoning_effort"]
         )
-        graph = claim_graph(model, version["instructions"])
         context = tools.claim_context(
             claim, assignment.run_id, version["version"], tools.chosen_route()
         )
+        store = None if context.evaluation else connections.memory_store()
+        graph = claim_graph(model, version["instructions"], store)
         if claim["status"] == "waiting":
             thread_id = new_thread(claim_id)
             api.start_claim(claim_id, thread_id)

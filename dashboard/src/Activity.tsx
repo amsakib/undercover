@@ -6,6 +6,7 @@ const KIND_LABELS: Record<Step["kind"], string> = {
   tool_call: "Tool call",
   tool_result: "Result",
   read: "Read",
+  memory_save: "Saved to memory",
   error: "Problem",
 };
 

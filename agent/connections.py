@@ -19,6 +19,8 @@ from langfuse.langchain import CallbackHandler
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.checkpoint.postgres import PostgresSaver
+from langgraph.store.base import BaseStore
+from langgraph_checkpoint_aws import AgentCoreMemoryStore
 from psycopg import Connection
 from psycopg.rows import DictRow, dict_row
 from psycopg_pool import ConnectionPool
@@ -135,3 +137,14 @@ def traced(session_id: str, tags: list[str]) -> RunnableConfig:
 def aws_session() -> boto3.Session:
     """The agent's identity on AWS: the credentials and region boto3 finds."""
     return boto3.Session()
+
+
+def memory_store() -> BaseStore | None:
+    """AgentCore Memory as the claim graph's store when UNDERCOVER_MEMORY_ID is
+    set, read now, in the AWS CLI's region; else no store."""
+    memory_id = os.getenv("UNDERCOVER_MEMORY_ID")
+    if not memory_id:
+        return None
+    return AgentCoreMemoryStore(
+        memory_id=memory_id, region_name=aws_session().region_name
+    )

@@ -87,7 +87,14 @@ export interface Policy {
 
 export interface Step {
   step_id: number;
-  kind: "check" | "tool_call" | "tool_result" | "message" | "read" | "error";
+  kind:
+    | "check"
+    | "tool_call"
+    | "tool_result"
+    | "message"
+    | "read"
+    | "memory_save"
+    | "error";
   text: string;
   at: string;
 }

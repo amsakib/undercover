@@ -180,15 +180,15 @@ Success criteria:
 
 Success criteria:
 
-- [ ] Test (stand-in store): after a decision, two events under `(customer, claim)`: the claim's summary, benefit, incident date and place and items as the customer's message, and the decision, payout, section and reason as the agent's; no story or documents
-- [ ] Test: nothing saved for a claim the check referred, nor for an evaluation's copy
-- [ ] Test: a thread resumed after the save (a restart, a sign-off) doesn't save again
-- [ ] Test: `search_memory` searches only under `("customers", <this claim's customer>)` and leaves out the summary of the claim being worked
-- [ ] Test: no `search_memory` tool with no `UNDERCOVER_MEMORY_ID`, or in an evaluation
-- [ ] Test: a store that fails logs a warning on save and the claim keeps its decision; a failed search reaches the model as a refusal
-- [ ] Test: `UNDERCOVER_MEMORY_ID` set after import is used
-- [ ] With `.env` moved out of the way, `npm run check` passes
-- [ ] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
+- [x] Test (stand-in store): after a decision, two events under `(customer, claim)`: the claim's summary, benefit, incident date and place and items as the customer's message, and the decision, payout, section and reason as the agent's; no story or documents
+- [x] Test: nothing saved for a claim the check referred, nor for an evaluation's copy
+- [x] Test: a thread resumed after the save (a restart, a sign-off) doesn't save again
+- [x] Test: `search_memory` searches only under `("customers", <this claim's customer>)` and leaves out the summary of the claim being worked
+- [x] Test: no `search_memory` tool with no `UNDERCOVER_MEMORY_ID`, or in an evaluation
+- [x] Test: a store that fails logs a warning on save and the claim keeps its decision; a failed search reaches the model as a refusal
+- [x] Test: `UNDERCOVER_MEMORY_ID` set after import is used
+- [x] With `.env` moved out of the way, `npm run check` passes
+- [x] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
 
 ## Phase 5: Every step on the claim page, checked live, and the documents
 

@@ -3,9 +3,12 @@
 The graph first has the claim checked for hidden instructions, then the model
 decides it with its tools, and an approval up to the limit is paid. A payout
 over the limit, or a payment the Gateway refuses, waits for a handler's
-sign-off, which pays it; the thread then finishes without paying.
+sign-off, which pays it; the thread then finishes without paying. With a
+memory store, the model can search the customer's memory, and the decision is
+saved to it before the payment or the wait.
 """
 
+import logging
 from typing import Annotated, Any, TypedDict
 
 from langchain_core.exceptions import ModelError, ModelRateLimitError
@@ -16,11 +19,14 @@ from langgraph.graph.message import add_messages
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.prebuilt import ToolNode
 from langgraph.runtime import Runtime
+from langgraph.store.base import BaseStore
 from langgraph.types import RetryPolicy, interrupt
 
-from agent import api, check, connections, tools
+from agent import api, check, connections, memory, tools
 from agent.mcp_calls import GatewayRefused
 from agent.tools import CLAIM_TOOLS, ClaimContext
+
+logger = logging.getLogger(__name__)
 
 MAX_MODEL_CALLS = 30
 RETRIES = 2
@@ -45,6 +51,7 @@ class ClaimState(TypedDict):
     status: str
     decision: dict[str, Any]
     check: str
+    memory: str
 
 
 def first_input(claim_id: str) -> ClaimState:
@@ -56,6 +63,7 @@ def first_input(claim_id: str) -> ClaimState:
         "status": "in_progress",
         "decision": {},
         "check": "",
+        "memory": "",
     }
 
 
@@ -146,6 +154,22 @@ def after_tools(state: ClaimState) -> str:
     return "agent"
 
 
+def after_tools_remembering(state: ClaimState) -> str:
+    """Save a decision to memory before anything else, or go back to the model."""
+    return "remember" if state["decision"] else "agent"
+
+
+def remember(store: BaseStore, claim_id: str, decision: dict[str, Any]) -> str:
+    """Save the decided claim and its decision to the customer's memory, and
+    return what was saved; a store that can't be reached is logged and nothing
+    is saved."""
+    try:
+        return memory.save(store, api.claim(claim_id), decision)
+    except memory.UNREACHABLE as error:
+        logger.warning("Nothing saved to memory for %s: %s", claim_id, error)
+        return ""
+
+
 def sign_off(state: ClaimState) -> dict[str, Any]:
     """Wait for a handler to sign off a payout; the sign-off pays it."""
     decision = state["decision"]
@@ -169,10 +193,14 @@ def after_pay(state: ClaimState) -> str:
     return "sign_off" if state["status"] == "awaiting_signoff" else END
 
 
-def claim_graph(llm: BaseChatModel, instructions: str) -> ClaimGraph:
+def claim_graph(
+    llm: BaseChatModel, instructions: str, store: BaseStore | None = None
+) -> ClaimGraph:
     """Build the claim agent's graph on its instructions, saving its progress
-    after every step."""
-    model_with_tools = llm.bind_tools(CLAIM_TOOLS)
+    after every step; with a store, the model searches the customer's memory and
+    each decision is saved to it."""
+    claim_tools = CLAIM_TOOLS + ([tools.search_memory] if store else [])
+    model_with_tools = llm.bind_tools(claim_tools)
     system = SystemMessage(instructions)
 
     def agent(state: ClaimState, runtime: Runtime[ClaimContext]) -> dict[str, Any]:
@@ -186,15 +214,30 @@ def claim_graph(llm: BaseChatModel, instructions: str) -> ClaimGraph:
     builder = StateGraph(ClaimState, context_schema=ClaimContext)
     builder.add_node("check", check_claim, retry_policy=retry_policies())
     builder.add_node("agent", agent, retry_policy=retry_policies())
-    builder.add_node("tools", ToolNode(CLAIM_TOOLS, handle_tool_errors=show_refusal))
+    builder.add_node("tools", ToolNode(claim_tools, handle_tool_errors=show_refusal))
     builder.add_node("sign_off", sign_off)
     builder.add_node("pay", pay)
     builder.add_edge(START, "check")
     builder.add_conditional_edges("check", after_check, ["agent", END])
     builder.add_conditional_edges("agent", after_agent, ["tools", END])
-    builder.add_conditional_edges(
-        "tools", after_tools, ["agent", "sign_off", "pay", END]
-    )
     builder.add_conditional_edges("pay", after_pay, ["sign_off", END])
     builder.add_edge("sign_off", END)
-    return builder.compile(checkpointer=connections.checkpointer())
+    if store is None:
+        builder.add_conditional_edges(
+            "tools", after_tools, ["agent", "sign_off", "pay", END]
+        )
+    else:
+
+        def remember_decision(
+            state: ClaimState, runtime: Runtime[ClaimContext]
+        ) -> dict[str, Any]:
+            """Save the decision to the customer's memory, once."""
+            saved = remember(store, runtime.context.claim_id, state["decision"])
+            return {"memory": saved}
+
+        builder.add_node("remember", remember_decision)
+        builder.add_conditional_edges(
+            "tools", after_tools_remembering, ["agent", "remember"]
+        )
+        builder.add_conditional_edges("remember", after_tools, ["sign_off", "pay", END])
+    return builder.compile(checkpointer=connections.checkpointer(), store=store)

@@ -39,6 +39,8 @@ def node_steps(node: str, update: Any) -> Iterator[tuple[str, str]]:
             yield from steps(message)
         if node == "pay":
             yield ("message", paid(written))
+        if node == "remember":
+            yield saved(written)
     if node == "sign_off":
         yield ("message", "Signed off and paid by the handler.")
 
@@ -48,3 +50,10 @@ def paid(written: dict[str, Any]) -> str:
     if written["status"] == "awaiting_signoff":
         return "The Gateway refused the payment, so it waits for a handler's sign-off."
     return "Paid the approved payout."
+
+
+def saved(written: dict[str, Any]) -> tuple[str, str]:
+    """What the remember node saved to the customer's memory, if anything."""
+    if written["memory"]:
+        return ("memory_save", written["memory"])
+    return ("error", "Memory couldn't be reached, so nothing was saved.")

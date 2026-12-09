@@ -16,7 +16,7 @@ from langchain_core.messages import ToolMessage
 from langgraph.types import Command
 from pydantic import BaseModel, Field
 
-from agent import api, direct, gateway
+from agent import api, direct, gateway, memory
 from agent.mcp_calls import APP, CONTEXT, Target
 
 AGENT_NAME = "UnderCover Agent"
@@ -260,6 +260,21 @@ def record_decision(
         tool_call_id=runtime.tool_call_id or "",
     )
     return Command(update={**recorded, "messages": [message]})
+
+
+@tool
+def search_memory(query: str, runtime: ToolRuntime[ClaimContext]) -> dict[str, Any]:
+    """Search what we remember about this claim's customer from their earlier claims."""
+    context = runtime.context
+    if runtime.store is None:
+        raise api.Refused("Memory is off for this claim")
+    try:
+        found = memory.search(
+            runtime.store, context.customer_id, context.claim_id, query
+        )
+    except memory.UNREACHABLE as error:
+        raise api.Refused(f"Memory couldn't be searched: {error}") from error
+    return {"query": query, "memories": found}
 
 
 CLAIM_TOOLS = [

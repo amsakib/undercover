@@ -8,7 +8,7 @@ Find a version of the configuration that serves the business better: more of the
 
 ## What the claim agent works from
 
-The claim agent works one claim at a time with tools. It reads the claim, the customer's policy and their earlier claims. It reads the policy wording and the claims manual a section at a time: it can list their sections, search them and read any section. It works out a payout with UnderCover's payout rules, and records a decision, a payout, its reasons and the section of the wording it relied on. Its instructions are the only part of its configuration that tells it how to go about this.
+The claim agent works one claim at a time with tools. It reads the claim, the customer's policy and their earlier claims. It looks up the business's terms, fields, plans, claim rules and reference data in the context layer, and, outside evaluations, searches its memory of the customer's earlier claims. It reads the policy wording and the claims manual a section at a time: it can list their sections, search them and read any section. It works out a payout with UnderCover's payout rules, and records a decision, a payout, the section it relied on and its reason. Its instructions are the only part of its configuration that tells it how to go about this.
 
 ## What you have to work with
 
