@@ -184,11 +184,9 @@ def test_a_dispatch_is_not_an_evaluation(client):
 
 def test_starting_an_evaluation_passes_its_settings_to_the_service(client, monkeypatch):
     calls = []
-    monkeypatch.setattr(
-        agent_service, "start", lambda path, body: calls.append((path, body))
-    )
+    monkeypatch.setattr(agent_service, "start", calls.append)
     body = {"concurrency": 5, "eval_set": "held_out", "tiny": True}
     assert client.post("/api/evaluations/start", json=body).status_code == 202
-    assert calls == [("/evaluations", body)]
+    assert calls == [{"operation": "start_evaluation", **body}]
     bad = {**body, "eval_set": "harder"}
     assert client.post("/api/evaluations/start", json=bad).status_code == 422

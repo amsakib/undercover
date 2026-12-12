@@ -9,7 +9,7 @@ export default defineConfig({
   webServer: [
     {
       command: "uv run e2e/agent.py",
-      url: "http://127.0.0.1:8003/health",
+      url: "http://127.0.0.1:8003/ping",
       reuseExistingServer: false,
     },
     {

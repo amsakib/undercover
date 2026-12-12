@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { AGENT, DANA, decide, signIn, test } from "./helpers";
+import { DANA, decide, payloads, signIn, test } from "./helpers";
 
 interface Run {
   run_id: number;
@@ -61,9 +61,6 @@ test("starting a dispatch on the queue page reaches the agent's service with N",
   await form.getByRole("button", { name: "Start dispatch" }).click();
   await expect(form.getByText("Dispatch started.")).toBeVisible();
   await expect
-    .poll(async () => {
-      const starts = await request.get(`${AGENT}/starts`);
-      return (await starts.json()) as unknown[];
-    })
-    .toContainEqual({ run: "dispatch", concurrency: 5 });
+    .poll(() => payloads(request))
+    .toContainEqual({ operation: "start_dispatch", concurrency: 5 });
 });

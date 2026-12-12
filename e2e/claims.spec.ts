@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { AGENT, DANA, decide, MARCUS, queue, signIn, test } from "./helpers";
+import { DANA, decide, MARCUS, payloads, queue, signIn, test } from "./helpers";
 
 test("the queue lists every claim in order", async ({ page }) => {
   await signIn(page, DANA, "/");
@@ -61,11 +61,8 @@ test("a sign-off on the dashboard pays and tells the agent's service", async ({
   await expect(page.getByText("Decided", { exact: true })).toBeVisible();
 
   await expect
-    .poll(async () => {
-      const resumed = await request.get(`${AGENT}/resumed`);
-      return (await resumed.json()) as string[];
-    })
-    .toContain("CLM-1004");
+    .poll(() => payloads(request))
+    .toContainEqual({ operation: "resume_claim", claim_id: "CLM-1004" });
   const again = await agent.post("/api/claims/CLM-1004/payments", {
     data: { amount: 1250 },
   });
@@ -93,11 +90,8 @@ test("sending a claim back shows the old decision, the note and the new status",
   await expect(page.getByText("Sent back", { exact: true })).toBeVisible();
   await expect(page.getByText(/the next dispatch will/)).toBeVisible();
   await expect
-    .poll(async () => {
-      const resumed = await request.get(`${AGENT}/resumed`);
-      return (await resumed.json()) as string[];
-    })
-    .toContain("CLM-1006");
+    .poll(() => payloads(request))
+    .toContainEqual({ operation: "resume_claim", claim_id: "CLM-1006" });
 
   await page.getByRole("link", { name: "Back to the queue" }).click();
   await expect(

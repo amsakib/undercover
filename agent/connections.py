@@ -32,6 +32,7 @@ MODEL_TIMEOUT = 120
 SCHEMA = "undercover"
 POOL_SIZE = 4
 POOL_TIMEOUT = 600.0
+OPEN_TIMEOUT = 8.0
 
 
 @cache
@@ -80,7 +81,8 @@ def usage(reply: AIMessage) -> dict[str, Any]:
 
 def build_pool(url: str) -> ConnectionPool[Connection[DictRow]]:
     """A pool of at most POOL_SIZE connections, where a graph waits for a free
-    connection rather than fails."""
+    connection rather than fails. It prepares no statements, which Supabase's
+    transaction pooler can't keep."""
     return ConnectionPool(
         url,
         min_size=1,
@@ -89,7 +91,7 @@ def build_pool(url: str) -> ConnectionPool[Connection[DictRow]]:
         open=False,
         kwargs={
             "autocommit": True,
-            "prepare_threshold": 0,
+            "prepare_threshold": None,
             "row_factory": dict_row,
             "options": f"-c search_path={SCHEMA}",
         },
@@ -98,13 +100,18 @@ def build_pool(url: str) -> ConnectionPool[Connection[DictRow]]:
 
 @cache
 def pool() -> ConnectionPool[Connection[DictRow]]:
-    """The process's one pool on Supabase, opened with the checkpoint tables."""
+    """The process's one pool on Supabase, opened with the checkpoint tables; closed
+    again if that fails, for the next call to try."""
     opened = build_pool(os.environ["DATABASE_URL"])
-    opened.open()
+    try:
+        opened.open(wait=True, timeout=OPEN_TIMEOUT)
+        with opened.connection() as conn:
+            conn.execute(f"CREATE SCHEMA IF NOT EXISTS {SCHEMA}")
+        PostgresSaver(opened).setup()
+    except Exception:
+        opened.close()
+        raise
     atexit.register(opened.close)
-    with opened.connection() as conn:
-        conn.execute(f"CREATE SCHEMA IF NOT EXISTS {SCHEMA}")
-    PostgresSaver(opened).setup()
     return opened
 
 
@@ -135,8 +142,9 @@ def traced(session_id: str, tags: list[str]) -> RunnableConfig:
 
 
 def aws_session() -> boto3.Session:
-    """The agent's identity on AWS: the credentials and region boto3 finds."""
-    return boto3.Session()
+    """The agent's identity on AWS: the credentials boto3 finds, in AWS_REGION when
+    it's set, which boto3 doesn't read, or else in the region boto3 finds."""
+    return boto3.Session(region_name=os.getenv("AWS_REGION"))
 
 
 def memory_store() -> BaseStore | None:

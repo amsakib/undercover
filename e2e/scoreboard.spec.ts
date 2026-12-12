@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { AGENT, DANA, decide, signIn, test } from "./helpers";
+import { DANA, decide, payloads, signIn, test } from "./helpers";
 
 interface Evaluation {
   run_id: number;
@@ -21,12 +21,9 @@ test("starting an evaluation on the scoreboard reaches the agent's service", asy
   await form.getByRole("button", { name: "Start evaluation" }).click();
   await expect(form.getByText("Evaluation started.")).toBeVisible();
   await expect
-    .poll(async () => {
-      const starts = await request.get(`${AGENT}/starts`);
-      return (await starts.json()) as unknown[];
-    })
+    .poll(() => payloads(request))
     .toContainEqual({
-      run: "evaluation",
+      operation: "start_evaluation",
       concurrency: 5,
       eval_set: "held_out",
       tiny: true,

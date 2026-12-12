@@ -174,21 +174,21 @@ Success criteria:
 
 Success criteria:
 
-- [ ] Test: importing `agent.entrypoint` and starting its app opens no connection, reads no credential and starts no thread
-- [ ] Test: on Runtime, the first request fetches each credential into its setting once, even with several first requests at the same moment. A failure answers 500 and the next request succeeds. Off Runtime, Identity is never called
-- [ ] Test: each operation accepts its work and refuses it. An unknown operation, a missing input, a wrong input and a payload that isn't an object each get a 400 that says what's wrong
-- [ ] Test: the ping is `HealthyBusy` while work is going, and `Healthy` once it finishes and once it fails
-- [ ] Test: off Runtime, a request with no key or the wrong key gets a 401 and starts nothing. On Runtime it is let through. The health check never needs the key
-- [ ] Test: a claim cut off because the agent is stopping stays in progress with no attempt counted
-- [ ] Test: the laptop route sends the key, and the Runtime route sends no key and a new session id of at least 33 characters each time
-- [ ] Test: on both routes, the payload, an acceptance, a refusal, a failed connection, an error answer, a timeout and a cut-off answer each give the outcome in the table above
-- [ ] Test: the Runtime client makes one attempt, with 5 seconds to connect and 20 to read
-- [ ] Test: the checkpoint pool is built with prepared statements off, and the AWS session takes its region from `AWS_REGION`
-- [ ] `npm run check` imports `runtime.main` with only the `runtime` group and `backend.main` with only `server`, which now has `boto3`. Ruff, pyright and the pre-commit hook cover `runtime/`
-- [ ] `git diff` shows no change in `agentcore/` or `runtime/`
-- [ ] With `npm run dev` stopped, `uv run --env-file .env --isolated --only-group runtime python -m runtime.main` serves port 8080, and `{"operation": "health"}` posted to `/invocations` answers `{"healthy": true}`
-- [ ] `npm run check` passes with `.env` moved out of the way
-- [ ] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
+- [x] Test: importing `agent.entrypoint` and starting its app opens no connection, reads no credential and starts no thread
+- [x] Test: on Runtime, the first request fetches each credential into its setting once, even with several first requests at the same moment. A failure answers 500 and the next request succeeds. Off Runtime, Identity is never called
+- [x] Test: each operation accepts its work and refuses it. An unknown operation, a missing input, a wrong input and a payload that isn't an object each get a 400 that says what's wrong
+- [x] Test: the ping is `HealthyBusy` while work is going, and `Healthy` once it finishes and once it fails
+- [x] Test: off Runtime, a request with no key or the wrong key gets a 401 and starts nothing. On Runtime it is let through. The health check never needs the key
+- [x] Test: a claim cut off because the agent is stopping stays in progress with no attempt counted
+- [x] Test: the laptop route sends the key, and the Runtime route sends no key and a new session id of at least 33 characters each time
+- [x] Test: on both routes, the payload, an acceptance, a refusal, a failed connection, an error answer, a timeout and a cut-off answer each give the outcome in the table above
+- [x] Test: the Runtime client makes one attempt, with 5 seconds to connect and 20 to read
+- [x] Test: the checkpoint pool is built with prepared statements off, and the AWS session takes its region from `AWS_REGION`
+- [x] `npm run check` imports `runtime.main` with only the `runtime` group and `backend.main` with only `server`, which now has `boto3`. Ruff, pyright and the pre-commit hook cover `runtime/`
+- [x] `git diff` shows no change in `agentcore/` or `runtime/`
+- [x] With `npm run dev` stopped, `uv run --env-file .env --isolated --only-group runtime python -m runtime.main` serves port 8080, and `{"operation": "health"}` posted to `/invocations` answers `{"healthy": true}`
+- [x] `npm run check` passes with `.env` moved out of the way
+- [x] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
 
 ## Phase 4: The app keeps one run at a time
 

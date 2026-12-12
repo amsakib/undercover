@@ -1,70 +1,83 @@
-"""The one way the backend reaches the UnderCover Agent's service."""
+"""What the backend asks of the UnderCover Agent, and what a handler is told when the
+agent doesn't accept it."""
 
 import logging
-import os
 from typing import Any
 
-import httpx
 from fastapi import HTTPException
 
-DEFAULT_AGENT_URL = "http://127.0.0.1:8002"
-TIMEOUT_SECONDS = 5
+from backend import agent_transport
+from backend.agent_transport import AgentError, NotAccepted, Refused, Unknown
+
+NOT_RUNNING = "The agent's service is not running"
+UNKNOWN = (
+    "The agent didn't answer in time. Reload the page to see whether it went through."
+)
 
 logger = logging.getLogger(__name__)
 
 
-def agent_url() -> str:
-    """The agent's service, from UNDERCOVER_AGENT or on this machine."""
-    return os.getenv("UNDERCOVER_AGENT") or DEFAULT_AGENT_URL
-
-
 def resume(claim_id: str) -> None:
-    """Ask the agent to pick a claim back up; a sign-off stands if it can't."""
+    """Ask the agent to pick a claim back up; a sign-off or a send back stands if it
+    can't."""
     try:
-        httpx.post(
-            f"{agent_url()}/claims/{claim_id}/resume", timeout=TIMEOUT_SECONDS
-        ).raise_for_status()
-    except httpx.HTTPError as error:
+        agent_transport.send({"operation": "resume_claim", "claim_id": claim_id})
+    except NotAccepted as error:
         logger.warning("The agent was not told about %s: %s", claim_id, error)
 
 
-def start(path: str, body: dict[str, Any]) -> None:
-    """Ask the agent's service to start something, passing on its refusal, or
-    saying that it is not running."""
+def start(payload: dict[str, Any]) -> None:
+    """Ask the agent to start something, passing on its refusal or its error, or
+    saying that it isn't running or didn't answer."""
     try:
-        response = httpx.post(
-            f"{agent_url()}{path}", json=body, timeout=TIMEOUT_SECONDS
-        )
-    except httpx.TransportError as error:
-        raise HTTPException(503, "The agent's service is not running") from error
-    if response.status_code == httpx.codes.CONFLICT:
-        raise HTTPException(response.status_code, response.json()["detail"])
-    response.raise_for_status()
+        agent_transport.send(payload)
+    except NotAccepted as error:
+        logger.warning("The agent didn't accept %s: %s", payload["operation"], error)
+        raise told(error) from error
+
+
+def told(error: NotAccepted) -> HTTPException:
+    """What a handler is told when the agent doesn't accept the work."""
+    if isinstance(error, Refused):
+        return HTTPException(409, str(error))
+    if isinstance(error, AgentError):
+        return HTTPException(502, f"The agent answered with an error: {error}")
+    if isinstance(error, Unknown):
+        return HTTPException(504, UNKNOWN)
+    return HTTPException(503, NOT_RUNNING)
 
 
 def start_dispatch(concurrency: int) -> None:
-    """Ask the agent's service to start a dispatch with N claim agents at once."""
-    start("/dispatches", {"concurrency": concurrency})
+    """Ask the agent to start a dispatch with N claim agents at once."""
+    start({"operation": "start_dispatch", "concurrency": concurrency})
 
 
 def start_evaluation(concurrency: int, eval_set: str, tiny: bool) -> None:
-    """Ask the agent's service to start an evaluation of a labelled set, whole or
-    only its tiny claims."""
+    """Ask the agent to start an evaluation of a labelled set, whole or only its tiny
+    claims."""
     start(
-        "/evaluations",
-        {"concurrency": concurrency, "eval_set": eval_set, "tiny": tiny},
+        {
+            "operation": "start_evaluation",
+            "concurrency": concurrency,
+            "eval_set": eval_set,
+            "tiny": tiny,
+        }
     )
 
 
 def start_round(handler_id: str) -> None:
-    """Ask the agent's service to start a round of improvement for a handler."""
-    start("/rounds", {"handler_id": handler_id})
+    """Ask the agent to start a round of improvement for a handler."""
+    start({"operation": "start_round", "handler_id": handler_id})
 
 
 def decide_proposal(round_id: int, decision: str, reason: str, handler_id: str) -> None:
-    """Pass a handler's approval or rejection of a proposal to the agent's
-    service."""
+    """Pass a handler's approval or rejection of a proposal to the agent."""
     start(
-        f"/rounds/{round_id}/decisions",
-        {"decision": decision, "reason": reason, "handler_id": handler_id},
+        {
+            "operation": "decide_proposal",
+            "round_id": round_id,
+            "decision": decision,
+            "reason": reason,
+            "handler_id": handler_id,
+        }
     )

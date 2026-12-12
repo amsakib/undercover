@@ -5,7 +5,7 @@ import {
   type Page,
 } from "@playwright/test";
 
-export const AGENT = "http://127.0.0.1:8003";
+const AGENT = "http://127.0.0.1:8003";
 export const AUTH = "http://127.0.0.1:8004";
 export const PASSWORD = "e2e-handler-password";
 export const DANA = "dana.whitfield@undercover.example";
@@ -24,6 +24,12 @@ export const test = base.extend<{ agent: APIRequestContext }>({
     await agent.dispose();
   },
 });
+
+/** The payloads the backend has sent the agent's stand-in, in order. */
+export async function payloads(request: APIRequestContext) {
+  const response = await request.get(`${AGENT}/payloads`);
+  return (await response.json()) as unknown[];
+}
 
 export async function signIn(page: Page, email = DANA, path = "/") {
   await page.goto(path);

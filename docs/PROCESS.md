@@ -1,6 +1,6 @@
 # Process
 
-`uv sync` and `npm install` at the repo root install everything, including a git pre-commit hook. `npm run dev` starts the backend, the agent's service, the context layer (`uv run -m context`, an MCP server at `http://127.0.0.1:8006/mcp`) and the dashboard, passing them `.env`. `npm run seed` reseeds the database; stop `npm run dev` and any agent run first.
+`uv sync` and `npm install` at the repo root install everything, including a git pre-commit hook. `npm run dev` starts the backend, the agent (its AgentCore app on port 8080, restarted when its code changes; stop `agentcore dev`, which uses the same port, first), the context layer (`uv run -m context`, an MCP server at `http://127.0.0.1:8006/mcp`) and the dashboard, passing them `.env`. `npm run seed` reseeds the database; stop `npm run dev` and any agent run first.
 
 `npm run build` builds the dashboard into `dashboard/dist`, which the backend then serves at `/`, as it does on AWS Lambda (`docs/TECH_STACK.md`).
 

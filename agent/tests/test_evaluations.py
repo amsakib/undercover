@@ -3,10 +3,9 @@ claim agent as a dispatch, and kept apart from the queue."""
 
 import threading
 
-from fastapi.testclient import TestClient
-
-from agent import api, dispatcher, harness, service
+from agent import api, dispatcher, harness
 from agent.graph import claim_graph
+from agent.tests.serving import ask, work_ended
 from agent.tests.stubs import approval, claim, declines, on_model, stub
 
 SETTINGS = {"model": "stub", "reasoning_effort": "none"}
@@ -55,7 +54,7 @@ def test_an_approval_held_for_sign_off_counts_as_finished(monkeypatch):
     assert held["claim_id"] not in [c["claim_id"] for c in later["claims"]]
 
 
-def test_the_service_runs_an_evaluation_and_refuses_a_dispatch_meanwhile(
+def test_the_agent_runs_an_evaluation_and_refuses_a_dispatch_meanwhile(
     monkeypatch,
 ):
     release = threading.Event()
@@ -67,13 +66,13 @@ def test_the_service_runs_an_evaluation_and_refuses_a_dispatch_meanwhile(
         return declines()
 
     on_model(monkeypatch, slow_declines)
-    monkeypatch.setattr(service, "start_up", lambda: None)
-    with TestClient(service.app) as client:
-        body = {"concurrency": 5, "eval_set": "held_out", "tiny": True}
-        assert client.post("/evaluations", json=body).status_code == 202
-        refused = client.post("/dispatches", json={"concurrency": 3})
-        assert refused.status_code == 409
-        release.set()
+    started = ask("start_evaluation", concurrency=5, eval_set="held_out", tiny=True)
+    assert started == {"accepted": True}
+    assert ask("start_dispatch", concurrency=3) == {
+        "refused": "An evaluation is running"
+    }
+    release.set()
+    work_ended()
     evaluations = api.request("GET", "/evaluations")
     assert len(evaluations) == 1
     scored = api.request("GET", f"/evaluations/{evaluations[0]['run_id']}")

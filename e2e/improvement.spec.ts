@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { AGENT, DANA, signIn, test } from "./helpers";
+import { DANA, payloads, signIn, test } from "./helpers";
 
 test("Dana starts a round, which reaches the agent's service as hers", async ({
   page,
@@ -12,11 +12,8 @@ test("Dana starts a round, which reaches the agent's service as hers", async ({
   await dialog.getByRole("button", { name: "Start a round" }).click();
   await expect(dialog).toBeHidden();
   await expect
-    .poll(async () => {
-      const starts = await request.get(`${AGENT}/starts`);
-      return (await starts.json()) as unknown[];
-    })
-    .toContainEqual({ run: "round", handler_id: "HND-01" });
+    .poll(() => payloads(request))
+    .toContainEqual({ operation: "start_round", handler_id: "HND-01" });
 });
 
 test("Dana approves a proposal after seeing its diff and confirming", async ({
@@ -60,12 +57,9 @@ test("Dana approves a proposal after seeing its diff and confirming", async ({
   await dialog.getByRole("button", { name: "Approve" }).click();
   await expect(dialog).toBeHidden();
   await expect
-    .poll(async () => {
-      const starts = await agent.get(`${AGENT}/starts`);
-      return (await starts.json()) as unknown[];
-    })
+    .poll(() => payloads(agent))
     .toContainEqual({
-      run: "decision",
+      operation: "decide_proposal",
       round_id: roundId,
       decision: "approve",
       reason: "",

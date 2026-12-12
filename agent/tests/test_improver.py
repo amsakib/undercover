@@ -6,21 +6,27 @@ memory."""
 import json
 import re
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
 import pytest
-from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 from sqlalchemy import func, select
 
-from agent import api, connections, dispatcher, harness, improver, improver_api, service
+from agent import (
+    api,
+    connections,
+    dispatcher,
+    harness,
+    improver,
+    improver_api,
+    operations,
+)
+from agent.tests.serving import ask, reach_the_agent, work_ended
 from agent.tests.stubs import COST, USAGE, approval, call, decision, declines
-from backend import agent_service
 from backend.db import engine
 from backend.main import app
 from backend.round_records import version_scores
@@ -34,7 +40,6 @@ KEYS = [
 ]
 ANSWERS = {k["claim_id"]: k for k in KEYS}
 HELD_OUT = json.loads((DATA / "evals" / "held_out_decisions.json").read_text())
-WAIT = 60
 
 
 class Script(BaseChatModel):
@@ -181,32 +186,6 @@ def round_runs(round_id):
         return [dict(row._mapping) for row in rows]
 
 
-def finish_work():
-    service.app.state.workers.runs.submit(lambda: None).result(WAIT)
-
-
-@contextmanager
-def service_running():
-    """The agent's service, with the backend reaching it in-process, once its
-    startup has run."""
-
-    with TestClient(service.app) as agent:
-
-        def start(path, body):
-            response = agent.post(path, json=body)
-            if response.status_code == 409:
-                raise HTTPException(409, response.json()["detail"])
-            response.raise_for_status()
-
-        real = agent_service.start
-        agent_service.start = start
-        try:
-            service.app.state.workers.started.result(WAIT)
-            yield agent
-        finally:
-            agent_service.start = real
-
-
 def test_a_round_first_evaluates_the_current_version_once(monkeypatch):
     stages = []
     record_stage = improver_api.record_stage
@@ -289,10 +268,10 @@ def test_an_approved_change_is_saved_evaluated_and_kept_by_the_rule(
     assert waiting["proposal"]["diff"]
     assert current() == 1
 
-    with service_running():
-        round_id = waiting["round_id"]
-        assert handler().post(f"/api/rounds/{round_id}/approve").status_code == 202
-        finish_work()
+    reach_the_agent(monkeypatch)
+    round_id = waiting["round_id"]
+    assert handler().post(f"/api/rounds/{round_id}/approve").status_code == 202
+    work_ended()
 
     decided = latest_round()
     assert decided["decisions"][0]["decided_by_name"] == "Dana Whitfield"
@@ -337,13 +316,12 @@ def test_an_approval_while_a_dispatch_runs_is_refused(monkeypatch):
     models(monkeypatch, change())
     improver.start_round("HND-01")
     round_id = latest_round()["round_id"]
-    with service_running():
-        workers = service.app.state.workers
-        service.take(workers, "A dispatch")
-        try:
-            refused = handler().post(f"/api/rounds/{round_id}/approve")
-        finally:
-            workers.running.release()
+    reach_the_agent(monkeypatch)
+    operations.going.take("A dispatch")
+    try:
+        refused = handler().post(f"/api/rounds/{round_id}/approve")
+    finally:
+        operations.going.running.release()
     assert refused.status_code == 409
     assert refused.json()["detail"] == "A dispatch is running"
     found = latest_round()
@@ -523,10 +501,11 @@ def test_a_restart_leaves_a_waiting_round_waiting_and_resumes_it(monkeypatch):
     models(monkeypatch, change(effort="low"), call("run_evaluation"), done())
     improver.start_round("HND-01")
     round_id = latest_round()["round_id"]
-    with service_running():
-        assert latest_round()["stage"] == "awaiting_change"
-        assert handler().post(f"/api/rounds/{round_id}/approve").status_code == 202
-        finish_work()
+    reach_the_agent(monkeypatch)
+    assert ask("health") == {"healthy": True}
+    assert latest_round()["stage"] == "awaiting_change"
+    assert handler().post(f"/api/rounds/{round_id}/approve").status_code == 202
+    work_ended()
     found = latest_round()
     assert found["stage"] == "finished"
     assert found["verdict"] is not None
@@ -535,8 +514,7 @@ def test_a_restart_leaves_a_waiting_round_waiting_and_resumes_it(monkeypatch):
 def test_a_restart_stops_a_round_left_evaluating():
     created = improver_api.create_round("HND-01")
     improver_api.record_stage(created["round_id"], "evaluating", 2)
-    with service_running():
-        pass
+    assert ask("health") == {"healthy": True}
     assert latest_round()["stage"] == "stopped"
 
 

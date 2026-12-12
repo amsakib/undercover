@@ -7,6 +7,7 @@ are two ways in: `work`, for the dispatcher and the command line, and
 """
 
 import contextvars
+import threading
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -27,6 +28,9 @@ from agent.tools import ClaimContext
 REASON_LIMIT = 200
 PASSED_ON = (ModelRateLimitError, ModelTimeoutError)
 ANSWERED = ("decided", "sent_back")
+
+# Set when the agent is stopping, so a claim cut off by that isn't a failed attempt
+stopping = threading.Event()
 
 
 @dataclass(frozen=True)
@@ -172,16 +176,19 @@ def attempt(claim_id: str, start: Callable[[], None]) -> str:
 
     A rate limit or timeout that outlasts the claim graph's retries is raised
     with the claim still in progress, so whoever retries carries it on from its
-    last saved step as the same attempt. A claim that fails with any other error
-    before its decision goes back in the queue and starts afresh next time. A
-    claim with a decision stays in progress until it is paid.
+    last saved step as the same attempt. So is a claim cut off because the agent is
+    stopping, for the next dispatch. A claim that fails with any other error before
+    its decision goes back in the queue and starts afresh next time. A claim with a
+    decision stays in progress until it is paid.
     """
     try:
         start()
         reason = "the agent finished without recording a decision"
-    except PASSED_ON:
-        raise
-    except Exception as error:  # noqa: BLE001 any other failure releases the claim
+    except Exception as error:
+        if stopping.is_set():
+            return f"{claim_id} stays in progress, since the agent is stopping"
+        if isinstance(error, PASSED_ON):
+            raise
         reason = f"{type(error).__name__}: {error}"[:REASON_LIMIT]
     claim = api.claim(claim_id)
     if claim["status"] == "in_progress" and claim["decision"] is None:

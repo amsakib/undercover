@@ -1,7 +1,8 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from agent import api, connections, graph
+from agent import api, connections, entrypoint, graph, harness
+from agent.readiness import Readiness
 from agent.tests.standins import context_layer as serve_context_layer
 from agent.tests.standins import stand_in_gateway
 from agent.tests.stubs import check_with, passes
@@ -41,6 +42,7 @@ def no_outside_services(monkeypatch):
         "LANGFUSE_SECRET_KEY",
         "MODEL_NAME",
         "MODEL_REQUESTS_PER_MINUTE",
+        "UNDERCOVER_AGENT_RUNTIME",
         "UNDERCOVER_API",
         "UNDERCOVER_CONTEXT",
         "UNDERCOVER_GATEWAY_URL",
@@ -54,6 +56,15 @@ def resumed(monkeypatch):
     calls: list[str] = []
     monkeypatch.setattr(agent_service, "resume", calls.append)
     return calls
+
+
+@pytest.fixture(autouse=True)
+def not_ready_yet(monkeypatch):
+    """Each test's first request to the agent gets it ready, and none finds the
+    agent stopping."""
+    monkeypatch.setattr(entrypoint, "readiness", Readiness())
+    yield
+    harness.stopping.clear()
 
 
 @pytest.fixture(autouse=True)

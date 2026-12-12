@@ -231,8 +231,8 @@ def round_config(found: dict[str, Any]) -> RunnableConfig:
     }
 
 
-def run(found: dict[str, Any], inputs: Any) -> None:
-    """Run the improver on a round's thread until it proposes or ends.
+def run(found: dict[str, Any], inputs: Any) -> str:
+    """Run the improver on a round's thread until it proposes or ends, and say which.
 
     A proposal is recorded with the backend and waits for a handler; one the
     backend refuses, outside the models allowed, goes back to the improver as a
@@ -248,10 +248,10 @@ def run(found: dict[str, Any], inputs: Any) -> None:
         proposal = {"kind": PROPOSALS[request["name"]], **request["args"]}
         try:
             improver_api.record_proposal(round_id, proposal)
-            return
+            return f"round {round_id} waits for a handler"
         except api.Refused as refusal:
             if stopped(round_id):
-                return
+                return f"round {round_id} was stopped"
             rejection = {"type": "reject", "message": str(refusal)}
             result = agent.invoke(
                 Command(resume={"decisions": [rejection]}),
@@ -260,9 +260,10 @@ def run(found: dict[str, Any], inputs: Any) -> None:
                 durability="sync",
             )
     improver_api.finish_round(round_id)
+    return f"round {round_id} is finished"
 
 
-def start_round(handler_id: str) -> None:
+def start_round(handler_id: str) -> str:
     """Start a round: the first evaluations the current version still needs, then
     the improver."""
     found = improver_api.create_round(handler_id)
@@ -272,9 +273,9 @@ def start_round(handler_id: str) -> None:
         refusal = evaluate(found, found["current_version"], "first_evaluations", needed)
         if refusal or stopped(round_id):
             improver_api.finish_round(round_id)
-            return
+            return f"round {round_id} ended at its first evaluations"
     improver_api.record_stage(round_id, "improver_working", 0)
-    run(found, {"messages": [HumanMessage(BEGIN)]})
+    return run(found, {"messages": [HumanMessage(BEGIN)]})
 
 
 def record_decision(round_id: int, decision: str, reason: str, handler_id: str) -> None:
@@ -284,7 +285,7 @@ def record_decision(round_id: int, decision: str, reason: str, handler_id: str) 
     )
 
 
-def resume(round_id: int, decision: str, reason: str) -> None:
+def resume(round_id: int, decision: str, reason: str) -> str:
     """Carry on a round from its saved progress with a handler's decision."""
     answer = (
         {"type": "approve"}
@@ -294,7 +295,9 @@ def resume(round_id: int, decision: str, reason: str) -> None:
             "message": f"A handler rejected this: {reason}",
         }
     )
-    run(improver_api.round_record(round_id), Command(resume={"decisions": [answer]}))
+    return run(
+        improver_api.round_record(round_id), Command(resume={"decisions": [answer]})
+    )
 
 
 def stop_working_rounds() -> None:
