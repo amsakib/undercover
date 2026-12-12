@@ -14,7 +14,13 @@ export interface AgentCoreStackProps extends StackProps {
 // The agent's settings that aren't secrets, from agentcore/.env.local beside the credentials'
 // values, or else from the environment agentcore deploy runs in, so nobody's addresses are
 // written into agentcore.json
-const SETTINGS = ['UNDERCOVER_API', 'UNDERCOVER_GATEWAY_URL', 'UNDERCOVER_MEMORY_ID'];
+const SETTINGS = [
+  'UNDERCOVER_API',
+  'UNDERCOVER_GATEWAY_URL',
+  'UNDERCOVER_MEMORY_ID',
+  'MODEL_NAME',
+  'MODEL_REQUESTS_PER_MINUTE',
+];
 
 /**
  * The stack the AgentCore CLI deploys. Everything declared in agentcore/agentcore.json is

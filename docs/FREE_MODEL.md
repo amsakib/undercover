@@ -1,6 +1,6 @@
 # Running UnderCover on a free model
 
-Set one environment variable, `MODEL_NAME`, to a free model on OpenRouter. It replaces every paid model our code chooses, with no code change. On AWS it has to be set in two places, and one of them needs a one-line change first.
+Set one environment variable, `MODEL_NAME`, to a free model on OpenRouter. It replaces every paid model our code chooses except the judge, with no code change. On AWS it has to be set in two places: for the app and for the agent.
 
 | What calls a model | Who reads `MODEL_NAME` | Without it |
 |---|---|---|
@@ -54,23 +54,9 @@ The app on Lambda has no `OPENROUTER_API_KEY`, so the judge is never called ther
 
 ### 2. The agent on AgentCore Runtime
 
-`agentcore deploy` passes on only the settings named in a list, and `MODEL_NAME` isn't in it. Putting it in `agentcore/.env.local` alone does nothing, and gives no error.
+`agentcore deploy` passes on only the settings named in `SETTINGS` in `agentcore/cdk/lib/cdk-stack.ts`. `MODEL_NAME` and `MODEL_REQUESTS_PER_MINUTE` were added to it on 2026-12-12. In a copy of the project from before that, add them, or they are dropped with no error.
 
-**Add it to the list.** In `agentcore/cdk/lib/cdk-stack.ts`, change `SETTINGS` to:
-
-```ts
-const SETTINGS = [
-  'UNDERCOVER_API',
-  'UNDERCOVER_GATEWAY_URL',
-  'UNDERCOVER_MEMORY_ID',
-  'MODEL_NAME',
-  'MODEL_REQUESTS_PER_MINUTE',
-];
-```
-
-This file belongs to the platform team, so the change isn't made in the repo.
-
-**Give it a value.** In the notebook cell that writes `agentcore/.env.local`, add both to `settings`:
+**Give them values.** In the notebook cell that writes `agentcore/.env.local`, add both to `settings`:
 
 ```python
 settings = {
