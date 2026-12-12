@@ -15,9 +15,9 @@ The claims pilot from `docs/SPEC.md` is built, to the plan in `docs/PLAN.md`. Th
   - An evaluation of the evaluation set's five tiny claims at N=3 finished in 2 minutes, with five of five right. Its grades came from the judge's stand-in and mean nothing.
   - A dispatch with nothing waiting finished at once.
   - 67 model calls in all (33, 2 and 32), at $0.
-- **Before using the app again: `npm run seed`.** The Supabase database is from before this change and lacks the new columns and tables, so the app fails on it until it is seeded again, which empties its queue, runs and scores.
+- The Supabase database was seeded again on 2026-12-12 with the new columns and tables. Any other database from before this change needs `npm run seed` too, or the app fails on it.
 - Not checked: the lock on starting work and the checkpoints on Supabase itself (the lock is a row update, tested on SQLite only), signing in through Supabase Auth since the change, Jev's grades, anything on AWS, the transaction pooler, N=25 live, rounds live, and Windows.
-- On AgentCore Runtime, `MODEL_NAME` isn't passed on by the platform team's deployment, so the agent there runs its check and its improver on the paid `openai/gpt-6-luna`, whatever the app has set.
+- On AgentCore Runtime, `MODEL_NAME` isn't passed on by the platform team's deployment, so the agent there runs its check and its improver on the paid `openai/gpt-6-luna`, whatever the app has set. `docs/FREE_MODEL.md` says how to pass it on.
 - For data governance: `context/data_dictionary.yaml` doesn't list the app's new `sent_back` status either.
 - Known gaps: a sign-off the agent never hears about pays, but the claim isn't saved to memory; nor is a claim paid just before the agent dies, since memory comes last. After the agent restarts mid-run, new starts are refused for up to five minutes.
 
