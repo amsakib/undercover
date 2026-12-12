@@ -6,6 +6,7 @@ import { DecisionPanel } from "./DecisionPanel";
 import { PageHeader } from "./PageHeader";
 import { ClaimBadge } from "./StatusBadge";
 import { label, money } from "./format";
+import { SentBack } from "./SentBack";
 import { SignOff } from "./SignOff";
 
 function PolicyPanel({ policy }: Readonly<{ policy: Policy }>) {
@@ -109,7 +110,7 @@ export function ClaimPage({ claimId }: Readonly<{ claimId: string }>) {
 
   const status = claim?.status;
   useEffect(() => {
-    if (status !== "in_progress") return;
+    if (status !== "in_progress" && status !== "sent_back") return;
     const timer = setInterval(load, POLL_MS);
     return () => {
       clearInterval(timer);
@@ -164,9 +165,16 @@ export function ClaimPage({ claimId }: Readonly<{ claimId: string }>) {
             </p>
           ) : (
             claim.status === "awaiting_signoff" && (
-              <SignOff claim={claim} onSigned={setClaim} />
+              <SignOff claim={claim} onAnswered={setClaim} />
             )
           )}
+          {claim.status === "sent_back" && (
+            <p className="panel muted">
+              Sent back to the agent. If the agent doesn&apos;t pick it up, the
+              next dispatch will.
+            </p>
+          )}
+          <SentBack decisions={claim.sent_back} />
           <ClaimPanel claim={claim} />
         </div>
         <div className="column">

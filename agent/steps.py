@@ -68,6 +68,11 @@ def node_steps(node: str, update: Any, route: RouteName) -> Iterator[Step]:
     if node == "__interrupt__":
         yield ("message", "Waiting for a handler's sign-off.", None)
         return
+    if node == "sign_off":
+        signed = "Signed off and paid by the handler."
+        again = "Deciding the claim again with the handler's note."
+        yield ("message", signed if update["decision"] else again, None)
+        return
     for written in update if isinstance(update, list) else [update]:
         if node == "check":
             yield ("check", written["check"], None)
@@ -77,8 +82,6 @@ def node_steps(node: str, update: Any, route: RouteName) -> Iterator[Step]:
             yield ("message", paid(written), None)
         if node == "remember":
             yield saved(written)
-    if node == "sign_off":
-        yield ("message", "Signed off and paid by the handler.", None)
 
 
 def paid(written: dict[str, Any]) -> str:

@@ -22,13 +22,14 @@ const STATUSES: ClaimRow["status"][] = [
   "in_progress",
   "awaiting_signoff",
   "decided",
+  "sent_back",
 ];
 
 function queue(): ClaimRow[] {
   return Array.from({ length: 25 }, (_, i) => ({
     ...ROW,
     claim_id: `CLM-${String(1001 + i)}`,
-    status: STATUSES[i % 4] ?? "waiting",
+    status: STATUSES[i % 5] ?? "waiting",
   }));
 }
 
@@ -46,10 +47,11 @@ it("lists every claim with its customer, status and decision", async () => {
   expect(await screen.findByText("CLM-1001")).toBeDefined();
   expect(table().getAllByRole("row")).toHaveLength(26);
   expect(table().getAllByText("Maya Patel")).toHaveLength(25);
-  expect(table().getAllByText("Waiting")).toHaveLength(7);
-  expect(table().getAllByText("In progress")).toHaveLength(6);
-  expect(table().getAllByText("Waiting for sign-off")).toHaveLength(6);
-  expect(table().getAllByText("Decided")).toHaveLength(6);
+  expect(table().getAllByText("Waiting")).toHaveLength(5);
+  expect(table().getAllByText("In progress")).toHaveLength(5);
+  expect(table().getAllByText("Waiting for sign-off")).toHaveLength(5);
+  expect(table().getAllByText("Decided")).toHaveLength(5);
+  expect(table().getAllByText("Sent back")).toHaveLength(5);
   expect(table().getAllByText("$420.00")).toHaveLength(25);
   expect(table().getAllByText("None yet")).toHaveLength(25);
   expect(screen.getByText("CLM-1001").getAttribute("href")).toBe(
@@ -67,11 +69,12 @@ it("counts the claims in each status on the cards", async () => {
       .map((li) => li.textContent),
   ).toEqual([
     "25Claims",
-    "7Waiting",
-    "6In progress",
-    "6Waiting for sign-off",
+    "5Waiting",
+    "5In progress",
+    "5Waiting for sign-off",
+    "5Sent back",
     "0Left for a handler",
-    "6Decided",
+    "5Decided",
   ]);
 });
 
@@ -163,6 +166,7 @@ it("shows the summary of a finished dispatch", async () => {
         declined: 1,
         referred: 1,
         awaiting_signoff: [{ claim_id: "CLM-1003", payout: 1250 }],
+        sent_back: ["CLM-1007"],
         needs_handler: ["CLM-1004"],
         in_progress: ["CLM-1005", "CLM-1006"],
       },
@@ -176,6 +180,7 @@ it("shows the summary of a finished dispatch", async () => {
   expect(summary.getAllByRole("listitem").map((li) => li.textContent)).toEqual([
     "2 approved, 1 declined, 1 referred",
     "CLM-1003: $1,250.00 waiting for a handler's sign-off",
+    "Sent back to the agent: CLM-1007",
     "Left for a handler: CLM-1004",
     "Still in progress: CLM-1005, CLM-1006",
   ]);

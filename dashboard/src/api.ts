@@ -1,7 +1,12 @@
 import { accessToken } from "./auth";
 
 export type Status =
-  "waiting" | "in_progress" | "awaiting_signoff" | "decided" | "needs_handler";
+  | "waiting"
+  | "in_progress"
+  | "awaiting_signoff"
+  | "sent_back"
+  | "decided"
+  | "needs_handler";
 
 interface ClaimBase {
   claim_id: string;
@@ -50,6 +55,16 @@ export interface Decision {
   hold_reason: string | null;
 }
 
+/** A decision a handler sent back to the agent, with their note. */
+export interface SentBackDecision {
+  sent_back_id: number;
+  decision: Decision;
+  note: string;
+  sent_back_by: string;
+  sent_back_by_name: string | null;
+  sent_back_at: string;
+}
+
 export interface Payment {
   amount: number;
   paid_by: string;
@@ -69,6 +84,7 @@ export interface Claim extends ClaimBase {
   evaluation_id: number | null;
   decision: Decision | null;
   payment: Payment | null;
+  sent_back: SentBackDecision[];
 }
 
 export interface Policy {
@@ -123,6 +139,7 @@ export type Step =
   | (StepBase & { kind: "lookup"; detail: Lookup })
   | (StepBase & { kind: "memory_search"; detail: MemorySearch })
   | (StepBase & { kind: "refusal"; detail: { by: string } })
+  | (StepBase & { kind: "sent_back"; detail: { sent_back_by: string } })
   | (StepBase & {
       kind:
         | "check"
@@ -160,6 +177,7 @@ export interface RunSummary {
   declined: number;
   referred: number;
   awaiting_signoff: { claim_id: string; payout: number }[];
+  sent_back: string[];
   needs_handler: string[];
   in_progress: string[];
 }
@@ -431,6 +449,8 @@ export const api = {
   changeSettings: (settings: PlatformSettings) =>
     post<SettingsRecord>("/api/settings", settings),
   signOff: (id: string) => post<Claim>(`/api/claims/${id}/sign-off`, {}),
+  sendBack: (id: string, note: string) =>
+    post<Claim>(`/api/claims/${id}/send-back`, { note }),
   runSettings: () => request<RunSettings>("/api/runs/settings"),
   startDispatch: (concurrency: number) =>
     post<{ status: string }>("/api/dispatches/start", { concurrency }),

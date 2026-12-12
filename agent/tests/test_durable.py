@@ -139,7 +139,7 @@ def test_a_claim_with_nothing_to_resume_is_refused(ready):
 
 def test_a_claim_still_waiting_for_its_sign_off_is_not_resumed():
     work("CLM-1001", stub(*approval(1250)))
-    with pytest.raises(harness.CannotResume, match="waiting for a handler's sign-off"):
+    with pytest.raises(harness.CannotResume, match="is awaiting_signoff"):
         resume("CLM-1001")
 
 

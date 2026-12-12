@@ -33,6 +33,7 @@ claims = Table(
     Column("evaluation_id", Integer),
     Column("copy_of", Text),
     Column("data", JSON),
+    Column("resume_heard_at", Text),
 )
 policies = record("policies", "policy_id")
 held_out_claims = record("held_out_claims", "claim_id")
@@ -63,6 +64,16 @@ decisions = Table(
     Column("signed_off_at", Text),
     Column("approval_limit", Float),
     Column("hold_reason", Text),
+)
+sent_back_decisions = Table(
+    "sent_back_decisions",
+    metadata,
+    Column("sent_back_id", Integer, primary_key=True, autoincrement=True),
+    Column("claim_id", Text),
+    Column("decision", JSON),
+    Column("note", Text),
+    Column("sent_back_by", Text),
+    Column("sent_back_at", Text),
 )
 calculations = Table(
     "calculations",

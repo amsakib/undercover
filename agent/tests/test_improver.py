@@ -201,7 +201,7 @@ def service_running():
         real = agent_service.start
         agent_service.start = start
         try:
-            service.app.state.workers.resumes.submit(lambda: None).result(WAIT)
+            service.app.state.workers.started.result(WAIT)
             yield agent
         finally:
             agent_service.start = real

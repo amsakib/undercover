@@ -17,7 +17,7 @@ import os
 import threading
 import time
 from collections.abc import AsyncIterator, Callable
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from typing import Any, Literal
@@ -34,13 +34,14 @@ logger = logging.getLogger("uvicorn.error")
 
 @dataclass
 class Workers:
-    """The service's one worker for runs, its workers for resumed claims, and the
-    lock held while something is running and what holds it."""
+    """The service's one worker for runs, its workers for resumed claims, the lock
+    held while something is running and what holds it, and its startup."""
 
     runs: ThreadPoolExecutor = field(default_factory=lambda: ThreadPoolExecutor(1))
     resumes: ThreadPoolExecutor = field(default_factory=ThreadPoolExecutor)
     running: threading.Lock = field(default_factory=threading.Lock)
     holder: str = ""
+    started: Future[None] = field(default_factory=Future)
 
 
 class DispatchStart(BaseModel):
@@ -124,7 +125,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     workers = Workers()
     app.state.workers = workers
     workers.resumes.submit(connections.checkpointer)
-    workers.resumes.submit(start_up)
+    workers.started = workers.resumes.submit(start_up)
     yield
     workers.resumes.shutdown(wait=True, cancel_futures=True)
     workers.runs.shutdown(wait=True, cancel_futures=True)

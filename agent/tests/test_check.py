@@ -14,7 +14,9 @@ from agent.tests.stubs import (
     check_with,
     claim,
     decision,
+    resume,
     screening,
+    sign_off,
     steps,
     stub,
     work,
@@ -101,9 +103,10 @@ def test_an_error_in_the_check_fails_the_claim_as_any_error_does(monkeypatch):
 def test_a_resumed_thread_is_not_checked_again(monkeypatch):
     check_with(monkeypatch, scripted(screening()))
     work("CLM-1004", stub(*approval(1250)))
-    api.request("POST", "/claims/CLM-1004/sign-off")
-    work("CLM-1004", stub())
-    assert claim("CLM-1004")["status"] == "decided"
+    sign_off("CLM-1004")
+    resume("CLM-1004")
+    texts = [s["text"] for s in steps("CLM-1004")]
+    assert texts[-1] == "Signed off and paid by the handler."
     assert [s["kind"] for s in steps("CLM-1004")].count("check") == 1
 
 

@@ -89,7 +89,13 @@ def start_claim(claim_id: str, start: ClaimStart, conn: DB) -> dict[str, Any]:
     """Start work on a waiting claim on a new thread of the agent's."""
     require_status(conn, claim_id, "waiting")
     refuse_for_a_round_that_cant_go_on(conn, claim_id)
-    set_claim(conn, claim_id, status="in_progress", thread_id=start.thread_id)
+    set_claim(
+        conn,
+        claim_id,
+        status="in_progress",
+        thread_id=start.thread_id,
+        resume_heard_at=None,
+    )
     conn.commit()
     return claim_record(conn, claim_id)
 

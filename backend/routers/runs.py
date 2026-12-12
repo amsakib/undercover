@@ -8,6 +8,7 @@ from sqlalchemy import func, select, update
 
 from backend import agent_service
 from backend.auth import AgentKey, Handler
+from backend.claim_records import being_resumed
 from backend.clock import now
 from backend.db import DB
 from backend.evaluation_records import grade_evaluation
@@ -21,7 +22,7 @@ from backend.schemas import (
 from backend.tables import claims, runs
 from backend.version_records import current_version
 
-WORKED = ("in_progress", "waiting")
+WORKED = ("in_progress", "waiting", "sent_back")
 
 router = APIRouter(prefix="/api")
 
@@ -40,10 +41,15 @@ def start_dispatch(start: DispatchStart) -> dict[str, str]:
 
 @router.post("/dispatches", operation_id="create_dispatch", dependencies=[AgentKey])
 def create_dispatch(start: DispatchCreate, conn: DB) -> dict[str, Any]:
-    """Create a dispatch of every claim in progress and every waiting claim,
-    oldest submitted first."""
+    """Create a dispatch of every claim in progress, sent back or waiting, oldest
+    submitted first, leaving out those the agent is resuming."""
     rows = conn.execute(
-        select(claims.c.claim_id, claims.c.data)
+        select(
+            claims.c.claim_id,
+            claims.c.status,
+            claims.c.resume_heard_at,
+            claims.c.data,
+        )
         .where(claims.c.status.in_(WORKED), claims.c.evaluation_id.is_(None))
         .order_by(claims.c.position)
     )
@@ -57,7 +63,15 @@ def create_dispatch(start: DispatchCreate, conn: DB) -> dict[str, Any]:
         round_id=None,
         **start.model_dump(),
     )
-    add_claims(conn, run_id, [row.claim_id for row in oldest_first])
+    add_claims(
+        conn,
+        run_id,
+        [
+            row.claim_id
+            for row in oldest_first
+            if not being_resumed(row.status, row.resume_heard_at)
+        ],
+    )
     conn.commit()
     return run_record(conn, run_id)
 

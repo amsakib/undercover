@@ -18,13 +18,15 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.runnables import RunnableConfig
 from langgraph.types import Command, StateSnapshot
 
-from agent import api, connections, tools
+from agent import api, connections, review, tools
 from agent.graph import ClaimGraph, claim_graph, first_input
+from agent.heartbeat import heartbeat
 from agent.steps import node_steps
 from agent.tools import ClaimContext
 
 REASON_LIMIT = 200
 PASSED_ON = (ModelRateLimitError, ModelTimeoutError)
+ANSWERED = ("decided", "sent_back")
 
 
 @dataclass(frozen=True)
@@ -191,14 +193,6 @@ def attempt(claim_id: str, start: Callable[[], None]) -> str:
     return outcome(claim)
 
 
-def answer(claim: dict[str, Any]) -> dict[str, Any] | None:
-    """The handler's answer to a paused claim, from the app's record, if any."""
-    decision = claim["decision"]
-    if decision is None or decision["signed_off_by"] is None:
-        return None
-    return {k: decision[k] for k in ("signed_off_by", "signed_off_at")}
-
-
 def ready(
     claim: dict[str, Any], assignment: Assignment, llm: BaseChatModel | None
 ) -> ClaimWork:
@@ -219,23 +213,46 @@ def start(work: ClaimWork) -> None:
     claim_id = work.claim["claim_id"]
     thread_id = new_thread(claim_id)
     api.start_claim(claim_id, thread_id)
-    run_graph(work, thread_id, first_input(claim_id))
+    run_graph(work, thread_id, first_input(claim_id, review.note(work.claim)))
 
 
 def carry_on(work: ClaimWork) -> None:
     """Carry on a claim in progress from its last saved step, or from the start
-    if it has none."""
-    inputs = None if work.saved().next else first_input(work.claim["claim_id"])
-    run_graph(work, work.claim["thread_id"], inputs)
+    if it has none.
+
+    One sent back with a note the model hasn't read is resumed from its pause,
+    which a claim stopped just before it reaches first. A claim stopped earlier
+    than that has no pause to answer, so it starts afresh with the note.
+    """
+    claim_id, thread_id = work.claim["claim_id"], work.claim["thread_id"]
+    state = work.saved()
+    note = review.note(work.claim)
+    if note is None or note.id in {m.id for m in state.values.get("messages", [])}:
+        inputs = None if state.next else first_input(claim_id, note)
+    elif "sign_off" in state.next:
+        if not state.interrupts:
+            run_graph(work, thread_id, None)
+        inputs = Command(resume=review.answer(work.claim))
+    else:
+        connections.checkpointer().delete_thread(thread_id)
+        inputs = first_input(claim_id, note)
+    run_graph(work, thread_id, inputs)
 
 
 def work(
     claim_id: str, assignment: Assignment, llm: BaseChatModel | None = None
 ) -> str:
     """Work one claim to its assignment and report back in one line: a waiting
-    claim starts on a new thread, and one in progress carries on as the same
-    attempt."""
+    claim starts on a new thread, and one in progress or sent back carries on as
+    the same attempt. A claim the agent is resuming is left alone."""
     claim = api.claim(claim_id)
+    if claim["being_resumed"]:
+        return f"{claim_id} is being resumed, so it is left alone"
+    if claim["status"] == "sent_back":
+        try:
+            claim = api.take_sent_back_claim(claim_id, "dispatch")
+        except api.Refused as refusal:
+            return f"{claim_id} is left alone: {refusal}"
     begin = {"waiting": start, "in_progress": carry_on}.get(claim["status"])
     if begin is None:
         return f"{claim_id} is {claim['status']}, so there is nothing to work on"
@@ -244,23 +261,29 @@ def work(
 
 def paused_work(claim_id: str, llm: BaseChatModel | None = None) -> ClaimWork:
     """A paused claim that a handler has answered, ready to resume outside any
-    run on the current version; or CannotResume, with the reason."""
-    found = ready(api.claim(claim_id), current_assignment(), llm)
-    if not found.claim["thread_id"] or not found.saved().interrupts:
+    run on the current version, and taken if it was sent back; or CannotResume,
+    with the reason."""
+    claim = api.claim(claim_id)
+    found = ready(claim, current_assignment(), llm)
+    if not claim["thread_id"] or not found.saved().interrupts:
         raise CannotResume(f"{claim_id} isn't paused")
-    if answer(found.claim) is None:
-        raise CannotResume(f"{claim_id} is waiting for a handler's sign-off")
+    if claim["status"] not in ANSWERED:
+        raise CannotResume(f"{claim_id} is {claim['status']}, so it can't be resumed")
+    if claim["status"] == "sent_back":
+        try:
+            api.take_sent_back_claim(claim_id, "resume")
+        except api.Refused as refusal:
+            raise CannotResume(str(refusal)) from refusal
     return found
 
 
 def resume(work: ClaimWork) -> str:
     """Resume a paused claim with the handler's answer and report back in one
-    line."""
+    line, telling the app each minute that it is still going."""
     claim = work.claim
-    return attempt(
-        claim["claim_id"],
-        lambda: run_graph(work, claim["thread_id"], Command(resume=answer(work.claim))),
-    )
+    claim_id, answer = claim["claim_id"], Command(resume=review.answer(claim))
+    with heartbeat(lambda: api.record_claim_heartbeat(claim_id)):
+        return attempt(claim_id, lambda: run_graph(work, claim["thread_id"], answer))
 
 
 def in_progress() -> list[dict[str, Any]]:

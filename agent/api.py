@@ -22,6 +22,9 @@ class Refused(Exception):
     """The backend refused a request, such as a payment that waits for sign-off."""
 
 
+FAILED = (Refused, httpx.HTTPError)
+
+
 def request(method: str, path: str, **kwargs: Any) -> Any:
     """Send one request and return its JSON, or raise Refused with the reason."""
     headers = {"X-API-Key": os.environ.get("UNDERCOVER_API_KEY", "")}
@@ -96,6 +99,14 @@ def release(claim_id: str, reason: str) -> dict[str, Any]:
         f"/claims/{claim_id}/release",
         json={"reason": reason},
     )
+
+
+def take_sent_back_claim(claim_id: str, taken_by: str) -> dict[str, Any]:
+    return request("POST", f"/claims/{claim_id}/take", json={"taken_by": taken_by})
+
+
+def record_claim_heartbeat(claim_id: str) -> None:
+    request("POST", f"/claims/{claim_id}/heartbeat")
 
 
 def calculate_payout(claim_id: str, body: dict[str, Any]) -> dict[str, Any]:

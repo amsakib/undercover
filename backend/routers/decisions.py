@@ -12,6 +12,7 @@ from backend.business_settings import approval_limit
 from backend.claim_records import (
     claim_record,
     move_claim,
+    refuse_a_copy,
     require_status,
     set_claim,
 )
@@ -175,8 +176,7 @@ def sign_off(
     """Sign off an approved payout over the limit as the signed-in handler, which
     pays it, and tell the agent so its thread can finish; an evaluation's copy is
     never signed off."""
-    if claim_record(conn, claim_id)["evaluation_id"] is not None:
-        raise HTTPException(409, f"Claim {claim_id} is an evaluation's copy")
+    refuse_a_copy(conn, claim_id)
     move_claim(conn, claim_id, "awaiting_signoff", status="decided")
     conn.execute(
         update(decisions)

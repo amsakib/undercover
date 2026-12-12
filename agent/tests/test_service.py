@@ -41,7 +41,9 @@ def test_a_resume_is_refused_before_a_handler_answers(monkeypatch):
     with TestClient(service.app) as client:
         refused = client.post("/claims/CLM-1004/resume")
     assert refused.status_code == 409
-    assert refused.json()["detail"] == "CLM-1004 is waiting for a handler's sign-off"
+    assert refused.json()["detail"] == (
+        "CLM-1004 is awaiting_signoff, so it can't be resumed"
+    )
     assert claim("CLM-1004")["status"] == "awaiting_signoff"
 
 

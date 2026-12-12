@@ -110,9 +110,15 @@ def claim_rows(conn: Connection, run_id: int) -> list[dict[str, Any]]:
     ]
 
 
+def in_status(rows: list[dict[str, Any]], *statuses: str) -> list[str]:
+    """A run's claims in any of the statuses, in order."""
+    return [r["claim_id"] for r in rows if r["status"] in statuses]
+
+
 def summary(rows: list[dict[str, Any]]) -> dict[str, Any]:
     """What a run came to, from the records: decisions by kind, payouts waiting
-    for a sign-off, and claims left for a handler or still in progress."""
+    for a sign-off, and claims sent back since, left for a handler or still in
+    progress."""
     made = [r["decision"]["decision"] for r in rows if r["decision"]]
     return {
         "approved": made.count("approve"),
@@ -123,12 +129,9 @@ def summary(rows: list[dict[str, Any]]) -> dict[str, Any]:
             for r in rows
             if r["status"] == "awaiting_signoff"
         ],
-        "needs_handler": [
-            r["claim_id"] for r in rows if r["status"] == "needs_handler"
-        ],
-        "in_progress": [
-            r["claim_id"] for r in rows if r["status"] in ("in_progress", "waiting")
-        ],
+        "sent_back": in_status(rows, "sent_back"),
+        "needs_handler": in_status(rows, "needs_handler"),
+        "in_progress": in_status(rows, "in_progress", "waiting"),
     }
 
 

@@ -3,8 +3,9 @@
 The graph first has the claim checked for hidden instructions, then the model
 decides it with its tools, and an approval up to the limit is paid. A payout
 over the limit, or a payment the Gateway refuses, pauses for a handler's
-sign-off, which pays it; the thread then finishes without paying. Nobody signs
-off an evaluation's copy, so its work ends there instead. With a memory store,
+answer: a sign-off pays it, and the thread then finishes without paying; a claim
+sent back goes to the model again with the handler's note. Nobody signs off an
+evaluation's copy, so its work ends there instead. With a memory store,
 the model can search the customer's memory, and the decision is saved to it as
 the last step, once nothing can change it.
 """
@@ -56,10 +57,12 @@ class ClaimState(TypedDict):
     memory: str
 
 
-def first_input(claim_id: str) -> ClaimState:
-    """The start of a claim's thread."""
+def first_input(claim_id: str, note: HumanMessage | None) -> ClaimState:
+    """The start of a claim's thread, with the note on its last decision if a
+    handler sent that back."""
+    asked = HumanMessage(f"Please decide {claim_id}.")
     return {
-        "messages": [HumanMessage(f"Please decide {claim_id}.")],
+        "messages": [asked] if note is None else [asked, note],
         "claim_id": claim_id,
         "model_calls": 0,
         "status": "in_progress",
@@ -174,10 +177,24 @@ def remember(store: BaseStore, claim_id: str, decision: dict[str, Any]) -> str:
 
 
 def sign_off(state: ClaimState) -> dict[str, Any]:
-    """Wait for a handler to sign off a payout; the sign-off pays it."""
+    """Wait for a handler's answer. A sign-off has paid the payout. A note that
+    sends the decision back goes to the model, with the decision forgotten so
+    nothing can pay it, and the model's full allowance of calls."""
     decision = state["decision"]
-    signed = interrupt({"claim_id": state["claim_id"], "payout": decision["payout"]})
-    return {"status": "decided", "decision": {**decision, **signed}}
+    answer = interrupt({"claim_id": state["claim_id"], "payout": decision["payout"]})
+    if "note" in answer:
+        return {
+            "messages": [answer["note"]],
+            "status": "in_progress",
+            "decision": {},
+            "model_calls": 0,
+        }
+    return {"status": "decided", "decision": {**decision, **answer}}
+
+
+def after_sign_off(state: ClaimState) -> str:
+    """Finish a claim signed off, or have the model decide one sent back."""
+    return "finish" if state["decision"] else "agent"
 
 
 def pay(state: ClaimState, runtime: Runtime[ClaimContext]) -> dict[str, Any]:
@@ -224,7 +241,9 @@ def claim_graph(
         "tools", after_tools, {"agent": "agent", "pay": "pay", **waiting}
     )
     builder.add_conditional_edges("pay", wait_or_finish, waiting)
-    builder.add_edge("sign_off", finish)
+    builder.add_conditional_edges(
+        "sign_off", after_sign_off, {"agent": "agent", "finish": finish}
+    )
     if store is not None:
 
         def remember_decision(

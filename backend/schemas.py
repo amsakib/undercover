@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 
 
 class Step(BaseModel):
@@ -40,6 +40,16 @@ class Decision(BaseModel):
 
 class Hold(BaseModel):
     reason: str = Field(min_length=1)
+
+
+class SendBack(BaseModel):
+    note: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)
+    ]
+
+
+class Take(BaseModel):
+    taken_by: Literal["resume", "dispatch"]
 
 
 class Payment(BaseModel):

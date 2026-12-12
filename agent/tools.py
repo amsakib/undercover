@@ -20,6 +20,7 @@ from agent import api, direct, gateway, memory
 from agent.mcp_calls import APP, CONTEXT, GATEWAY_REFUSAL, Target
 
 AGENT_NAME = "UnderCover Agent"
+NOT_FOR_THE_MODEL = {"sent_back", "being_resumed"}
 
 Document = Literal["policy_wording", "claims_manual"]
 DOCUMENT_NAMES = {"policy_wording": "Policy wording", "claims_manual": "Claims manual"}
@@ -129,8 +130,11 @@ def call_context(context: ClaimContext, tool: str, **arguments: Any) -> Any:
 
 
 def claim_text(claim: dict[str, Any]) -> str:
-    """A claim as the claim agent and the check read it."""
-    return json.dumps(claim, indent=2)
+    """A claim as the claim agent and the check read it. A handler's notes are
+    left out: the model is given the latest as a message, and to the check it
+    could look like an instruction hidden in the claim."""
+    shown = {k: v for k, v in claim.items() if k not in NOT_FOR_THE_MODEL}
+    return json.dumps(shown, indent=2)
 
 
 def pay(context: ClaimContext, amount: float) -> dict[str, Any]:

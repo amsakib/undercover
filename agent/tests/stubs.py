@@ -153,6 +153,10 @@ def sign_off(claim_id):
     return api.request("POST", f"/claims/{claim_id}/sign-off")
 
 
+def send_back(claim_id, note="Check the receipts again."):
+    return api.request("POST", f"/claims/{claim_id}/send-back", json={"note": note})
+
+
 def new_dispatch(claim_ids=None, concurrency=3):
     """A dispatch of only these of the claims it would take, or of them all."""
     run = api.create_dispatch(

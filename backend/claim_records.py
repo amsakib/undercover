@@ -1,13 +1,14 @@
 """Reading and changing one claim's record: its status, its steps, and the
-claim in full with its decision and payment."""
+claim in full with its decision, its payment and the decisions sent back."""
 
 from typing import Any
 
 from fastapi import HTTPException
 from sqlalchemy import Connection, Label, Row, Table, insert, select, update
 
-from backend.clock import now
-from backend.tables import claims, decisions, payments, steps
+from backend.clock import heard_recently, now
+from backend.tables import claims, decisions, payments, sent_back_decisions, steps
+from backend.version_records import handler_names
 
 
 def claim_row(conn: Connection, claim_id: str) -> Row[*tuple[Any, ...]]:
@@ -77,8 +78,30 @@ def part(row: Row[*tuple[Any, ...]], prefix: str, key: str) -> dict[str, Any] | 
     return found if found[key] is not None else None
 
 
+def being_resumed(status: str, resume_heard_at: str | None) -> bool:
+    """Whether a claim in progress is held by the agent's resume, so a dispatch
+    leaves it alone."""
+    return status == "in_progress" and heard_recently(resume_heard_at)
+
+
+def sent_back(conn: Connection, claim_id: str) -> list[dict[str, Any]]:
+    """The decisions on a claim that handlers sent back, oldest first, each whole
+    with its note, who sent it back and when."""
+    names = handler_names(conn)
+    rows = conn.execute(
+        select(sent_back_decisions)
+        .where(sent_back_decisions.c.claim_id == claim_id)
+        .order_by(sent_back_decisions.c.sent_back_id)
+    )
+    return [
+        {**dict(row._mapping), "sent_back_by_name": names.get(row.sent_back_by)}
+        for row in rows
+    ]
+
+
 def claim_record(conn: Connection, claim_id: str) -> dict[str, Any]:
-    """Get one claim in full, with its decision and payment if any."""
+    """Get one claim in full, with its decision and payment if any, and the
+    decisions sent back."""
     row = conn.execute(
         select(
             claims.c.data,
@@ -86,6 +109,7 @@ def claim_record(conn: Connection, claim_id: str) -> dict[str, Any]:
             claims.c.attempts,
             claims.c.thread_id,
             claims.c.evaluation_id,
+            claims.c.resume_heard_at,
             *labelled(decisions, "decision_"),
             *labelled(payments, "payment_"),
         )
@@ -103,4 +127,12 @@ def claim_record(conn: Connection, claim_id: str) -> dict[str, Any]:
         "evaluation_id": row.evaluation_id,
         "decision": part(row, "decision_", "decision"),
         "payment": part(row, "payment_", "amount"),
+        "sent_back": sent_back(conn, claim_id),
+        "being_resumed": being_resumed(row.status, row.resume_heard_at),
     }
+
+
+def refuse_a_copy(conn: Connection, claim_id: str) -> None:
+    """A 409 for an evaluation's copy, which no handler answers."""
+    if claim_record(conn, claim_id)["evaluation_id"] is not None:
+        raise HTTPException(409, f"Claim {claim_id} is an evaluation's copy")

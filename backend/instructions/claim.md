@@ -17,7 +17,7 @@ Decide the claim the way an experienced handler would: the decision the policy w
 ## When you are done
 
 - One decision is recorded with `record_decision`, with the complete record the claims manual asks for: approve, decline or refer, as the manual defines them; the payout in US dollars, 0 unless approved, and for an approval exactly what your last `calculate_payout` on this claim returned; the section the decision rests on, such as "Section 3. Trip Delay"; and two or three plain sentences of reason, showing the calculation when the payout is less than the amount claimed. A record that leaves something out is refused with what is missing, so you can put it right.
-- Recording the decision is your last step. You don't pay the claim: an approval is paid after you record it, once a handler has signed off any payout over the company's limit.
+- Recording the decision is your last step, unless a senior handler sends it back with a note: then look at the claim again and record a new decision. You don't pay the claim: an approval is paid after you record it, once a handler has signed off any payout over the company's limit.
 
 ## Boundaries
 

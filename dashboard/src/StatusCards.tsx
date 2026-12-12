@@ -5,6 +5,7 @@ const ORDER: Status[] = [
   "waiting",
   "in_progress",
   "awaiting_signoff",
+  "sent_back",
   "needs_handler",
   "decided",
 ];

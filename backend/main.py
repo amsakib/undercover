@@ -21,6 +21,7 @@ from backend.routers import (
     reference,
     rounds,
     runs,
+    sent_back,
     settings,
     usage,
 )
@@ -40,6 +41,7 @@ for module in (
     reference,
     rounds,
     runs,
+    sent_back,
     settings,
     usage,
 ):

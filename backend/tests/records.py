@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from sqlalchemy import delete, insert, select
 
 from backend.db import engine
-from backend.routers import decisions
+from backend.routers import decisions, sent_back
 from backend.tables import calculations, claims
 
 
@@ -66,6 +66,7 @@ def at_once(monkeypatch, requests):
         together.wait()
         return move(*args, **kwargs)
 
-    monkeypatch.setattr(decisions, "move_claim", meeting)
+    for router in (decisions, sent_back):
+        monkeypatch.setattr(router, "move_claim", meeting)
     with ThreadPoolExecutor(len(requests)) as threads:
         return [f.result() for f in [threads.submit(send) for send in requests]]

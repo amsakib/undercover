@@ -1,6 +1,9 @@
 import type { Step } from "./api";
 
-const KIND_LABELS: Record<Step["kind"], string> = {
+const KIND_LABELS: Record<
+  Exclude<Step["kind"], "refusal" | "sent_back">,
+  string
+> = {
   check: "Security check",
   message: "Agent",
   tool_call: "Tool call",
@@ -8,7 +11,6 @@ const KIND_LABELS: Record<Step["kind"], string> = {
   lookup: "Looked up",
   memory_search: "Searched memory",
   memory_save: "Saved to memory",
-  refusal: "Refused",
   error: "Problem",
 };
 
@@ -18,6 +20,8 @@ function time(at: string): string {
 
 function kindLabel(step: Step): string {
   if (step.kind === "refusal") return `Refused by ${step.detail.by}`;
+  if (step.kind === "sent_back")
+    return `Sent back by ${step.detail.sent_back_by}`;
   return KIND_LABELS[step.kind];
 }
 

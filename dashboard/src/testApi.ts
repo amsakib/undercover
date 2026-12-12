@@ -60,6 +60,7 @@ export const CLAIM: Claim = {
   evaluation_id: null,
   decision: null,
   payment: null,
+  sent_back: [],
 };
 
 export const POLICY: Policy = {
@@ -144,6 +145,7 @@ export const RUN: Run = {
     declined: 0,
     referred: 0,
     awaiting_signoff: [],
+    sent_back: [],
     needs_handler: [],
     in_progress: ["CLM-1002", "CLM-1003"],
   },

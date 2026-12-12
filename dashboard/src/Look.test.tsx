@@ -114,6 +114,7 @@ it("shows every status with a color and a word", () => {
     "waiting",
     "in_progress",
     "awaiting_signoff",
+    "sent_back",
     "decided",
     "needs_handler",
   ];

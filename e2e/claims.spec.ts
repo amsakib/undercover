@@ -72,6 +72,39 @@ test("a sign-off on the dashboard pays and tells the agent's service", async ({
   expect(again.status()).toBe(403);
 });
 
+test("sending a claim back shows the old decision, the note and the new status", async ({
+  page,
+  request,
+  agent,
+}) => {
+  await decide(agent, "CLM-1006", "approve", 1250);
+  await signIn(page, DANA, "/#/claims/CLM-1006");
+  const note = "The receipt covers two nights, but the delay was one.";
+  const send = page.getByRole("button", { name: "Send back" });
+  await expect(send).toBeDisabled();
+  await page.getByRole("textbox", { name: "Note to the agent" }).fill(note);
+  await send.click();
+
+  const sentBack = page.getByRole("region", { name: "Decisions sent back" });
+  await expect(sentBack).toContainText(note);
+  await expect(sentBack).toContainText("Sent back by Dana Whitfield");
+  await expect(sentBack).toContainText("$1,250.00");
+  await expect(sentBack).toContainText("Reasons for CLM-1006.");
+  await expect(page.getByText("Sent back", { exact: true })).toBeVisible();
+  await expect(page.getByText(/the next dispatch will/)).toBeVisible();
+  await expect
+    .poll(async () => {
+      const resumed = await request.get(`${AGENT}/resumed`);
+      return (await resumed.json()) as string[];
+    })
+    .toContain("CLM-1006");
+
+  await page.getByRole("link", { name: "Back to the queue" }).click();
+  await expect(
+    queue(page).getByRole("row", { name: /CLM-1006/ }),
+  ).toContainText("Sent back");
+});
+
 test("signing in shows the queue and who is signed in", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();

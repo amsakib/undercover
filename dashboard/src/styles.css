@@ -931,3 +931,29 @@ td:first-child {
 .stepper .step-done::before {
   content: "✓ Done";
 }
+
+.signoff form {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+}
+
+.sent-back {
+  display: grid;
+  gap: 1.5rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.sent-back .panel-head p {
+  margin: 0;
+}
+
+.note {
+  margin: 0.5rem 0 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 8px;
+  background: var(--subtle);
+  white-space: pre-wrap;
+}

@@ -26,6 +26,9 @@ function Summary({ summary }: Readonly<{ summary: RunSummary }>) {
           {money(held.payout)} waiting for a handler&apos;s sign-off
         </li>
       ))}
+      {summary.sent_back.length > 0 && (
+        <li>Sent back to the agent: {claimList(summary.sent_back)}</li>
+      )}
       {summary.needs_handler.length > 0 && (
         <li>Left for a handler: {claimList(summary.needs_handler)}</li>
       )}

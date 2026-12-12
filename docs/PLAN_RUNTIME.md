@@ -89,7 +89,7 @@ Nothing in `agentcore/` or `runtime/` stops the agent working, and neither is ch
 - The claim page says "Sent back to the agent. If the agent doesn't pick it up, the next dispatch will." and refreshes while a claim is sent back.
 - The queue, the status cards and the dispatch's summary show the new status.
 
-One accepted gap: if the agent dies in the moment between recording a decision and saving its own place, and that decision is then sent back, the agent may record the same decision again without reading the note. The claim waits for sign-off again and can be sent back again. It goes in `docs/STATUS.md`.
+If the agent dies in the moment between recording a decision and saving its own place, and that decision is then sent back, the thread has no pause to answer. The claim starts afresh on its thread with the note. (The plan first accepted this as a gap; building it showed a small fix.)
 
 ### 3. The agent as an AgentCore app
 
@@ -155,20 +155,20 @@ Success criteria:
 
 Success criteria:
 
-- [ ] Test: a send back is refused for a missing, blank or 1,001-character note (422), a handler who can't sign off over the limit (403), the agent's key alone (401), an evaluation's copy (409) and a claim not waiting for sign-off (409)
-- [ ] Test: a sign-off and a send back at the same moment give exactly one success, and never a payment on a sent-back claim
-- [ ] Test: the decision sent back is kept whole with its note, who and when, and the claim then has no current decision or calculation. A second send back keeps both, in order
-- [ ] Test: a sent-back claim is taken once when a resume and a dispatch both ask
-- [ ] Test: a dispatch started during a resume leaves its claim alone, as does one that listed the claim before the resume took it. After five quiet minutes a dispatch carries it on
-- [ ] Test (stub model): the resumed model sees the note as a message naming the handler, has its full 30 calls again, and can't pay the old decision
-- [ ] Test (stub model): a new decision within the limit is paid, and one over it waits for sign-off again and can be sent back again
-- [ ] Test: a send back the agent never received is worked by the next dispatch with the note, as is one whose resume died after taking the claim
-- [ ] Test: a sent-back claim that fails and starts afresh still gets the note, and the note is in neither the text the check screens nor `get_claim`'s answer on either route
-- [ ] Test: the claim agent's API document still has exactly its six operations, and the note's wording is in the agent's code, not in `claim.md`
-- [ ] Vitest: both buttons and the required note, both disabled with the reason for Marcus, "Decisions sent back", the new status in the queue, the cards and the summary, and the step
-- [ ] Playwright, on the stand-ins: Dana sends a claim back with a note, and its page shows the old decision, the note and the new status
-- [ ] `npm run check` passes with `.env` moved out of the way
-- [ ] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
+- [x] Test: a send back is refused for a missing, blank or 1,001-character note (422), a handler who can't sign off over the limit (403), the agent's key alone (401), an evaluation's copy (409) and a claim not waiting for sign-off (409)
+- [x] Test: a sign-off and a send back at the same moment give exactly one success, and never a payment on a sent-back claim
+- [x] Test: the decision sent back is kept whole with its note, who and when, and the claim then has no current decision or calculation. A second send back keeps both, in order
+- [x] Test: a sent-back claim is taken once when a resume and a dispatch both ask
+- [x] Test: a dispatch started during a resume leaves its claim alone, as does one that listed the claim before the resume took it. After five quiet minutes a dispatch carries it on
+- [x] Test (stub model): the resumed model sees the note as a message naming the handler, has its full 30 calls again, and can't pay the old decision
+- [x] Test (stub model): a new decision within the limit is paid, and one over it waits for sign-off again and can be sent back again
+- [x] Test: a send back the agent never received is worked by the next dispatch with the note, as is one whose resume died after taking the claim
+- [x] Test: a sent-back claim that fails and starts afresh still gets the note, and the note is in neither the text the check screens nor `get_claim`'s answer on either route
+- [x] Test: the claim agent's API document still has exactly its six operations, and the note's wording is in the agent's code, not in `claim.md`
+- [x] Vitest: both buttons and the required note, both disabled with the reason for Marcus, "Decisions sent back", the new status in the queue, the cards and the summary, and the step
+- [x] Playwright, on the stand-ins: Dana sends a claim back with a note, and its page shows the old decision, the note and the new status
+- [x] `npm run check` passes with `.env` moved out of the way
+- [x] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
 
 ## Phase 3: The agent as an AgentCore app
 
@@ -242,7 +242,6 @@ Checks:
 - A sign-off the agent never hears about pays, but the claim isn't saved to memory.
 - A claim paid just before the agent dies isn't saved to memory, since memory now comes last.
 - After the agent restarts mid-run, new starts are refused for up to five minutes.
-- The gap under step 2, where a decision may be recorded again without the note being read.
 - Not checked: anything on AWS, the transaction pooler, N=25 live, rounds live, and Windows.
 
 ## Committing
