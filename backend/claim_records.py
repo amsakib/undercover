@@ -29,6 +29,19 @@ def require_status(conn: Connection, claim_id: str, status: str) -> None:
         raise HTTPException(409, f"Claim {claim_id} is {current}, not {status}")
 
 
+def move_claim(conn: Connection, claim_id: str, current: str, **values: Any) -> None:
+    """Change a claim that is in the given status, or raise a 409. Of two requests
+    at the same moment, only one finds the claim in that status."""
+    moved = conn.execute(
+        update(claims)
+        .where(claims.c.claim_id == claim_id, claims.c.status == current)
+        .values(**values)
+    ).rowcount
+    if not moved:
+        found = claim_row(conn, claim_id).status
+        raise HTTPException(409, f"Claim {claim_id} is {found}, not {current}")
+
+
 def set_claim(conn: Connection, claim_id: str, **values: Any) -> None:
     """Change a claim's status, attempts or thread."""
     conn.execute(update(claims).where(claims.c.claim_id == claim_id).values(**values))

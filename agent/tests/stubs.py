@@ -7,8 +7,11 @@ from typing import Any
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, HumanMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
+from sqlalchemy import delete
 
 from agent import api, check, connections, harness, tools
+from backend.db import engine
+from backend.tables import run_claims
 
 USAGE = {"input_tokens": 1000, "output_tokens": 50, "total_tokens": 1050}
 COST = 0.002
@@ -132,13 +135,39 @@ def steps(claim_id):
     return api.request("GET", f"/claims/{claim_id}/steps")
 
 
-def assignment(run_id=None, keep_waiting=True, round_id=None):
-    return harness.Assignment(run_id, round_id, keep_waiting, api.current_version())
+def assignment(run_id=None, round_id=None):
+    return harness.Assignment(run_id, round_id, api.current_version())
 
 
 def work(claim_id, llm=None, run_id=None):
     """Work a claim as a dispatch does, on a scripted model."""
     return harness.work(claim_id, assignment(run_id), llm)
+
+
+def resume(claim_id, llm=None):
+    """Resume a paused claim with its handler's answer, on a scripted model."""
+    return harness.resume(harness.paused_work(claim_id, llm or stub()))
+
+
+def sign_off(claim_id):
+    return api.request("POST", f"/claims/{claim_id}/sign-off")
+
+
+def new_dispatch(claim_ids=None, concurrency=3):
+    """A dispatch of only these of the claims it would take, or of them all."""
+    run = api.create_dispatch(
+        {"model": "stub", "reasoning_effort": "none", "concurrency": concurrency}
+    )
+    if claim_ids is None:
+        return run
+    with engine().begin() as conn:
+        conn.execute(
+            delete(run_claims).where(
+                run_claims.c.run_id == run["run_id"],
+                run_claims.c.claim_id.not_in(claim_ids),
+            )
+        )
+    return api.run(run["run_id"])
 
 
 def on_model(monkeypatch, make):

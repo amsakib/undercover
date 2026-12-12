@@ -5,7 +5,7 @@ from datetime import timedelta
 
 from sqlalchemy import select
 
-from agent import api, harness
+from agent import harness
 from agent.tests.stubs import (
     COST,
     StubModel,
@@ -13,6 +13,8 @@ from agent.tests.stubs import (
     call,
     claim,
     decision,
+    resume,
+    sign_off,
     stub,
     work,
 )
@@ -53,12 +55,9 @@ def test_the_wait_for_a_sign_off_is_not_counted(monkeypatch):
     work("CLM-1001", stub(*approval(1250)), run_id=7)
     assert [p["run_id"] for p in rows(work_periods, "CLM-1001")] == [7]
 
-    api.request(
-        "POST",
-        "/claims/CLM-1001/sign-off",
-    )
+    sign_off("CLM-1001")
     offset = timedelta(hours=1)
-    work("CLM-1001", stub())
+    resume("CLM-1001")
     periods = rows(work_periods, "CLM-1001")
     assert [p["run_id"] for p in periods] == [7, None]
     assert sum(p["seconds"] for p in periods) == 2

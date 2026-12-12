@@ -8,7 +8,7 @@ import pytest
 from langchain_core.messages import ToolMessage
 from langchain_core.utils.function_calling import convert_to_openai_tool
 
-from agent import api, check, direct, mcp_calls, tools
+from agent import api, check, direct, harness, mcp_calls, tools
 from agent import gateway as gateway_route
 from agent.api import backend as real_backend
 from agent.graph import claim_graph
@@ -20,6 +20,8 @@ from agent.tests.stubs import (
     claim,
     context,
     decision,
+    resume,
+    sign_off,
     steps,
     stub,
     work,
@@ -203,8 +205,9 @@ def test_a_payment_the_gateway_refuses_waits_for_a_sign_off_that_pays_it(gateway
     assert held["decision"]["hold_reason"].startswith("Refused by the Gateway")
     assert held["payment"] is None
     assert kinds("CLM-1001", "message")[-1] == "Waiting for a handler's sign-off."
-    api.request("POST", "/claims/CLM-1001/sign-off")
-    assert work("CLM-1001", stub()) == "CLM-1001 approve $1,500.00 decided"
+    sign_off("CLM-1001")
+    assert harness.paused_work("CLM-1001", stub()).saved().interrupts
+    assert resume("CLM-1001") == "CLM-1001 approve $1,500.00 decided"
     paid = claim("CLM-1001")["payment"]
     assert (paid["amount"], paid["paid_by"]) == (1500, "Dana Whitfield")
     assert gateway.names().count("undercover-app___pay_claim") == 1

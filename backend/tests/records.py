@@ -1,9 +1,13 @@
 """Recording a decision in the backend's tests, with the calculation an approval
-needs on file."""
+needs on file, and sending a claim's changes at the same moment."""
+
+import threading
+from concurrent.futures import ThreadPoolExecutor
 
 from sqlalchemy import delete, insert, select
 
 from backend.db import engine
+from backend.routers import decisions
 from backend.tables import calculations, claims
 
 
@@ -50,3 +54,18 @@ def decide(client, claim_id, decision="approve", payout=200.0):
     return client.post(
         f"/api/claims/{claim_id}/decision", json=record(decision, payout)
     )
+
+
+def at_once(monkeypatch, requests):
+    """Send requests that each change a claim at the same moment: none changes it
+    until every one has read it. Return their results."""
+    together = threading.Barrier(len(requests), timeout=10)
+    move = decisions.move_claim
+
+    def meeting(*args, **kwargs):
+        together.wait()
+        return move(*args, **kwargs)
+
+    monkeypatch.setattr(decisions, "move_claim", meeting)
+    with ThreadPoolExecutor(len(requests)) as threads:
+        return [f.result() for f in [threads.submit(send) for send in requests]]

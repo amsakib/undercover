@@ -1,9 +1,9 @@
 """The harness: runs the claim agent, saves its progress, and recovers when it stops.
 
 The claim agent's graph is in `graph.py`. Its progress is saved after every
-step, so a claim that is stopped partway, or signed off while the agent was
-away, carries on from where it got to. `work` is the one way in: the
-dispatcher, the command line and the agent's service all call it.
+step, so a claim that is stopped partway carries on from where it got to. There
+are two ways in: `work`, for the dispatcher and the command line, and
+`paused_work` then `resume`, for a claim paused until a handler answers.
 """
 
 import contextvars
@@ -16,7 +16,7 @@ from uuid import uuid4
 from langchain_core.exceptions import ModelRateLimitError, ModelTimeoutError
 from langchain_core.language_models import BaseChatModel
 from langchain_core.runnables import RunnableConfig
-from langgraph.types import Command
+from langgraph.types import Command, StateSnapshot
 
 from agent import api, connections, tools
 from agent.graph import ClaimGraph, claim_graph, first_input
@@ -29,12 +29,11 @@ PASSED_ON = (ModelRateLimitError, ModelTimeoutError)
 
 @dataclass(frozen=True)
 class Assignment:
-    """What a claim agent works to: its run and round, if any, whether a claim
-    that stops for a sign-off keeps waiting, and the configuration's version."""
+    """What a claim agent works to: its run and round, if any, and the
+    configuration's version."""
 
     run_id: int | None
     round_id: int | None
-    keep_waiting: bool
     version: dict[str, Any]
 
     def tags(self) -> list[str]:
@@ -44,9 +43,27 @@ class Assignment:
 
 
 def current_assignment() -> Assignment:
-    """Work a claim outside any run, on the current version, keeping it waiting
-    for a sign-off."""
-    return Assignment(None, None, True, api.current_version())
+    """Work a claim outside any run, on the current version."""
+    return Assignment(None, None, api.current_version())
+
+
+class CannotResume(Exception):
+    """A claim isn't paused, or no handler has answered it yet."""
+
+
+@dataclass(frozen=True)
+class ClaimWork:
+    """One claim ready to be worked: its record, what it is worked to, the
+    context its tools share, and its graph."""
+
+    claim: dict[str, Any]
+    assignment: Assignment
+    context: ClaimContext
+    graph: ClaimGraph
+
+    def saved(self) -> StateSnapshot:
+        """Where the claim's thread has got to."""
+        return self.graph.get_state(thread_config(self.claim["thread_id"]))
 
 
 def model_settings(version: dict[str, Any]) -> dict[str, str]:
@@ -74,13 +91,7 @@ def clock() -> datetime:
     return datetime.now(UTC)
 
 
-def run_graph(
-    graph: ClaimGraph,
-    assignment: Assignment,
-    context: ClaimContext,
-    thread_id: str,
-    inputs: Any,
-) -> None:
+def run_graph(work: ClaimWork, thread_id: str, inputs: Any) -> None:
     """Run a claim's thread until it ends or waits, recording every step and the
     time it worked as one work period.
 
@@ -89,14 +100,14 @@ def run_graph(
     ends the period, and the resume is a period of its own.
     """
     started = clock()
-    config = thread_config(thread_id, tuple(assignment.tags()))
+    config = thread_config(thread_id, tuple(work.assignment.tags()))
     try:
-        contextvars.Context().run(stream, graph, context, config, inputs)
+        contextvars.Context().run(stream, work.graph, work.context, config, inputs)
     finally:
         api.record_work_period(
-            context.claim_id,
+            work.context.claim_id,
             {
-                "run_id": assignment.run_id,
+                "run_id": work.assignment.run_id,
                 "started_at": started.isoformat(),
                 "finished_at": clock().isoformat(),
             },
@@ -180,80 +191,80 @@ def attempt(claim_id: str, start: Callable[[], None]) -> str:
     return outcome(claim)
 
 
-def carry_on_input(graph: ClaimGraph, claim: dict[str, Any]) -> Any:
-    """Where a claim in progress carries on: with the sign-off if it waited for
-    one, from its last saved step, or from the start if it has none."""
-    state = graph.get_state(thread_config(claim["thread_id"]))
-    if state.interrupts:
-        decision = claim["decision"]
-        return Command(
-            resume={
-                "signed_off_by": decision["signed_off_by"],
-                "signed_off_at": decision["signed_off_at"],
-            }
-        )
-    if state.next:
+def answer(claim: dict[str, Any]) -> dict[str, Any] | None:
+    """The handler's answer to a paused claim, from the app's record, if any."""
+    decision = claim["decision"]
+    if decision is None or decision["signed_off_by"] is None:
         return None
-    return first_input(claim["claim_id"])
+    return {k: decision[k] for k in ("signed_off_by", "signed_off_at")}
+
+
+def ready(
+    claim: dict[str, Any], assignment: Assignment, llm: BaseChatModel | None
+) -> ClaimWork:
+    """Build what a claim is worked with: the version's model, the context and
+    the graph. An evaluation's copy has no memory."""
+    version = assignment.version
+    model = llm or connections.chat_model(version["model"], version["reasoning_effort"])
+    context = tools.claim_context(
+        claim, assignment.run_id, version["version"], tools.chosen_route()
+    )
+    store = None if context.evaluation else connections.memory_store()
+    graph = claim_graph(model, version["instructions"], store)
+    return ClaimWork(claim, assignment, context, graph)
+
+
+def start(work: ClaimWork) -> None:
+    """Start a waiting claim on a new thread."""
+    claim_id = work.claim["claim_id"]
+    thread_id = new_thread(claim_id)
+    api.start_claim(claim_id, thread_id)
+    run_graph(work, thread_id, first_input(claim_id))
+
+
+def carry_on(work: ClaimWork) -> None:
+    """Carry on a claim in progress from its last saved step, or from the start
+    if it has none."""
+    inputs = None if work.saved().next else first_input(work.claim["claim_id"])
+    run_graph(work, work.claim["thread_id"], inputs)
 
 
 def work(
     claim_id: str, assignment: Assignment, llm: BaseChatModel | None = None
 ) -> str:
-    """Work one claim to its assignment and report back in one line.
-
-    A claim in progress carries on as the same attempt; a waiting claim starts
-    on a new thread. With keep_waiting False, a claim that stops to wait for a
-    sign-off has its saved progress cleared, since nobody will resume it.
-    """
+    """Work one claim to its assignment and report back in one line: a waiting
+    claim starts on a new thread, and one in progress carries on as the same
+    attempt."""
     claim = api.claim(claim_id)
-    if claim["status"] not in ("waiting", "in_progress") and not signed(claim):
+    begin = {"waiting": start, "in_progress": carry_on}.get(claim["status"])
+    if begin is None:
         return f"{claim_id} is {claim['status']}, so there is nothing to work on"
-    version = assignment.version
+    return attempt(claim_id, lambda: begin(ready(claim, assignment, llm)))
 
-    def start() -> None:
-        model = llm or connections.chat_model(
-            version["model"], version["reasoning_effort"]
-        )
-        context = tools.claim_context(
-            claim, assignment.run_id, version["version"], tools.chosen_route()
-        )
-        store = None if context.evaluation else connections.memory_store()
-        graph = claim_graph(model, version["instructions"], store)
-        if claim["status"] == "waiting":
-            thread_id = new_thread(claim_id)
-            api.start_claim(claim_id, thread_id)
-            inputs = first_input(claim_id)
-        else:
-            thread_id = claim["thread_id"]
-            if signed(claim) and not graph.get_state(thread_config(thread_id)).next:
-                return
-            inputs = carry_on_input(graph, claim)
-        run_graph(graph, assignment, context, thread_id, inputs)
-        waiting = graph.get_state(thread_config(thread_id)).interrupts
-        if not assignment.keep_waiting and waiting:
-            connections.checkpointer().delete_thread(thread_id)
 
-    return attempt(claim_id, start)
+def paused_work(claim_id: str, llm: BaseChatModel | None = None) -> ClaimWork:
+    """A paused claim that a handler has answered, ready to resume outside any
+    run on the current version; or CannotResume, with the reason."""
+    found = ready(api.claim(claim_id), current_assignment(), llm)
+    if not found.claim["thread_id"] or not found.saved().interrupts:
+        raise CannotResume(f"{claim_id} isn't paused")
+    if answer(found.claim) is None:
+        raise CannotResume(f"{claim_id} is waiting for a handler's sign-off")
+    return found
+
+
+def resume(work: ClaimWork) -> str:
+    """Resume a paused claim with the handler's answer and report back in one
+    line."""
+    claim = work.claim
+    return attempt(
+        claim["claim_id"],
+        lambda: run_graph(work, claim["thread_id"], Command(resume=answer(work.claim))),
+    )
 
 
 def in_progress() -> list[dict[str, Any]]:
-    """The claims left in progress: stopped partway, or signed off."""
+    """The claims left in progress, stopped partway."""
     return [
         api.claim(c["claim_id"]) for c in api.claims() if c["status"] == "in_progress"
     ]
-
-
-def signed(claim: dict[str, Any]) -> bool:
-    """Whether a claim was signed off, and so paid by the sign-off."""
-    return bool(claim["decision"] and claim["decision"]["signed_off_by"])
-
-
-def signed_off() -> list[dict[str, Any]]:
-    """The approvals signed off, whose threads may still wait at the sign-off."""
-    decided = [
-        api.claim(c["claim_id"])
-        for c in api.claims()
-        if c["status"] == "decided" and c["decision"]["decision"] == "approve"
-    ]
-    return [c for c in decided if signed(c)]

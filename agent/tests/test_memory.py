@@ -11,7 +11,7 @@ from langchain_core.messages import AIMessage, HumanMessage
 from langgraph.store.base import BaseStore, PutOp, SearchItem, SearchOp
 from langgraph_checkpoint_aws import AgentCoreMemoryStore
 
-from agent import api, connections, harness, tools
+from agent import connections, harness, tools
 from agent.tests.stubs import (
     approval,
     assignment,
@@ -19,7 +19,9 @@ from agent.tests.stubs import (
     check_with,
     claim,
     decision,
+    resume,
     screening,
+    sign_off,
     steps,
     stub,
     work,
@@ -146,7 +148,26 @@ def test_the_memory_tool_with_a_memory_id(store):
     assert model.bound[-1] == "search_memory"
 
 
-def test_a_restart_after_the_save_does_not_save_again(store, monkeypatch):
+def test_a_decision_is_saved_after_its_payment(store, monkeypatch):
+    saved_before_paying = []
+    pay = tools.pay
+
+    def watched(context, amount):
+        saved_before_paying.extend(store.events)
+        return pay(context, amount)
+
+    monkeypatch.setattr(tools, "pay", watched)
+    work("CLM-1001", stub(*approval(420)))
+    assert saved_before_paying == []
+    assert len(store.events) == 2
+
+
+def test_a_referral_is_saved(store):
+    work("CLM-1001", stub(decision("refer", 0)))
+    assert len(store.events) == 2
+
+
+def test_a_claim_stopped_before_its_payment_is_saved_once(store, monkeypatch):
     pay = tools.pay
     stops = [KeyboardInterrupt()]
 
@@ -158,17 +179,17 @@ def test_a_restart_after_the_save_does_not_save_again(store, monkeypatch):
     monkeypatch.setattr(tools, "pay", stopped_once)
     with pytest.raises(KeyboardInterrupt):
         work("CLM-1001", stub(*approval(420)))
-    assert len(store.events) == 2
+    assert store.events == []
     work("CLM-1001", stub())
     assert claim("CLM-1001")["payment"]["amount"] == 420
     assert len(store.events) == 2
 
 
-def test_a_sign_off_after_the_save_does_not_save_again(store):
+def test_a_claim_that_waits_is_saved_once_it_is_signed_off(store):
     work("CLM-1001", stub(*approval(1250)))
-    assert len(store.events) == 2
-    api.request("POST", "/claims/CLM-1001/sign-off")
-    work("CLM-1001", stub())
+    assert store.events == []
+    sign_off("CLM-1001")
+    resume("CLM-1001")
     assert claim("CLM-1001")["status"] == "decided"
     assert len(store.events) == 2
     assert len(kinds("CLM-1001", "memory_save")) == 1

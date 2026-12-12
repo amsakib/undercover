@@ -3,8 +3,8 @@
 import re
 from pathlib import Path
 
-from agent import api, dispatcher
-from agent.tests.stubs import declines, on_model
+from agent import dispatcher
+from agent.tests.stubs import declines, new_dispatch, on_model
 from backend.tests.test_configuration import make_current
 
 AGENT = Path(__file__).parent.parent
@@ -28,12 +28,9 @@ def test_a_dispatch_works_from_the_current_version(monkeypatch):
 
     on_model(monkeypatch, lambda: None)
     monkeypatch.setattr("agent.connections.chat_model", recording)
-    run = api.create_dispatch(
-        {"concurrency": 3, "model": "m", "reasoning_effort": "low"}
-    )
+    run = new_dispatch(["CLM-1001"])
     assert run["version"] == 2
-    one = {c["claim_id"] for c in run["claims"]} - {"CLM-1001"}
-    dispatcher.dispatch(run, one)
+    dispatcher.dispatch(run)
     assert seen[0].text.startswith("You are version 2.\n\n## The policy wording's")
     assert models == [("google/gemini-3.5-flash-lite", "low")]
 

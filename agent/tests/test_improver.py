@@ -505,13 +505,13 @@ def test_a_version_scores_only_whole_finished_round_evaluations(monkeypatch):
         run = api.create_evaluation(
             {**settings, "concurrency": 5, "eval_set": "held_out", "tiny": tiny}
         )
-        dispatcher.dispatch(run, set())
+        dispatcher.dispatch(run)
     round_id = improver_api.create_round("HND-01")["round_id"]
     run = improver_api.create_evaluation(
         round_id, {"eval_set": "held_out", "version": 1, **settings}
     )
     handler().post(f"/api/rounds/{round_id}/stop")
-    assert dispatcher.dispatch(run, set())["status"] == "stopped"
+    assert dispatcher.dispatch(run)["status"] == "stopped"
     with engine().connect() as conn:
         after = version_scores(conn, 1)
     assert after == before
@@ -559,6 +559,6 @@ def test_a_round_is_one_langfuse_session_and_its_claims_are_tagged(monkeypatch):
     config = improver.round_config({"round_id": 7, "thread_id": "round-7-abc"})
     assert config.get("metadata", {})["langfuse_session_id"] == "improvement-round-7"
     assert config.get("configurable", {})["thread_id"] == "round-7-abc"
-    assignment = harness.Assignment(12, 7, False, api.current_version())
+    assignment = harness.Assignment(12, 7, api.current_version())
     claim = harness.thread_config("E12-CLM-1001-x", tuple(assignment.tags()))
     assert claim.get("metadata", {})["langfuse_tags"] == ["run-12", "round-7"]

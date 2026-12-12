@@ -5,71 +5,94 @@ from fastapi.testclient import TestClient
 from langchain_core.exceptions import ModelRateLimitError
 
 from agent import api, dispatcher, harness, service
-from agent.tests.stubs import approval, claim, declines, on_model, stub, work
+from agent.tests.stubs import (
+    approval,
+    claim,
+    declines,
+    new_dispatch,
+    on_model,
+    sign_off,
+    steps,
+    stub,
+    work,
+)
 
 
 def held(claim_id):
     work(claim_id, stub(*approval(1250)))
 
 
-def sign_off(claim_id):
-    api.request(
-        "POST",
-        f"/claims/{claim_id}/sign-off",
-    )
-
-
-def test_a_resume_after_a_paying_sign_off_leaves_it_paid_once(monkeypatch):
+def test_a_signed_off_claim_is_resumed_once(monkeypatch):
     held("CLM-1004")
     sign_off("CLM-1004")
-    on_model(monkeypatch, stub)
-    with TestClient(service.app) as client:
-        response = client.post("/claims/CLM-1004/resume")
-        assert response.status_code == 202
-        client.post("/claims/CLM-1004/resume")
-    result = claim("CLM-1004")
-    assert result["status"] == "decided"
-    assert result["payment"]["signed_off_by"] == "HND-01"
-
-
-def test_resume_leaves_a_claim_waiting_for_sign_off(monkeypatch):
-    held("CLM-1004")
     on_model(monkeypatch, stub)
     with TestClient(service.app) as client:
         assert client.post("/claims/CLM-1004/resume").status_code == 202
+    with TestClient(service.app) as client:
+        again = client.post("/claims/CLM-1004/resume")
+    assert again.status_code == 409
+    assert again.json()["detail"] == "CLM-1004 isn't paused"
+    assert claim("CLM-1004")["status"] == "decided"
+
+
+def test_a_resume_is_refused_before_a_handler_answers(monkeypatch):
+    held("CLM-1004")
+    on_model(monkeypatch, stub)
+    with TestClient(service.app) as client:
+        refused = client.post("/claims/CLM-1004/resume")
+    assert refused.status_code == 409
+    assert refused.json()["detail"] == "CLM-1004 is waiting for a handler's sign-off"
     assert claim("CLM-1004")["status"] == "awaiting_signoff"
 
 
-def test_startup_stops_a_running_run_then_picks_up_a_signed_off_claim(monkeypatch):
-    run = api.create_dispatch(
-        {"concurrency": 3, "model": "m", "reasoning_effort": "low"}
-    )
-    held("CLM-1004")
-    sign_off("CLM-1004")
+def test_resumes_run_at_once_beside_a_dispatch(monkeypatch):
+    together = threading.Barrier(3, timeout=5)
+    for claim_id in ("CLM-1004", "CLM-1005"):
+        held(claim_id)
+        sign_off(claim_id)
     on_model(monkeypatch, stub)
+    resume = harness.resume
+
+    def meeting(work):
+        together.wait()
+        return resume(work)
+
+    monkeypatch.setattr(harness, "resume", meeting)
+    monkeypatch.setattr(dispatcher, "dispatch", lambda run: together.wait())
+    with TestClient(service.app) as client:
+        assert client.post("/dispatches", json={"concurrency": 3}).status_code == 202
+        for claim_id in ("CLM-1004", "CLM-1005"):
+            assert client.post(f"/claims/{claim_id}/resume").status_code == 202
+    assert not together.broken
+    for claim_id in ("CLM-1004", "CLM-1005"):
+        texts = [s["text"] for s in steps(claim_id)]
+        assert texts[-1] == "Signed off and paid by the handler."
+
+
+def test_startup_stops_a_run_left_running():
+    run = new_dispatch()
     with TestClient(service.app) as client:
         assert client.get("/health").json() == {"status": "ok"}
     assert api.run(run["run_id"])["status"] == "stopped"
-    assert claim("CLM-1004")["status"] == "decided"
 
 
 def test_startup_waits_for_the_backend(monkeypatch):
     answers = iter([False, True])
     monkeypatch.setattr(api, "backend_up", lambda: next(answers))
     monkeypatch.setattr(service.time, "sleep", lambda _: None)
-    service.start_up(service.Workers())
+    service.start_up()
     assert next(answers, "done") == "done"
 
 
 def test_a_rate_limit_is_logged(monkeypatch, caplog):
-    def limited(claim_id, assignment):
+    def limited(work):
         raise ModelRateLimitError("429 Too Many Requests")
 
-    monkeypatch.setattr(harness, "work", limited)
-    workers = service.Workers()
-    service.resume(workers, "CLM-1004")
+    held("CLM-1004")
+    sign_off("CLM-1004")
+    monkeypatch.setattr(harness, "resume", limited)
+    service.resume(harness.paused_work("CLM-1004", stub()))
     assert "CLM-1004 stays in progress: 429 Too Many Requests" in caplog.text
-    assert workers.resuming == set()
 
 
 def test_a_dispatch_starts_at_once_and_works_the_queue(monkeypatch):
@@ -90,7 +113,7 @@ def test_a_second_start_is_refused_while_a_run_is_going(monkeypatch):
     started, release = threading.Event(), threading.Event()
     dispatched = []
 
-    def slow(run, skip):
+    def slow(run):
         dispatched.append(run["run_id"])
         started.set()
         release.wait(5)
@@ -111,7 +134,7 @@ def test_a_second_start_is_refused_while_a_run_is_going(monkeypatch):
 
 
 def test_a_run_that_fails_is_stopped_and_lets_the_next_start(monkeypatch):
-    def broken(run, skip):
+    def broken(run):
         raise RuntimeError("boom")
 
     monkeypatch.setattr(dispatcher, "dispatch", broken)
@@ -120,31 +143,6 @@ def test_a_run_that_fails_is_stopped_and_lets_the_next_start(monkeypatch):
         service.app.state.workers.runs.submit(lambda: None).result(5)
         assert client.post("/dispatches", json={"concurrency": 3}).status_code == 202
     assert api.request("GET", "/dispatches/latest")["status"] == "stopped"
-
-
-def test_a_dispatch_skips_a_claim_being_resumed(monkeypatch):
-    held("CLM-1004")
-    sign_off("CLM-1004")
-    worked = []
-    real_work = harness.work
-
-    def recording(claim_id, assignment, llm=None):
-        worked.append((claim_id, assignment.run_id))
-        return real_work(claim_id, assignment, llm or declines())
-
-    monkeypatch.setattr(harness, "work", recording)
-    monkeypatch.setattr(service, "start_up", lambda workers: None)
-    with TestClient(service.app) as client:
-        workers = service.app.state.workers
-        workers.resuming.add("CLM-1004")
-        client.post("/dispatches", json={"concurrency": 5})
-        workers.runs.submit(lambda: None).result(10)
-        workers.resuming.clear()
-        client.post("/claims/CLM-1004/resume")
-    assert [w for w in worked if w[0] == "CLM-1004"] == [("CLM-1004", None)]
-    paid = claim("CLM-1004")
-    assert paid["status"] == "decided"
-    assert paid["payment"]["amount"] == 1250
 
 
 def test_every_operation_is_named_documented_and_has_no_optional_inputs():

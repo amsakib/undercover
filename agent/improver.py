@@ -82,7 +82,7 @@ def evaluate(
             )
         except api.Refused as refusal:
             return str(refusal)
-        contextvars.Context().run(dispatcher.dispatch, run, set())
+        contextvars.Context().run(dispatcher.dispatch, run)
     return None
 
 

@@ -9,7 +9,12 @@ from sqlalchemy import Connection, insert, select, update
 from backend import agent_service, section14
 from backend.auth import AgentKey, Approver
 from backend.business_settings import approval_limit
-from backend.claim_records import claim_record, require_status, set_claim
+from backend.claim_records import (
+    claim_record,
+    move_claim,
+    require_status,
+    set_claim,
+)
 from backend.clock import now
 from backend.db import DB
 from backend.documents import manual_version
@@ -99,7 +104,7 @@ def record_decision(
 def record_payment(
     conn: Connection, claim_id: str, decision: dict[str, Any], paid_by: str
 ) -> None:
-    """Pay a claim its approved payout and mark it decided."""
+    """Pay a claim its approved payout."""
     conn.execute(
         insert(payments).values(
             claim_id=claim_id,
@@ -110,7 +115,6 @@ def record_payment(
             signed_off_at=decision["signed_off_at"],
         )
     )
-    set_claim(conn, claim_id, status="decided")
 
 
 @router.post("/{claim_id}/payments", operation_id="pay_claim", dependencies=[AgentKey])
@@ -139,6 +143,7 @@ def pay_claim(claim_id: str, payment: Payment, conn: DB) -> dict[str, Any]:
             "handler's sign-off",
         )
     record_payment(conn, claim_id, decision, AGENT_NAME)
+    set_claim(conn, claim_id, status="decided")
     conn.commit()
     return claim_record(conn, claim_id)
 
@@ -170,9 +175,9 @@ def sign_off(
     """Sign off an approved payout over the limit as the signed-in handler, which
     pays it, and tell the agent so its thread can finish; an evaluation's copy is
     never signed off."""
-    require_status(conn, claim_id, "awaiting_signoff")
     if claim_record(conn, claim_id)["evaluation_id"] is not None:
         raise HTTPException(409, f"Claim {claim_id} is an evaluation's copy")
+    move_claim(conn, claim_id, "awaiting_signoff", status="decided")
     conn.execute(
         update(decisions)
         .where(decisions.c.claim_id == claim_id)

@@ -2,13 +2,15 @@
 
 The graph first has the claim checked for hidden instructions, then the model
 decides it with its tools, and an approval up to the limit is paid. A payout
-over the limit, or a payment the Gateway refuses, waits for a handler's
-sign-off, which pays it; the thread then finishes without paying. With a
-memory store, the model can search the customer's memory, and the decision is
-saved to it before the payment or the wait.
+over the limit, or a payment the Gateway refuses, pauses for a handler's
+sign-off, which pays it; the thread then finishes without paying. Nobody signs
+off an evaluation's copy, so its work ends there instead. With a memory store,
+the model can search the customer's memory, and the decision is saved to it as
+the last step, once nothing can change it.
 """
 
 import logging
+from collections.abc import Hashable
 from typing import Annotated, Any, TypedDict
 
 from langchain_core.exceptions import ModelError, ModelRateLimitError
@@ -142,21 +144,22 @@ def after_agent(state: ClaimState) -> str:
     return END
 
 
-def after_tools(state: ClaimState) -> str:
-    """Pay an approval, after a sign-off when the backend asks for one."""
-    status = state["status"]
-    if status == "awaiting_signoff":
-        return "sign_off"
-    if status == "in_progress" and state["decision"]:
+def after_tools(state: ClaimState, runtime: Runtime[ClaimContext]) -> str:
+    """Pay an approval or wait for its sign-off, finish with any other decision,
+    or go back to the model."""
+    if not state["decision"]:
+        return "agent"
+    if state["status"] == "in_progress":
         return "pay"
-    if status == "decided":
-        return END
-    return "agent"
+    return wait_or_finish(state, runtime)
 
 
-def after_tools_remembering(state: ClaimState) -> str:
-    """Save a decision to memory before anything else, or go back to the model."""
-    return "remember" if state["decision"] else "agent"
+def wait_or_finish(state: ClaimState, runtime: Runtime[ClaimContext]) -> str:
+    """Wait for a sign-off the claim needs, unless it's an evaluation's copy,
+    which nobody signs off; or finish."""
+    if state["status"] == "awaiting_signoff" and not runtime.context.evaluation:
+        return "sign_off"
+    return "finish"
 
 
 def remember(store: BaseStore, claim_id: str, decision: dict[str, Any]) -> str:
@@ -188,17 +191,12 @@ def pay(state: ClaimState, runtime: Runtime[ClaimContext]) -> dict[str, Any]:
     return {"status": claim["status"]}
 
 
-def after_pay(state: ClaimState) -> str:
-    """Finish once paid, or wait for a sign-off the Gateway asked for."""
-    return "sign_off" if state["status"] == "awaiting_signoff" else END
-
-
 def claim_graph(
     llm: BaseChatModel, instructions: str, store: BaseStore | None = None
 ) -> ClaimGraph:
     """Build the claim agent's graph on its instructions, saving its progress
     after every step; with a store, the model searches the customer's memory and
-    each decision is saved to it."""
+    each finished decision is saved to it."""
     claim_tools = CLAIM_TOOLS + ([tools.search_memory] if store else [])
     model_with_tools = llm.bind_tools(claim_tools)
     system = SystemMessage(instructions)
@@ -220,13 +218,14 @@ def claim_graph(
     builder.add_edge(START, "check")
     builder.add_conditional_edges("check", after_check, ["agent", END])
     builder.add_conditional_edges("agent", after_agent, ["tools", END])
-    builder.add_conditional_edges("pay", after_pay, ["sign_off", END])
-    builder.add_edge("sign_off", END)
-    if store is None:
-        builder.add_conditional_edges(
-            "tools", after_tools, ["agent", "sign_off", "pay", END]
-        )
-    else:
+    finish = END if store is None else "remember"
+    waiting: dict[Hashable, str] = {"sign_off": "sign_off", "finish": finish}
+    builder.add_conditional_edges(
+        "tools", after_tools, {"agent": "agent", "pay": "pay", **waiting}
+    )
+    builder.add_conditional_edges("pay", wait_or_finish, waiting)
+    builder.add_edge("sign_off", finish)
+    if store is not None:
 
         def remember_decision(
             state: ClaimState, runtime: Runtime[ClaimContext]
@@ -236,8 +235,5 @@ def claim_graph(
             return {"memory": saved}
 
         builder.add_node("remember", remember_decision)
-        builder.add_conditional_edges(
-            "tools", after_tools_remembering, ["agent", "remember"]
-        )
-        builder.add_conditional_edges("remember", after_tools, ["sign_off", "pay", END])
+        builder.add_edge("remember", END)
     return builder.compile(checkpointer=connections.checkpointer(), store=store)

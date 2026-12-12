@@ -21,26 +21,17 @@ from agent.tests.stubs import (
     claim,
     decision,
     declines,
+    new_dispatch,
     steps,
     stub,
 )
 
-SETTINGS = {"model": "stub", "reasoning_effort": "none"}
 real_work = harness.work
 
 
 @pytest.fixture(autouse=True)
 def no_dispatch_waits(monkeypatch):
     monkeypatch.setattr(dispatcher, "RETRY_DELAY", 0.0)
-
-
-def new_dispatch(concurrency=3):
-    return api.create_dispatch({**SETTINGS, "concurrency": concurrency})
-
-
-def only(run, claim_ids):
-    """Skip every claim of the run but these."""
-    return {c["claim_id"] for c in run["claims"]} - set(claim_ids)
 
 
 def scripted(monkeypatch, models):
@@ -90,20 +81,11 @@ def test_never_more_than_n_claims_at_once(monkeypatch, concurrency):
         return f"{claim_id} declined"
 
     monkeypatch.setattr(harness, "work", stand_in)
-    run = new_dispatch(concurrency)
-    eight = [c["claim_id"] for c in run["claims"][:8]]
-    finished = dispatcher.dispatch(run, only(run, eight))
+    eight = [c["claim_id"] for c in api.claims()[:8]]
+    finished = dispatcher.dispatch(new_dispatch(eight, concurrency))
     assert sorted(worked) == sorted(eight)
     assert most[0] == concurrency
     assert finished["status"] == "finished"
-
-
-def test_list_claims_skips_the_claims_being_resumed():
-    run = new_dispatch()
-    state = {"run_id": run["run_id"], "skip": ["CLM-1001"], "keep_waiting": True}
-    claims = dispatcher.list_claims(state)["claims"]  # type: ignore[arg-type]
-    assert "CLM-1001" not in claims
-    assert len(claims) == 25
 
 
 @pytest.mark.parametrize(
@@ -120,8 +102,7 @@ def test_a_rate_limit_carries_on_as_the_same_attempt(monkeypatch, error):
         )
     )
     scripted(monkeypatch, {"CLM-1001": [first, stub(decision("decline", 0, "3"))]})
-    run = new_dispatch()
-    dispatcher.dispatch(run, only(run, ["CLM-1001"]))
+    dispatcher.dispatch(new_dispatch(["CLM-1001"]))
     result = claim("CLM-1001")
     assert result["status"] == "decided"
     assert result["attempts"] == 0
@@ -139,17 +120,15 @@ def test_lasting_rate_limits_leave_the_claim_in_progress(monkeypatch):
             ]
         },
     )
-    run = new_dispatch()
-    finished = dispatcher.dispatch(run, only(run, ["CLM-1001", "CLM-1002"]))
+    finished = dispatcher.dispatch(new_dispatch(["CLM-1001", "CLM-1002"]))
     stopped = claim("CLM-1001")
     assert stopped["status"] == "in_progress"
     assert claim("CLM-1002")["status"] == "decided"
     assert finished["status"] == "finished"
     assert finished["summary"]["in_progress"][0] == "CLM-1001"
 
-    later = new_dispatch()
-    assert later["claims"][0]["claim_id"] == "CLM-1001"
-    dispatcher.dispatch(later, only(later, ["CLM-1001"]))
+    assert new_dispatch()["claims"][0]["claim_id"] == "CLM-1001"
+    dispatcher.dispatch(new_dispatch(["CLM-1001"]))
     result = claim("CLM-1001")
     assert result["status"] == "decided"
     assert result["thread_id"] == stopped["thread_id"]
@@ -163,8 +142,7 @@ def failing():
 
 def test_a_claim_that_fails_is_tried_once_more_in_the_same_dispatch(monkeypatch):
     scripted(monkeypatch, {"CLM-1001": [failing(), declines()]})
-    run = new_dispatch()
-    dispatcher.dispatch(run, only(run, ["CLM-1001"]))
+    dispatcher.dispatch(new_dispatch(["CLM-1001"]))
     result = claim("CLM-1001")
     assert result["status"] == "decided"
     assert result["attempts"] == 1
@@ -174,8 +152,7 @@ def test_a_claim_that_fails_is_tried_once_more_in_the_same_dispatch(monkeypatch)
 
 def test_a_claim_that_fails_twice_is_left_for_a_handler(monkeypatch):
     scripted(monkeypatch, {"CLM-1001": [failing(), failing()]})
-    run = new_dispatch()
-    finished = dispatcher.dispatch(run, only(run, ["CLM-1001", "CLM-1002"]))
+    finished = dispatcher.dispatch(new_dispatch(["CLM-1001", "CLM-1002"]))
     assert claim("CLM-1001")["status"] == "needs_handler"
     assert claim("CLM-1002")["status"] == "decided"
     assert finished["status"] == "finished"
@@ -194,8 +171,7 @@ def test_nothing_is_decided_or_paid_twice_across_a_retry(monkeypatch):
 
     monkeypatch.setattr(api, "pay", times_out_once)
     scripted(monkeypatch, {"CLM-1001": [stub(*approval(420)), stub()]})
-    run = new_dispatch()
-    finished = dispatcher.dispatch(run, only(run, ["CLM-1001"]))
+    finished = dispatcher.dispatch(new_dispatch(["CLM-1001"]))
     result = claim("CLM-1001")
     assert result["status"] == "decided"
     assert result["payment"]["amount"] == 420
@@ -207,8 +183,7 @@ def test_nothing_is_decided_or_paid_twice_across_a_retry(monkeypatch):
 
 def test_a_dispatch_leaves_a_claim_waiting_for_sign_off(monkeypatch):
     scripted(monkeypatch, {"CLM-1003": [stub(*approval(1250))]})
-    run = new_dispatch()
-    finished = dispatcher.dispatch(run, only(run, ["CLM-1003"]))
+    finished = dispatcher.dispatch(new_dispatch(["CLM-1003"]))
     held = claim("CLM-1003")
     assert held["status"] == "awaiting_signoff"
     graph = claim_graph(stub(), "")
@@ -275,6 +250,5 @@ def test_finishing_without_a_decision_is_a_failure(monkeypatch):
         monkeypatch,
         {"CLM-1001": [stub(AIMessage(content="Unsure.")), stub(AIMessage("Still."))]},
     )
-    run = new_dispatch()
-    dispatcher.dispatch(run, only(run, ["CLM-1001"]))
+    dispatcher.dispatch(new_dispatch(["CLM-1001"]))
     assert claim("CLM-1001")["status"] == "needs_handler"

@@ -1,15 +1,15 @@
 """The UnderCover Agent's service: starts dispatches, evaluations and rounds of
-improvement, carries a round on with a handler's decision, and picks claims back
-up after a sign-off.
+improvement, carries a round on with a handler's decision, and resumes claims
+after a sign-off.
 
 `npm run dev` starts it on port 8002 beside the backend and the dashboard. The
 backend calls it to start work, which it does in the background on a worker of
 its own, one thing at a time: a dispatch, an evaluation, or a stretch of a
 round's work, whose evaluations are part of it. A refusal says what is running.
-A sign-off is worked on a second worker, so it is paid within seconds even during
-a dispatch. On startup it marks any run or round left working as stopped, and
-carries on with any claim signed off while it was down; a round waiting for a
-handler stays waiting, to carry on from its saved progress.
+A paused claim is resumed on a thread of its own, beside anything else, and a
+claim that can't be resumed is refused. On startup it marks any run or round left
+working as stopped; a round waiting for a handler stays waiting, to carry on from
+its saved progress.
 """
 
 import logging
@@ -34,15 +34,13 @@ logger = logging.getLogger("uvicorn.error")
 
 @dataclass
 class Workers:
-    """The service's two workers, the lock held while something is running and
-    what holds it, and the claims being resumed after a sign-off, which a
-    dispatch skips."""
+    """The service's one worker for runs, its workers for resumed claims, and the
+    lock held while something is running and what holds it."""
 
     runs: ThreadPoolExecutor = field(default_factory=lambda: ThreadPoolExecutor(1))
-    resumes: ThreadPoolExecutor = field(default_factory=lambda: ThreadPoolExecutor(1))
+    resumes: ThreadPoolExecutor = field(default_factory=ThreadPoolExecutor)
     running: threading.Lock = field(default_factory=threading.Lock)
     holder: str = ""
-    resuming: set[str] = field(default_factory=set)
 
 
 class DispatchStart(BaseModel):
@@ -69,28 +67,22 @@ def current_model_settings() -> dict[str, str]:
     return harness.model_settings(api.current_version())
 
 
-def resume(workers: Workers, claim_id: str) -> None:
-    """Carry on with one claim and log where it ended up."""
-    workers.resuming.add(claim_id)
+def resume(work: harness.ClaimWork) -> None:
+    """Resume one paused claim and log where it ended up."""
     try:
-        logger.info(harness.work(claim_id, harness.current_assignment()))
+        logger.info(harness.resume(work))
     except harness.PASSED_ON as error:
-        logger.warning("%s stays in progress: %s", claim_id, error)
-    finally:
-        workers.resuming.discard(claim_id)
+        logger.warning("%s stays in progress: %s", work.claim["claim_id"], error)
 
 
-def start_up(workers: Workers) -> None:
-    """Once the backend answers, mark any run or round left working as stopped and
-    carry on with the claims signed off while the service was down."""
+def start_up() -> None:
+    """Once the backend answers, mark any run or round left working as stopped."""
     for _ in range(BACKEND_WAIT_SECONDS):
         if api.backend_up():
             break
         time.sleep(1)
     api.stop_runs()
     improver.stop_working_rounds()
-    for claim in harness.signed_off():
-        resume(workers, claim["claim_id"])
 
 
 def take(workers: Workers, holder: str) -> None:
@@ -122,12 +114,6 @@ def begin(workers: Workers, holder: str, work: Callable[[], Any]) -> None:
     workers.runs.submit(hold, workers, work)
 
 
-def work_run(workers: Workers, create: Callable[[], dict[str, Any]]) -> None:
-    """Create a run through the backend and work it."""
-    run = create()
-    dispatcher.dispatch(run, set(workers.resuming))
-
-
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Start the workers with the checkpointer open, so a sign-off is picked up at
@@ -138,7 +124,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     workers = Workers()
     app.state.workers = workers
     workers.resumes.submit(connections.checkpointer)
-    workers.resumes.submit(start_up, workers)
+    workers.resumes.submit(start_up)
     yield
     workers.resumes.shutdown(wait=True, cancel_futures=True)
     workers.runs.shutdown(wait=True, cancel_futures=True)
@@ -163,7 +149,7 @@ def start_dispatch(start: DispatchStart, request: Request) -> dict[str, str]:
             {"concurrency": start.concurrency, **current_model_settings()}
         )
 
-    begin(workers, "A dispatch", lambda: work_run(workers, create))
+    begin(workers, "A dispatch", lambda: dispatcher.dispatch(create()))
     return {"status": "accepted"}
 
 
@@ -176,7 +162,7 @@ def start_evaluation(start: EvaluationStart, request: Request) -> dict[str, str]
     def create() -> dict[str, Any]:
         return api.create_evaluation({**start.model_dump(), **current_model_settings()})
 
-    begin(workers, "An evaluation", lambda: work_run(workers, create))
+    begin(workers, "An evaluation", lambda: dispatcher.dispatch(create()))
     return {"status": "accepted"}
 
 
@@ -218,7 +204,11 @@ def decide_proposal(
 
 @app.post("/claims/{claim_id}/resume", status_code=202, operation_id="resume_claim")
 def resume_claim(claim_id: str, request: Request) -> dict[str, str]:
-    """Pick a signed-off or stopped claim back up, in the background."""
-    workers = request.app.state.workers
-    workers.resumes.submit(resume, workers, claim_id)
+    """Resume a paused claim with the handler's answer, in the background; refused
+    when it isn't paused or has no answer yet."""
+    try:
+        work = harness.paused_work(claim_id)
+    except harness.CannotResume as reason:
+        raise HTTPException(409, str(reason)) from reason
+    request.app.state.workers.resumes.submit(resume, work)
     return {"status": "accepted"}

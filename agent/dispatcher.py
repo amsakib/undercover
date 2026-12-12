@@ -33,25 +33,19 @@ class Dispatch(TypedDict):
     one line on each claim."""
 
     run_id: int
-    keep_waiting: bool
-    skip: list[str]
     claims: list[str]
     assignment: harness.Assignment
     results: Annotated[list[str], operator.add]
 
 
 def list_claims(state: Dispatch) -> dict[str, Any]:
-    """The run's claims, leaving out any the service is resuming, and its version
-    of the configuration."""
+    """The run's claims and its version of the configuration."""
     run = api.run(state["run_id"])
     return {
-        "claims": [
-            c["claim_id"] for c in run["claims"] if c["claim_id"] not in state["skip"]
-        ],
+        "claims": [c["claim_id"] for c in run["claims"]],
         "assignment": harness.Assignment(
             run_id=run["run_id"],
             round_id=run["round_id"],
-            keep_waiting=state["keep_waiting"],
             version=api.version(run["version"]),
         ),
     }
@@ -114,20 +108,10 @@ def dispatcher() -> Any:
     return builder.compile()
 
 
-def dispatch(run: dict[str, Any], skip: set[str]) -> dict[str, Any]:
-    """Work a run's claims, at most its concurrency at once, and return the run.
-
-    An evaluation keeps no claim waiting for a sign-off, since nobody signs off
-    its copies.
-    """
+def dispatch(run: dict[str, Any]) -> dict[str, Any]:
+    """Work a run's claims, at most its concurrency at once, and return the run."""
     dispatcher().invoke(
-        {
-            "run_id": run["run_id"],
-            "keep_waiting": run["kind"] == "dispatch",
-            "skip": sorted(skip),
-            "claims": [],
-            "results": [],
-        },
+        {"run_id": run["run_id"], "claims": [], "results": []},
         {"max_concurrency": run["concurrency"]},
     )
     return api.run(run["run_id"])

@@ -6,14 +6,14 @@ import itertools
 import pytest
 
 from agent import api, connections, harness
-from agent.graph import claim_graph
 from agent.tests.stubs import (
     StubModel,
     approval,
-    assignment,
     call,
     claim,
     declines,
+    resume,
+    sign_off,
     steps,
     stub,
     work,
@@ -39,11 +39,7 @@ def stopped_after_two_steps(claim_id):
 
 def test_after_a_paying_sign_off_the_thread_finishes_without_paying(monkeypatch):
     work("CLM-1001", stub(*approval(1250)))
-    api.request(
-        "POST",
-        "/claims/CLM-1001/sign-off",
-    )
-    signed = claim("CLM-1001")
+    signed = sign_off("CLM-1001")
     assert signed["status"] == "decided"
     assert signed["payment"]["paid_by"] == "Dana Whitfield"
 
@@ -51,19 +47,16 @@ def test_after_a_paying_sign_off_the_thread_finishes_without_paying(monkeypatch)
         raise AssertionError("the agent paid after a sign-off")
 
     monkeypatch.setattr(api, "pay", no_payment)
-    graph = claim_graph(stub(), "")
-    config = harness.thread_config(signed["thread_id"])
-    assert graph.get_state(config).interrupts
-    line = work("CLM-1001", stub())
-    assert line == "CLM-1001 approve $1,250.00 decided"
-    assert not graph.get_state(config).next
+    paused = harness.paused_work("CLM-1001", stub())
+    assert paused.saved().interrupts
+    assert harness.resume(paused) == "CLM-1001 approve $1,250.00 decided"
+    assert not paused.saved().next
     assert claim("CLM-1001")["payment"] == signed["payment"]
-
-    again = work("CLM-1001", stub())
-    assert again == "CLM-1001 approve $1,250.00 decided"
     texts = [s["text"] for s in steps("CLM-1001")]
     assert texts.count("Signed off and paid by the handler.") == 1
     assert "Paid the approved payout." not in texts
+    with pytest.raises(harness.CannotResume, match="CLM-1001 isn't paused"):
+        resume("CLM-1001")
 
 
 def test_a_claim_waiting_for_sign_off_is_left_alone():
@@ -136,20 +129,22 @@ def test_a_claim_with_no_saved_step_starts_its_thread():
     assert claim("CLM-1005")["attempts"] == 0
 
 
-def test_an_evaluation_clears_a_held_claims_saved_progress():
-    harness.work("CLM-1001", assignment(7, False), stub(*approval(1250)))
-    held = claim("CLM-1001")
-    assert held["status"] == "awaiting_signoff"
-    config = harness.thread_config(held["thread_id"])
-    assert connections.checkpointer().get_tuple(config) is None
+@pytest.mark.parametrize("ready", [False, True])
+def test_a_claim_with_nothing_to_resume_is_refused(ready):
+    if ready:
+        work("CLM-1001", declines())
+    with pytest.raises(harness.CannotResume, match="CLM-1001 isn't paused"):
+        resume("CLM-1001")
 
 
-def test_signed_off_claims_are_the_ones_the_service_picks_up():
+def test_a_claim_still_waiting_for_its_sign_off_is_not_resumed():
+    work("CLM-1001", stub(*approval(1250)))
+    with pytest.raises(harness.CannotResume, match="waiting for a handler's sign-off"):
+        resume("CLM-1001")
+
+
+def test_the_claims_in_progress_are_the_ones_stopped_partway():
     work("CLM-1001", stub(*approval(1250)))
     stopped_after_two_steps("CLM-1002")
-    api.request(
-        "POST",
-        "/claims/CLM-1001/sign-off",
-    )
+    sign_off("CLM-1001")
     assert [c["claim_id"] for c in harness.in_progress()] == ["CLM-1002"]
-    assert [c["claim_id"] for c in harness.signed_off()] == ["CLM-1001"]

@@ -1,6 +1,7 @@
 import logging
 
 import httpx
+import pytest
 
 from backend import agent_service
 from backend.agent_service import resume
@@ -28,16 +29,28 @@ def test_an_unreachable_agent_is_logged_not_raised(monkeypatch, caplog):
     assert "CLM-1001" in caplog.text
 
 
-def test_a_sign_off_stands_when_the_agent_is_unreachable(client, monkeypatch):
+def refuses(url, **kwargs):
+    raise httpx.ConnectError("refused")
+
+
+def times_out(url, **kwargs):
+    raise httpx.ReadTimeout("timed out")
+
+
+@pytest.mark.parametrize("post", [refuses, times_out])
+def test_a_sign_off_stands_when_the_agent_doesnt_answer(
+    client, monkeypatch, caplog, post
+):
     monkeypatch.setattr(agent_service, "resume", resume)
-    monkeypatch.setenv("UNDERCOVER_AGENT", "http://127.0.0.1:9")
+    monkeypatch.setattr(httpx, "post", post)
     decide(client, "CLM-1001", "approve", 1250)
-    signed = client.post(
-        "/api/claims/CLM-1001/sign-off",
-    )
+    with caplog.at_level(logging.WARNING):
+        signed = client.post("/api/claims/CLM-1001/sign-off")
     assert signed.status_code == 200
+    assert "The agent was not told about CLM-1001" in caplog.text
     claim = client.get("/api/claims/CLM-1001").json()
     assert claim["decision"]["signed_off_by"] == "HND-01"
+    assert claim["payment"]["amount"] == 1250
 
 
 def answering(monkeypatch, status, detail="accepted"):

@@ -4,7 +4,7 @@ from sqlalchemy import func, select
 from backend import agent_service
 from backend.db import engine
 from backend.tables import payments
-from backend.tests.records import decide, record
+from backend.tests.records import at_once, decide, record
 
 
 def test_start_claim(client):
@@ -135,6 +135,19 @@ def test_a_signed_off_claim_is_paid_once(client):
             .where(payments.c.claim_id == "CLM-1001")
         )
     assert rows == 1
+
+
+def test_two_sign_offs_at_once_pay_once(client, monkeypatch, resumed):
+    """Both requests read the claim waiting for sign-off before either changes it."""
+    decide(client, "CLM-1001", payout=1250.0)
+    codes = at_once(
+        monkeypatch,
+        [lambda: client.post("/api/claims/CLM-1001/sign-off").status_code] * 2,
+    )
+    assert sorted(codes) == [200, 409]
+    assert resumed == ["CLM-1001"]
+    with engine().connect() as conn:
+        assert conn.scalar(select(func.count()).select_from(payments)) == 1
 
 
 def test_a_signed_off_claim_cannot_be_released(client):
