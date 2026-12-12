@@ -38,15 +38,6 @@ def request(method: str, path: str, **kwargs: Any) -> Any:
     return response.json()
 
 
-def backend_up() -> bool:
-    """Whether the backend answers."""
-    try:
-        backend().get("/health")
-    except httpx.TransportError:
-        return False
-    return True
-
-
 def claims() -> list[dict[str, Any]]:
     return request("GET", "/claims")
 
@@ -125,14 +116,6 @@ def hold_for_sign_off(claim_id: str, reason: str) -> dict[str, Any]:
     return request("POST", f"/claims/{claim_id}/hold", json={"reason": reason})
 
 
-def create_dispatch(settings: dict[str, Any]) -> dict[str, Any]:
-    return request("POST", "/dispatches", json=settings)
-
-
-def create_evaluation(settings: dict[str, Any]) -> dict[str, Any]:
-    return request("POST", "/evaluations", json=settings)
-
-
 def run(run_id: int) -> dict[str, Any]:
     return request("GET", f"/runs/{run_id}")
 
@@ -141,5 +124,9 @@ def finish_run(run_id: int) -> dict[str, Any]:
     return request("POST", f"/runs/{run_id}/finish")
 
 
-def stop_runs() -> dict[str, int]:
-    return request("POST", "/runs/stop")
+def fail_run(run_id: int, reason: str) -> None:
+    request("POST", f"/runs/{run_id}/fail", json={"reason": reason})
+
+
+def record_run_heartbeat(run_id: int) -> None:
+    request("POST", f"/runs/{run_id}/heartbeat")

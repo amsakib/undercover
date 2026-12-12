@@ -1,28 +1,26 @@
 """Dispatches, and what every run of the dispatcher shares: reading, finishing and
-stopping a run, and the settings for starting one."""
+stopping a run, the agent's word that it's going, and the settings for starting one."""
 
 from typing import Any
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from sqlalchemy import func, select, update
 
-from backend import agent_service
 from backend.auth import AgentKey, Handler
-from backend.claim_records import being_resumed
 from backend.clock import now
 from backend.db import DB
 from backend.evaluation_records import grade_evaluation
-from backend.run_records import add_claims, create_run, run_record, run_row
+from backend.run_records import create_dispatch, run_record, run_row, stop_run
 from backend.schemas import (
     DEFAULT_CONCURRENCY,
     MAX_CONCURRENCY,
-    DispatchCreate,
     DispatchStart,
+    Failure,
 )
-from backend.tables import claims, runs
-from backend.version_records import current_version
+from backend.tables import runs
+from backend.work_records import make_way, send_run
 
-WORKED = ("in_progress", "waiting", "sent_back")
+CUT_SHORT = "Its round stopped or spent its limit before every claim was worked"
 
 router = APIRouter(prefix="/api")
 
@@ -33,47 +31,13 @@ router = APIRouter(prefix="/api")
     operation_id="start_dispatch",
     dependencies=[Handler],
 )
-def start_dispatch(start: DispatchStart) -> dict[str, str]:
-    """Ask the agent's service to start a dispatch with N claim agents at once."""
-    agent_service.start_dispatch(start.concurrency)
-    return {"status": "accepted"}
-
-
-@router.post("/dispatches", operation_id="create_dispatch", dependencies=[AgentKey])
-def create_dispatch(start: DispatchCreate, conn: DB) -> dict[str, Any]:
-    """Create a dispatch of every claim in progress, sent back or waiting, oldest
-    submitted first, leaving out those the agent is resuming."""
-    rows = conn.execute(
-        select(
-            claims.c.claim_id,
-            claims.c.status,
-            claims.c.resume_heard_at,
-            claims.c.data,
-        )
-        .where(claims.c.status.in_(WORKED), claims.c.evaluation_id.is_(None))
-        .order_by(claims.c.position)
-    )
-    oldest_first = sorted(rows, key=lambda row: row.data["submitted_on"])
-    run_id = create_run(
-        conn,
-        kind="dispatch",
-        eval_set=None,
-        tiny=False,
-        version=current_version(conn),
-        round_id=None,
-        **start.model_dump(),
-    )
-    add_claims(
-        conn,
-        run_id,
-        [
-            row.claim_id
-            for row in oldest_first
-            if not being_resumed(row.status, row.resume_heard_at)
-        ],
-    )
+def start_dispatch(start: DispatchStart, conn: DB) -> dict[str, str]:
+    """Start a dispatch with N claim agents at once, unless something is going."""
+    make_way(conn)
+    run_id = create_dispatch(conn, start.concurrency)
     conn.commit()
-    return run_record(conn, run_id)
+    send_run(conn, run_id)
+    return {"status": "accepted"}
 
 
 @router.get(
@@ -97,21 +61,36 @@ def get_run_settings() -> dict[str, int]:
     }
 
 
-@router.post("/runs/stop", operation_id="stop_runs", dependencies=[AgentKey])
-def stop_runs(conn: DB) -> dict[str, int]:
-    """Mark every run still running as stopped."""
-    stopped = conn.execute(
-        update(runs)
-        .where(runs.c.status == "running")
-        .values(status="stopped", finished_at=now())
-    ).rowcount
-    conn.commit()
-    return {"stopped": stopped}
-
-
 @router.get("/runs/{run_id}", operation_id="get_run", dependencies=[AgentKey])
 def get_run(run_id: int, conn: DB) -> dict[str, Any]:
     """Get one run with its claims, its model cost and time, and its summary."""
+    return run_record(conn, run_id)
+
+
+@router.post(
+    "/runs/{run_id}/heartbeat",
+    operation_id="record_run_heartbeat",
+    dependencies=[AgentKey],
+)
+def record_run_heartbeat(run_id: int, conn: DB) -> dict[str, str]:
+    """Record that the agent is still working on a run that is running."""
+    heard = conn.execute(
+        update(runs)
+        .where(runs.c.run_id == run_id, runs.c.status == "running")
+        .values(heard_at=now())
+    )
+    if not heard.rowcount:
+        status = run_row(conn, run_id)["status"]
+        raise HTTPException(409, f"Run {run_id} is {status}")
+    conn.commit()
+    return {"status": "recorded"}
+
+
+@router.post("/runs/{run_id}/fail", operation_id="fail_run", dependencies=[AgentKey])
+def fail_run(run_id: int, failure: Failure, conn: DB) -> dict[str, Any]:
+    """Stop a run the agent couldn't finish, with the reason."""
+    stop_run(conn, run_id, failure.reason)
+    conn.commit()
     return run_record(conn, run_id)
 
 
@@ -120,19 +99,19 @@ def get_run(run_id: int, conn: DB) -> dict[str, Any]:
 )
 def finish_run(run_id: int, conn: DB) -> dict[str, Any]:
     """Close a run once the dispatcher has worked every one of its claims, grading
-    an evaluation's explanations; a round's evaluation with claims never
-    started, cut short by its round, is stopped."""
-    run = run_row(conn, run_id)
-    never_started = run["round_id"] is not None and any(
-        c["status"] == "waiting" for c in run_record(conn, run_id)["claims"]
-    )
-    status = "stopped" if never_started else "finished"
-    conn.execute(
+    an evaluation's explanations; one already stopped stays stopped, and so does a
+    round's evaluation with claims never started, cut short by its round."""
+    run = run_record(conn, run_id)
+    if run["round_id"] is not None and any(
+        c["status"] == "waiting" for c in run["claims"]
+    ):
+        stop_run(conn, run_id, CUT_SHORT)
+    finished = conn.execute(
         update(runs)
-        .where(runs.c.run_id == run_id)
-        .values(status=status, finished_at=now())
+        .where(runs.c.run_id == run_id, runs.c.status == "running")
+        .values(status="finished", finished_at=now())
     )
-    if status == "finished" and run["kind"] == "evaluation":
+    if finished.rowcount and run["kind"] == "evaluation":
         grade_evaluation(conn, run_id)
     conn.commit()
     return run_record(conn, run_id)

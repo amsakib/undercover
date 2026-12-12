@@ -1,5 +1,6 @@
 import { api, type Run, type RunSummary } from "./api";
 import { ConcurrencyInput, StartMessage } from "./ConcurrencyInput";
+import { StopReason } from "./StopReason";
 import { useStart } from "./useStart";
 import { ClaimBadge, DecisionBadge, RunBadge } from "./StatusBadge";
 import { cost, duration, money, RUN_STATUS_LABELS, time } from "./format";
@@ -73,6 +74,7 @@ function RunDetails({ run }: Readonly<{ run: Run }>) {
           {RUN_STATUS_LABELS[run.status]} · {run.model}
         </p>
       </div>
+      <StopReason run={run} />
       <div className="run-totals">
         <span>
           <span className="muted">Claims</span>

@@ -21,7 +21,6 @@ from langgraph.types import Command, StateSnapshot
 
 from agent import api, connections, review, tools
 from agent.graph import ClaimGraph, claim_graph, first_input
-from agent.heartbeat import heartbeat
 from agent.steps import node_steps
 from agent.tools import ClaimContext
 
@@ -70,12 +69,6 @@ class ClaimWork:
     def saved(self) -> StateSnapshot:
         """Where the claim's thread has got to."""
         return self.graph.get_state(thread_config(self.claim["thread_id"]))
-
-
-def model_settings(version: dict[str, Any]) -> dict[str, str]:
-    """The model and reasoning effort a version actually runs with, as a run
-    records them."""
-    return connections.model_settings(version["model"], version["reasoning_effort"])
 
 
 def new_thread(claim_id: str) -> str:
@@ -164,6 +157,13 @@ def failure(claim: dict[str, Any], reason: str) -> str:
     )
 
 
+def why(error: Exception) -> str:
+    """What ended some work, in one line for its record."""
+    if stopping.is_set():
+        return "The agent was stopped"
+    return f"{type(error).__name__}: {error}"[:REASON_LIMIT]
+
+
 def release(claim: dict[str, Any], reason: str) -> str:
     """Put a claim that failed before its decision back, to start afresh."""
     connections.checkpointer().delete_thread(claim["thread_id"])
@@ -189,7 +189,7 @@ def attempt(claim_id: str, start: Callable[[], None]) -> str:
             return f"{claim_id} stays in progress, since the agent is stopping"
         if isinstance(error, PASSED_ON):
             raise
-        reason = f"{type(error).__name__}: {error}"[:REASON_LIMIT]
+        reason = why(error)
     claim = api.claim(claim_id)
     if claim["status"] == "in_progress" and claim["decision"] is None:
         return release(claim, reason)
@@ -286,11 +286,12 @@ def paused_work(claim_id: str, llm: BaseChatModel | None = None) -> ClaimWork:
 
 def resume(work: ClaimWork) -> str:
     """Resume a paused claim with the handler's answer and report back in one
-    line, telling the app each minute that it is still going."""
+    line."""
     claim = work.claim
-    claim_id, answer = claim["claim_id"], Command(resume=review.answer(claim))
-    with heartbeat(lambda: api.record_claim_heartbeat(claim_id)):
-        return attempt(claim_id, lambda: run_graph(work, claim["thread_id"], answer))
+    answer = Command(resume=review.answer(claim))
+    return attempt(
+        claim["claim_id"], lambda: run_graph(work, claim["thread_id"], answer)
+    )
 
 
 def in_progress() -> list[dict[str, Any]]:

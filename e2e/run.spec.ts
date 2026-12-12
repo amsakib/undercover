@@ -1,40 +1,40 @@
 import { expect } from "@playwright/test";
-import { DANA, decide, payloads, signIn, test } from "./helpers";
+import { askedFor, DANA, decide, signIn, test } from "./helpers";
 
-interface Run {
-  run_id: number;
-  claims: { claim_id: string }[];
-}
-
-test("a dispatch played out through the API shows its claims and summary", async ({
+test("a dispatch started on the queue page shows its claims and summary", async ({
   page,
   agent,
 }) => {
-  const run = (await (
-    await agent.post("/api/dispatches", {
-      data: { concurrency: 3, model: "stub", reasoning_effort: "none" },
-    })
-  ).json()) as Run;
-  const ids = run.claims.map((c) => c.claim_id);
-  expect(ids).toContain("CLM-1022");
-
   await signIn(page, DANA, "/");
   const panel = page.getByRole("region", { name: "Dispatch" });
+  const form = panel.getByRole("form", { name: "Start a dispatch" });
+  const agents = form.getByRole("spinbutton", { name: /Claim agents at once/ });
+  await expect(agents).toHaveValue("3");
+  await agents.fill("5");
+  const asked = await askedFor(page, "/api/dispatches/start", () =>
+    form.getByRole("button", { name: "Start dispatch" }).click(),
+  );
+  const runId = Number(asked.run_id);
+  expect(asked).toEqual({ operation: "work_run", run_id: runId });
+  await expect(form.getByText("Dispatch started.")).toBeVisible();
   await expect(
     panel.getByRole("heading", { name: "Current dispatch" }),
   ).toBeVisible();
-  await expect(panel.getByRole("row")).toHaveCount(ids.length + 1);
+  await expect(panel.getByText(/5 claim agents at once/)).toBeVisible();
+
+  await form.getByRole("button", { name: "Start dispatch" }).click();
+  await expect(form.getByText("A dispatch is running")).toBeVisible();
 
   await decide(agent, "CLM-1022", "decline", 0);
   await decide(agent, "CLM-1023", "approve", 1250);
   await agent.post(`/api/claims/CLM-1022/work-periods`, {
     data: {
-      run_id: run.run_id,
+      run_id: runId,
       started_at: "2026-12-01T10:00:00+00:00",
       finished_at: "2026-12-01T10:00:42+00:00",
     },
   });
-  await agent.post(`/api/runs/${String(run.run_id)}/finish`);
+  await agent.post(`/api/runs/${String(runId)}/finish`);
 
   await expect(
     panel.getByRole("heading", { name: "Last dispatch" }),
@@ -47,20 +47,4 @@ test("a dispatch played out through the API shows its claims and summary", async
   await expect(summary).toContainText(
     "CLM-1023: $1,250.00 waiting for a handler's sign-off",
   );
-});
-
-test("starting a dispatch on the queue page reaches the agent's service with N", async ({
-  page,
-  request,
-}) => {
-  await signIn(page, DANA, "/");
-  const form = page.getByRole("form", { name: "Start a dispatch" });
-  const agents = form.getByRole("spinbutton", { name: /Claim agents at once/ });
-  await expect(agents).toHaveValue("3");
-  await agents.fill("5");
-  await form.getByRole("button", { name: "Start dispatch" }).click();
-  await expect(form.getByText("Dispatch started.")).toBeVisible();
-  await expect
-    .poll(() => payloads(request))
-    .toContainEqual({ operation: "start_dispatch", concurrency: 5 });
 });

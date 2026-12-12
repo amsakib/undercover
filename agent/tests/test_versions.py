@@ -3,6 +3,8 @@
 import re
 from pathlib import Path
 
+import pytest
+
 from agent import dispatcher
 from agent.tests.stubs import declines, new_dispatch, on_model
 from backend.tests.test_configuration import make_current
@@ -10,7 +12,18 @@ from backend.tests.test_configuration import make_current
 AGENT = Path(__file__).parent.parent
 
 
-def test_a_dispatch_works_from_the_current_version(monkeypatch):
+@pytest.mark.parametrize(
+    ("model_name", "used"),
+    [
+        (None, ("google/gemini-3.5-flash-lite", "low")),
+        ("openrouter/free", ("openrouter/free", "default")),
+    ],
+)
+def test_a_dispatch_works_from_the_current_version_on_the_model_it_records(
+    monkeypatch, model_name, used
+):
+    if model_name:
+        monkeypatch.setenv("MODEL_NAME", model_name)
     make_current("You are version 2.")
     seen, models = [], []
 
@@ -30,9 +43,10 @@ def test_a_dispatch_works_from_the_current_version(monkeypatch):
     monkeypatch.setattr("agent.connections.chat_model", recording)
     run = new_dispatch(["CLM-1001"])
     assert run["version"] == 2
+    assert (run["model"], run["reasoning_effort"]) == used
     dispatcher.dispatch(run)
     assert seen[0].text.startswith("You are version 2.\n\n## The policy wording's")
-    assert models == [("google/gemini-3.5-flash-lite", "low")]
+    assert models == [used]
 
 
 def test_the_claim_agents_client_has_no_way_to_a_versions_scores():

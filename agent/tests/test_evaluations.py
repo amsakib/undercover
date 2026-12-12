@@ -1,26 +1,17 @@
 """Evaluations: copies of a labelled set worked through the same dispatcher and
 claim agent as a dispatch, and kept apart from the queue."""
 
-import threading
-
 from agent import api, dispatcher, harness
 from agent.graph import claim_graph
 from agent.tests.serving import ask, work_ended
-from agent.tests.stubs import approval, claim, declines, on_model, stub
-
-SETTINGS = {"model": "stub", "reasoning_effort": "none"}
-
-
-def new_evaluation(eval_set="evaluation", tiny=False, concurrency=25):
-    return api.create_evaluation(
-        {**SETTINGS, "concurrency": concurrency, "eval_set": eval_set, "tiny": tiny}
-    )
+from agent.tests.stubs import approval, claim, declines, new_dispatch, on_model, stub
+from backend.tests.records import new_evaluation
 
 
 def test_an_evaluation_leaves_the_queue_as_it_was(monkeypatch):
     on_model(monkeypatch, declines)
     before = api.claims()
-    run = new_evaluation()
+    run = new_evaluation("evaluation", tiny=False, concurrency=25)
     finished = dispatcher.dispatch(run)
     assert api.claims() == before
     assert finished["status"] == "finished"
@@ -36,7 +27,7 @@ def test_an_evaluation_leaves_the_queue_as_it_was(monkeypatch):
 
 def test_an_approval_held_for_sign_off_counts_as_finished(monkeypatch):
     on_model(monkeypatch, lambda: stub(*approval(1250)))
-    run = new_evaluation("held_out", tiny=True, concurrency=5)
+    run = new_evaluation()
     finished = dispatcher.dispatch(run)
     held = claim(finished["claims"][0]["claim_id"])
     assert held["status"] == "awaiting_signoff"
@@ -50,32 +41,16 @@ def test_an_approval_held_for_sign_off_counts_as_finished(monkeypatch):
     scored = api.request("GET", f"/evaluations/{run['run_id']}")
     assert scored["measures"]["accuracy"] is not None
 
-    later = api.create_dispatch({**SETTINGS, "concurrency": 3})
+    later = new_dispatch()
     assert held["claim_id"] not in [c["claim_id"] for c in later["claims"]]
 
 
-def test_the_agent_runs_an_evaluation_and_refuses_a_dispatch_meanwhile(
-    monkeypatch,
-):
-    release = threading.Event()
-    models = iter(range(100))
-
-    def slow_declines():
-        if next(models) == 0:
-            release.wait(5)
-        return declines()
-
-    on_model(monkeypatch, slow_declines)
-    started = ask("start_evaluation", concurrency=5, eval_set="held_out", tiny=True)
-    assert started == {"accepted": True}
-    assert ask("start_dispatch", concurrency=3) == {
-        "refused": "An evaluation is running"
-    }
-    release.set()
+def test_the_agent_works_an_evaluation_the_app_created(monkeypatch):
+    on_model(monkeypatch, declines)
+    run_id = new_evaluation()["run_id"]
+    assert ask("work_run", run_id=run_id) == {"accepted": True}
     work_ended()
-    evaluations = api.request("GET", "/evaluations")
-    assert len(evaluations) == 1
-    scored = api.request("GET", f"/evaluations/{evaluations[0]['run_id']}")
+    scored = api.request("GET", f"/evaluations/{run_id}")
     assert scored["status"] == "finished"
     assert scored["concurrency"] == 5
     assert [c["copy_of"] for c in scored["claims"]] == [

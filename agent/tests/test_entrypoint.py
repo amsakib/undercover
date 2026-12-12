@@ -56,7 +56,7 @@ def test_the_harness_is_told_when_the_app_stops():
     [{}, {"Authorization": "Bearer wrong"}, {"Authorization": "Bearer clé"}],
 )
 def test_a_request_without_the_key_starts_nothing(headers):
-    payload = {"operation": "start_dispatch", "concurrency": 3}
+    payload = {"operation": "work_run", "run_id": 1}
     sent = {name: value.encode() for name, value in headers.items()}
     response = agent().post("/invocations", json=payload, headers=sent)
     assert response.status_code == 401
@@ -67,7 +67,7 @@ def test_a_request_without_the_key_starts_nothing(headers):
 def test_with_no_key_set_every_request_is_refused(monkeypatch):
     monkeypatch.delenv("UNDERCOVER_API_KEY")
     for headers in ({}, {"Authorization": "Bearer "}):
-        payload = {"operation": "start_dispatch", "concurrency": 3}
+        payload = {"operation": "work_run", "run_id": 1}
         response = agent().post("/invocations", json=payload, headers=headers)
         assert response.status_code == 401
 
@@ -82,21 +82,18 @@ def test_the_health_check_needs_no_key():
     ("payload", "wrong"),
     [
         ({"operation": "dance"}, "'dance' found using 'operation' does not match"),
-        ({"concurrency": 3}, "Unable to extract tag using discriminator 'operation'"),
-        ({"operation": "start_dispatch"}, "concurrency: Field required"),
+        ({"run_id": 1}, "Unable to extract tag using discriminator 'operation'"),
+        ({"operation": "work_run"}, "run_id: Field required"),
         (
-            {"operation": "start_dispatch", "concurrency": "three"},
-            "concurrency: Input should be a valid integer",
+            {"operation": "work_run", "run_id": "1"},
+            "run_id: Input should be a valid integer",
         ),
-        (
-            {"operation": "start_dispatch", "concurrency": 0},
-            "concurrency: Input should be greater than or equal to 1",
-        ),
+        ({"operation": "carry_round_on", "round_id": 1}, "proposal_id: Field required"),
         (
             {"operation": "resume_claim", "claim_id": "CLM-1001", "note": "Pay"},
             "note: Extra inputs are not permitted",
         ),
-        (["start_dispatch"], "Input should be a valid dictionary"),
+        (["work_run"], "Input should be a valid dictionary"),
         ("health", "Input should be a valid dictionary"),
     ],
 )
@@ -120,7 +117,7 @@ def test_the_ping_is_busy_until_the_work_ends(end):
         return end()
 
     assert ping() == "Healthy"
-    background.start(app, "Some work", work)
+    background.start(app, "Some work", work, lambda: None)
     assert ping() == "HealthyBusy"
     release.set()
     work_ended()

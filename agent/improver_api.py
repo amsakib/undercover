@@ -7,10 +7,6 @@ from typing import Any
 from agent.api import request
 
 
-def create_round(handler_id: str) -> dict[str, Any]:
-    return request("POST", "/rounds", json={"started_by": handler_id})
-
-
 def round_record(round_id: int) -> dict[str, Any]:
     return request("GET", f"/rounds/{round_id}")
 
@@ -25,10 +21,6 @@ def record_stage(round_id: int, stage: str, progress: int) -> None:
 
 def record_proposal(round_id: int, proposal: dict[str, Any]) -> dict[str, Any]:
     return request("POST", f"/rounds/{round_id}/proposal", json=proposal)
-
-
-def record_decision(round_id: int, decision: dict[str, Any]) -> dict[str, Any]:
-    return request("POST", f"/rounds/{round_id}/decisions", json=decision)
 
 
 def save_version(round_id: int, version: dict[str, Any]) -> dict[str, int]:
@@ -67,5 +59,9 @@ def finish_round(round_id: int) -> dict[str, Any]:
     return request("POST", f"/rounds/{round_id}/finish")
 
 
-def stop_working_rounds() -> dict[str, int]:
-    return request("POST", "/rounds/stop-working")
+def fail_round(round_id: int, reason: str) -> None:
+    request("POST", f"/rounds/{round_id}/fail", json={"reason": reason})
+
+
+def record_heartbeat(round_id: int) -> None:
+    request("POST", f"/rounds/{round_id}/heartbeat")

@@ -9,8 +9,7 @@ from backend import judge
 from backend.db import engine
 from backend.tables import answer_key
 from backend.tests.judging import response
-from backend.tests.records import decide
-from backend.tests.test_evaluations import evaluation
+from backend.tests.records import decide, new_evaluation
 
 HANDLER = {"decision": "decline", "reason": "Not covered.", "reference": "Section 9"}
 AGENT = {"decision": "decline", "reason": "Excluded.", "section": "Section 9"}
@@ -24,7 +23,7 @@ def graded(monkeypatch, jev):
 
 
 def finished(client, decided=True):
-    run = evaluation(client)
+    run = new_evaluation()
     if decided:
         for c in run["claims"]:
             decide(client, c["claim_id"], "decline", 0)
@@ -104,16 +103,7 @@ def test_grading_a_whole_set_takes_about_one_calls_time(client, graded, monkeypa
         return response()
 
     monkeypatch.setattr(judge, "ask", slow)
-    run = client.post(
-        "/api/evaluations",
-        json={
-            "concurrency": 3,
-            "model": "m",
-            "reasoning_effort": "low",
-            "eval_set": "held_out",
-            "tiny": False,
-        },
-    ).json()
+    run = new_evaluation("held_out", tiny=False)
     for c in run["claims"]:
         decide(client, c["claim_id"], "decline", 0)
     started = time.monotonic()

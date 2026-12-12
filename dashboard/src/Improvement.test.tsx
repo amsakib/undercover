@@ -76,6 +76,7 @@ function round(changes: Partial<Round> = {}): Round {
     started_by_name: "Dana Whitfield",
     started_at: "2026-12-05T10:00:00+00:00",
     finished_at: null,
+    stop_reason: null,
     decisions: [],
     cost: 0.1234,
     evaluation_sets: ["evaluation", "held_out", "held_out"],
@@ -352,6 +353,17 @@ it("asks before it starts or stops a round", async () => {
       stopping.mock.calls.some(([url]) => url === "/api/rounds/1/stop"),
     ).toBe(true);
   });
+});
+
+it("says why a round stopped", async () => {
+  routes([
+    round({ round_id: 2, stage: "finished" }),
+    round({ stage: "stopped", stop_reason: "Stopped by Dana Whitfield" }),
+  ]);
+  renderAs(DANA, <ImprovementPage />);
+  const why = await screen.findAllByText("Why it stopped");
+  expect(why).toHaveLength(1);
+  expect(why[0].nextSibling?.textContent).toBe("Stopped by Dana Whitfield");
 });
 
 it("lists the rounds newest first with what each found", async () => {

@@ -104,6 +104,7 @@ export const RUN: Run = {
   reasoning_effort: "low",
   started_at: "2026-12-01T10:00:00+00:00",
   finished_at: null,
+  stop_reason: null,
   claims: [
     {
       claim_id: "CLM-1001",

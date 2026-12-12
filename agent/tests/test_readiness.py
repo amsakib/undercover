@@ -8,8 +8,9 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 
 from agent import api, connections, improver_api, readiness
-from agent.tests.serving import KEY, agent, ask
+from agent.tests.serving import agent
 from agent.tests.stubs import new_dispatch
+from backend.tests.records import new_round
 
 CREDENTIALS = {
     "OPENROUTER_API_KEY": "undercover-openrouter",
@@ -51,7 +52,6 @@ def runtime(identity, monkeypatch):
         monkeypatch.setenv(setting, "unset")
         monkeypatch.delenv(setting)
         monkeypatch.setenv(f"AGENTCORE_CREDENTIAL_{setting}_NAME", provider)
-    monkeypatch.setattr(api, "backend_up", lambda: False)
     return identity
 
 
@@ -134,13 +134,9 @@ def test_a_pool_that_cant_open_is_closed_and_tried_again(monkeypatch):
     assert [pool.closed for pool in built] == [True, True]
 
 
-def test_getting_ready_stops_what_was_left_working():
-    run = new_dispatch()
-    created = improver_api.create_round("HND-01")
-    improver_api.record_stage(created["round_id"], "evaluating", 2)
-    assert ask("health") == {"healthy": True}
-    assert api.run(run["run_id"])["status"] == "stopped"
-    assert api.request("GET", "/rounds")[0]["stage"] == "stopped"
-    later = new_dispatch()
-    assert agent().post("/invocations", json={"operation": "health"}, headers=KEY)
-    assert api.run(later["run_id"])["status"] == "running"
+def test_getting_ready_stops_nothing():
+    """Another session may be working on it."""
+    run, round_id = new_dispatch(), new_round()
+    assert healthy().json() == {"healthy": True}
+    assert api.run(run["run_id"])["status"] == "running"
+    assert improver_api.round_record(round_id)["stage"] == "first_evaluations"

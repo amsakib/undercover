@@ -1,14 +1,9 @@
 import { expect } from "@playwright/test";
-import { DANA, decide, payloads, signIn, test } from "./helpers";
+import { askedFor, DANA, decide, signIn, test } from "./helpers";
 
-interface Evaluation {
-  run_id: number;
-  claims: { claim_id: string }[];
-}
-
-test("starting an evaluation on the scoreboard reaches the agent's service", async ({
+test("an evaluation started on the scoreboard shows its scores there", async ({
   page,
-  request,
+  agent,
 }) => {
   await signIn(page, DANA, "/");
   await page.getByRole("link", { name: "Scoreboard" }).click();
@@ -18,39 +13,17 @@ test("starting an evaluation on the scoreboard reaches the agent's service", asy
   const agents = form.getByRole("spinbutton", { name: /Claim agents at once/ });
   await expect(agents).toHaveValue("3");
   await agents.fill("5");
-  await form.getByRole("button", { name: "Start evaluation" }).click();
+  const asked = await askedFor(page, "/api/evaluations/start", () =>
+    form.getByRole("button", { name: "Start evaluation" }).click(),
+  );
+  const id = String(asked.run_id);
+  expect(asked).toEqual({ operation: "work_run", run_id: Number(id) });
   await expect(form.getByText("Evaluation started.")).toBeVisible();
-  await expect
-    .poll(() => payloads(request))
-    .toContainEqual({
-      operation: "start_evaluation",
-      concurrency: 5,
-      eval_set: "held_out",
-      tiny: true,
-    });
-});
 
-test("an evaluation played out through the API shows on the scoreboard", async ({
-  page,
-  agent,
-}) => {
-  const run = (await (
-    await agent.post("/api/evaluations", {
-      data: {
-        concurrency: 5,
-        model: "stub",
-        reasoning_effort: "none",
-        eval_set: "held_out",
-        tiny: true,
-      },
-    })
-  ).json()) as Evaluation;
-  const id = String(run.run_id);
   await decide(agent, `E${id}-CLM-1104`, "approve", 250);
   await decide(agent, `E${id}-CLM-1112`, "decline", 0);
   await agent.post(`/api/runs/${id}/finish`);
 
-  await signIn(page, DANA, "/#/scoreboard");
   const row = page
     .getByRole("table", { name: "Evaluations" })
     .getByRole("row", { name: new RegExp(`Evaluation ${id}`) });

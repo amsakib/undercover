@@ -43,7 +43,7 @@ def held(client):
 @pytest.mark.parametrize(("path", "body"), ACTIONS)
 def test_a_handler_action_needs_a_valid_sign_in(held, bad, path, body, monkeypatch):
     started = []
-    monkeypatch.setattr("backend.agent_service.start", lambda *a: started.append(a))
+    monkeypatch.setattr("backend.agent_transport.send", started.append)
     response = TestClient(app).post(path, json=body, headers=bad)
     assert response.status_code == 401
     assert started == []
@@ -67,7 +67,7 @@ def test_marcus_cant_sign_off_over_the_limit(held):
 
 
 def test_marcus_can_start_a_dispatch(monkeypatch):
-    monkeypatch.setattr("backend.agent_service.start", lambda *a: None)
+    monkeypatch.setattr("backend.agent_transport.send", lambda payload: None)
     response = TestClient(app).post(
         "/api/dispatches/start", json={"concurrency": 3}, headers=headers(MARCUS)
     )

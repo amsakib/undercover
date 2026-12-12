@@ -7,6 +7,7 @@ from sqlalchemy import insert, update
 from backend.db import engine, reseed
 from backend.diffs import diff
 from backend.tables import recipes, versions
+from backend.tests.records import new_dispatch, new_evaluation
 
 INSTRUCTIONS = Path(__file__).parent.parent / "instructions"
 
@@ -94,14 +95,11 @@ def test_a_version_shows_what_it_changed(client):
     }
 
 
-def test_runs_record_the_current_version(client):
-    body = {"concurrency": 3, "model": "m", "reasoning_effort": "low"}
-    assert client.post("/api/dispatches", json=body).json()["version"] == 1
+def test_runs_record_the_current_version():
+    assert new_dispatch()["version"] == 1
     make_current("New instructions")
-    assert client.post("/api/dispatches", json=body).json()["version"] == 2
-    evaluation = client.post(
-        "/api/evaluations", json={**body, "eval_set": "held_out", "tiny": True}
-    ).json()
+    assert new_dispatch()["version"] == 2
+    evaluation = new_evaluation()
     assert evaluation["version"] == 2
     assert evaluation["round_id"] is None
 

@@ -14,7 +14,7 @@ import threading
 
 from bedrock_agentcore.identity.auth import requires_api_key
 
-from agent import api, connections, improver
+from agent import connections
 
 CREDENTIAL = re.compile(r"AGENTCORE_CREDENTIAL_(\w+)_NAME")
 
@@ -38,8 +38,7 @@ def fetch(provider: str) -> str:
 
 
 def get_ready() -> None:
-    """Give the agent its settings and open its checkpoint pool, then mark any run or
-    round left working as stopped."""
+    """Give the agent its settings and open its checkpoint pool."""
     if on_runtime():
         random.seed()
         for setting, provider in providers().items():
@@ -47,9 +46,6 @@ def get_ready() -> None:
     if not os.getenv("UNDERCOVER_API_KEY"):
         raise RuntimeError("UNDERCOVER_API_KEY is missing")
     connections.checkpointer()
-    if api.backend_up():
-        api.stop_runs()
-        improver.stop_working_rounds()
 
 
 class Readiness:

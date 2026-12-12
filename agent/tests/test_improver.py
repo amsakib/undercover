@@ -1,7 +1,8 @@
 """The improver: a round's first evaluations, its proposals waiting for a
 handler, the rule's verdict, the round's limits, and a round surviving a
-restart. Every test runs on scripted models, a stub judge and the checkpointer in
-memory."""
+restart. The app creates every round and records every review, and asks the agent's
+app to carry on. Every test runs on scripted models, a stub judge and the
+checkpointer in memory."""
 
 import json
 import re
@@ -20,17 +21,19 @@ from agent import (
     api,
     connections,
     dispatcher,
+    entrypoint,
     harness,
     improver,
     improver_api,
-    operations,
 )
-from agent.tests.serving import ask, reach_the_agent, work_ended
+from agent.readiness import Readiness
+from agent.tests.serving import reach_the_agent, work_ended
 from agent.tests.stubs import COST, USAGE, approval, call, decision, declines
 from backend.db import engine
 from backend.main import app
 from backend.round_records import version_scores
 from backend.tables import model_calls, runs
+from backend.tests.records import new_dispatch, new_evaluation, new_round
 from backend.tests.tokens import DANA, MARCUS, headers
 
 DATA = Path(__file__).parent.parent.parent / "data"
@@ -120,6 +123,12 @@ def models(monkeypatch, *replies, claims: Callable[[], BaseChatModel] = declines
     return script
 
 
+@pytest.fixture(autouse=True)
+def the_agent(monkeypatch):
+    """The app reaches the agent's app."""
+    reach_the_agent(monkeypatch)
+
+
 @pytest.fixture
 def graded(monkeypatch):
     """With an OpenRouter key, the stub judge grades every evaluation."""
@@ -128,6 +137,21 @@ def graded(monkeypatch):
 
 def handler(email=DANA):
     return TestClient(app, headers=headers(email))
+
+
+def start_round():
+    """Start a round as Dana, and wait for the agent to stop working on it."""
+    assert handler().post("/api/rounds/start").status_code == 202
+    work_ended()
+
+
+def review(path="approve", body=None):
+    """Review the latest round's proposal as Dana, and wait for the agent to stop
+    working on it."""
+    round_id = latest_round()["round_id"]
+    answer = handler().post(f"/api/rounds/{round_id}/{path}", json=body)
+    assert answer.status_code == 202, answer.json()
+    work_ended()
 
 
 def change(reason="Spell out the waiting periods.", effort="none", model=None):
@@ -202,7 +226,7 @@ def test_a_round_first_evaluates_the_current_version_once(monkeypatch):
         return done("Nothing to change yet.")
 
     models(monkeypatch, first_call, done("Nothing to change."))
-    improver.start_round("HND-01")
+    start_round()
     assert [r["eval_set"] for r in seen_runs] == ["evaluation", "held_out", "held_out"]
     assert {r["version"] for r in seen_runs} == {1}
     assert stages[:3] == [
@@ -214,24 +238,25 @@ def test_a_round_first_evaluates_the_current_version_once(monkeypatch):
     assert first["stage"] == "finished"
     assert first["version_tried"] is None
 
-    improver.start_round("HND-01")
+    start_round()
     second = latest_round()
     assert second["round_id"] != first["round_id"]
     assert round_runs(second["round_id"]) == []
 
 
-def test_only_one_round_is_open_at_a_time():
-    improver_api.create_round("HND-01")
-    with pytest.raises(api.Refused, match="is open"):
-        improver_api.create_round("HND-01")
-    assert handler().post("/api/rounds/start").status_code == 409
+def test_only_one_round_is_open_at_a_time(monkeypatch):
+    models(monkeypatch, change())
+    start_round()
+    refused = handler().post("/api/rounds/start")
+    assert refused.status_code == 409
+    assert refused.json()["detail"] == "Round 1 is open"
 
 
 def test_read_results_holds_what_the_improver_needs_and_no_held_out_answers(
     monkeypatch, graded
 ):
     script = models(monkeypatch, call("read_results"), done())
-    improver.start_round("HND-01")
+    start_round()
     shown = str(next(m for m in script.seen[-1] if isinstance(m, ToolMessage)).content)
     found = json.loads(shown)
     assert found["current_version"]["version"] == 1
@@ -261,17 +286,15 @@ def test_an_approved_change_is_saved_evaluated_and_kept_by_the_rule(
 ):
     set_settings(tolerance={"seconds_per_claim": 10.0})
     models(monkeypatch, call("read_results"), change(), call("run_evaluation"), done())
-    improver.start_round("HND-01")
+    start_round()
     waiting = latest_round()
     assert waiting["stage"] == "awaiting_change"
     assert waiting["proposal"]["reasoning_effort"] == "none"
     assert waiting["proposal"]["diff"]
     assert current() == 1
 
-    reach_the_agent(monkeypatch)
     round_id = waiting["round_id"]
-    assert handler().post(f"/api/rounds/{round_id}/approve").status_code == 202
-    work_ended()
+    review()
 
     decided = latest_round()
     assert decided["decisions"][0]["decided_by_name"] == "Dana Whitfield"
@@ -290,10 +313,8 @@ def test_an_approved_change_is_saved_evaluated_and_kept_by_the_rule(
 
 def test_a_rejection_reaches_the_improver_which_may_propose_again(monkeypatch):
     script = models(monkeypatch, change(), change("Try again, shorter."))
-    improver.start_round("HND-01")
-    round_id = latest_round()["round_id"]
-    improver.record_decision(round_id, "reject", "Too long for the handlers", "HND-01")
-    improver.resume(round_id, "reject", "Too long for the handlers")
+    start_round()
+    review("reject", {"reason": "Too long for the handlers"})
     assert "Too long for the handlers" in script.last_input()
     again = latest_round()
     assert again["stage"] == "awaiting_change"
@@ -304,7 +325,7 @@ def test_a_rejection_reaches_the_improver_which_may_propose_again(monkeypatch):
 
 def test_a_model_not_allowed_goes_back_to_the_improver(monkeypatch):
     script = models(monkeypatch, change(model="someone/huge-model"), done())
-    improver.start_round("HND-01")
+    start_round()
     assert "isn't one of the models allowed" in script.last_input()
     found = latest_round()
     assert found["decisions"] == []
@@ -314,14 +335,10 @@ def test_a_model_not_allowed_goes_back_to_the_improver(monkeypatch):
 
 def test_an_approval_while_a_dispatch_runs_is_refused(monkeypatch):
     models(monkeypatch, change())
-    improver.start_round("HND-01")
+    start_round()
     round_id = latest_round()["round_id"]
-    reach_the_agent(monkeypatch)
-    operations.going.take("A dispatch")
-    try:
-        refused = handler().post(f"/api/rounds/{round_id}/approve")
-    finally:
-        operations.going.running.release()
+    new_dispatch()
+    refused = handler().post(f"/api/rounds/{round_id}/approve")
     assert refused.status_code == 409
     assert refused.json()["detail"] == "A dispatch is running"
     found = latest_round()
@@ -332,10 +349,8 @@ def test_an_approval_while_a_dispatch_runs_is_refused(monkeypatch):
 def test_a_refused_estimate_rolls_the_version_back(monkeypatch):
     set_settings(spending_limit=0.19)
     script = models(monkeypatch, change(effort="low"), call("run_evaluation"), done())
-    improver.start_round("HND-01")
-    round_id = latest_round()["round_id"]
-    improver.record_decision(round_id, "approve", "", "HND-01")
-    improver.resume(round_id, "approve", "")
+    start_round()
+    review()
     told = script.last_input()
     assert "could cost about $0.05" in told
     assert "of the round's spending limit is left" in told
@@ -348,10 +363,11 @@ def test_a_refused_estimate_rolls_the_version_back(monkeypatch):
 def test_a_round_that_spends_its_limit_starts_no_more_claims(monkeypatch):
     set_settings(spending_limit=0.02, agents_at_once=1)
     models(monkeypatch, done())
-    improver.start_round("HND-01")
+    start_round()
     found = latest_round()
     first = round_runs(found["round_id"])[0]
     assert first["status"] == "stopped"
+    assert "spent its limit" in first["stop_reason"]
     run = api.run(first["run_id"])
     assert 0 < run["summary"]["declined"] < 25
     assert found["stage"] == "finished"
@@ -362,7 +378,7 @@ def test_a_round_stopped_while_waiting_leaves_the_version_and_records_nothing(
     monkeypatch,
 ):
     models(monkeypatch, change())
-    improver.start_round("HND-01")
+    start_round()
     round_id = latest_round()["round_id"]
     assert handler().post(f"/api/rounds/{round_id}/stop").status_code == 200
     assert latest_round()["stage"] == "stopped"
@@ -380,15 +396,14 @@ def test_a_round_stopped_during_its_evaluations_rolls_the_version_back(monkeypat
         return Answers()
 
     script = models(monkeypatch, change(), call("run_evaluation"), done())
-    improver.start_round("HND-01")
+    start_round()
     round_id = latest_round()["round_id"]
-    improver.record_decision(round_id, "approve", "", "HND-01")
     monkeypatch.setattr(
         connections,
         "chat_model",
         lambda model, effort: script if effort == "medium" else stopping(),
     )
-    improver.resume(round_id, "approve", "")
+    review()
     found = latest_round()
     assert found["stage"] == "stopped"
     assert found["verdict"] is None
@@ -405,10 +420,8 @@ def test_a_round_stopped_after_its_verdict_keeps_it(monkeypatch, graded):
         return done()
 
     models(monkeypatch, change(), call("run_evaluation"), stop)
-    improver.start_round("HND-01")
-    round_id = latest_round()["round_id"]
-    improver.record_decision(round_id, "approve", "", "HND-01")
-    improver.resume(round_id, "approve", "")
+    start_round()
+    review()
     found = latest_round()
     assert found["stage"] == "stopped"
     assert found["verdict"] == "kept"
@@ -423,10 +436,8 @@ def test_a_round_keeps_the_settings_it_started_with(monkeypatch, graded):
         return change()
 
     models(monkeypatch, raise_the_bar, call("run_evaluation"), done())
-    improver.start_round("HND-01")
-    round_id = latest_round()["round_id"]
-    improver.record_decision(round_id, "approve", "", "HND-01")
-    improver.resume(round_id, "approve", "")
+    start_round()
+    review()
     found = latest_round()
     assert found["settings"]["objectives"] == {"accuracy": 0.6, "grade": 1.0}
     assert found["verdict"] == "kept"
@@ -441,17 +452,15 @@ def test_the_next_round_follows_an_approved_recipe(monkeypatch):
         done(),
         done("Round two."),
     )
-    improver.start_round("HND-01")
-    round_id = latest_round()["round_id"]
+    start_round()
     for _ in range(2):
-        improver.record_decision(round_id, "approve", "", "HND-01")
-        improver.resume(round_id, "approve", "")
+        review()
     assert latest_round()["stage"] == "finished"
     recipes = handler().get("/api/recipes").json()
     assert recipes[0]["version"] == 2
     assert recipes[0]["approved_by_name"] == "Dana Whitfield"
 
-    improver.start_round("HND-01")
+    start_round()
     assert latest_round()["recipe_version"] == 2
     assert "## Recipe 2" in str(script.seen[-1][0].content)
 
@@ -459,7 +468,7 @@ def test_the_next_round_follows_an_approved_recipe(monkeypatch):
 def test_the_improvers_model_calls_count_against_its_round(monkeypatch):
     monkeypatch.setattr(improver, "MAX_MODEL_CALLS", 2)
     models(monkeypatch, *[call("read_results", n=str(n)) for n in range(5)])
-    improver.start_round("HND-01")
+    start_round()
     found = latest_round()
     assert found["stage"] == "finished"
     with engine().connect() as conn:
@@ -475,18 +484,14 @@ def test_the_improvers_model_calls_count_against_its_round(monkeypatch):
 
 def test_a_version_scores_only_whole_finished_round_evaluations(monkeypatch):
     models(monkeypatch, done())
-    improver.start_round("HND-01")
+    start_round()
     with engine().connect() as conn:
         before = version_scores(conn, 1)
-    settings = {"model": "openai/gpt-6-luna", "reasoning_effort": "low"}
     for tiny in (False, True):
-        run = api.create_evaluation(
-            {**settings, "concurrency": 5, "eval_set": "held_out", "tiny": tiny}
-        )
-        dispatcher.dispatch(run)
-    round_id = improver_api.create_round("HND-01")["round_id"]
+        dispatcher.dispatch(new_evaluation("held_out", tiny=tiny))
+    round_id = new_round()
     run = improver_api.create_evaluation(
-        round_id, {"eval_set": "held_out", "version": 1, **settings}
+        round_id, {"eval_set": "held_out", "version": 1}
     )
     handler().post(f"/api/rounds/{round_id}/stop")
     assert dispatcher.dispatch(run)["status"] == "stopped"
@@ -499,27 +504,29 @@ def test_a_version_scores_only_whole_finished_round_evaluations(monkeypatch):
 
 def test_a_restart_leaves_a_waiting_round_waiting_and_resumes_it(monkeypatch):
     models(monkeypatch, change(effort="low"), call("run_evaluation"), done())
-    improver.start_round("HND-01")
-    round_id = latest_round()["round_id"]
-    reach_the_agent(monkeypatch)
-    assert ask("health") == {"healthy": True}
+    start_round()
+    monkeypatch.setattr(entrypoint, "readiness", Readiness())
     assert latest_round()["stage"] == "awaiting_change"
-    assert handler().post(f"/api/rounds/{round_id}/approve").status_code == 202
-    work_ended()
+    review()
     found = latest_round()
     assert found["stage"] == "finished"
     assert found["verdict"] is not None
 
 
-def test_a_restart_stops_a_round_left_evaluating():
-    created = improver_api.create_round("HND-01")
-    improver_api.record_stage(created["round_id"], "evaluating", 2)
-    assert ask("health") == {"healthy": True}
-    assert latest_round()["stage"] == "stopped"
+def test_a_round_the_agent_fails_on_stops_with_its_evaluation(monkeypatch):
+    def broken(run):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(dispatcher, "dispatch", broken)
+    start_round()
+    found = latest_round()
+    assert (found["stage"], found["stop_reason"]) == ("stopped", "RuntimeError: boom")
+    [run] = round_runs(found["round_id"])
+    assert (run["status"], run["stop_reason"]) == ("stopped", "RuntimeError: boom")
 
 
 def test_handlers_who_cant_approve_cant_run_rounds():
-    round_id = improver_api.create_round("HND-01")["round_id"]
+    round_id = new_round()
     marcus = handler(MARCUS)
     nobody = TestClient(app)
     for path in ("start", f"{round_id}/stop", f"{round_id}/approve"):

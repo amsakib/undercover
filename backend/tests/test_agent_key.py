@@ -67,7 +67,7 @@ def test_a_shared_read_takes_the_key_or_a_handler():
 @pytest.mark.parametrize(("path", "body"), HANDLER_ACTIONS)
 def test_the_key_never_stands_in_for_a_handler(client, path, body, monkeypatch):
     started = []
-    monkeypatch.setattr("backend.agent_service.start", lambda *a: started.append(a))
+    monkeypatch.setattr("backend.agent_transport.send", started.append)
     before = client.get("/api/settings").json()
     response = TestClient(app).post(path, json=body, headers=agent_headers())
     assert response.status_code == 401

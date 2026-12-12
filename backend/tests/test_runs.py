@@ -1,6 +1,4 @@
-from backend.tests.records import decide
-
-SETTINGS = {"concurrency": 3, "model": "openai/gpt-6-luna", "reasoning_effort": "low"}
+from backend.tests.records import decide, new_dispatch, new_round
 
 
 def release(client, claim_id):
@@ -43,7 +41,7 @@ def test_a_dispatch_works_claims_in_progress_and_waiting_oldest_first(client):
         for c in sorted(queue, key=lambda c: c["submitted_on"])
         if c["status"] in ("in_progress", "waiting")
     ]
-    run = client.post("/api/dispatches", json=SETTINGS).json()
+    run = new_dispatch()
     assert [c["claim_id"] for c in run["claims"]] == expected
     assert len(expected) == 23
     assert "CLM-1001" in expected
@@ -56,14 +54,8 @@ def test_a_dispatch_works_claims_in_progress_and_waiting_oldest_first(client):
     assert run["reasoning_effort"] == "low"
 
 
-def test_the_concurrency_is_from_1_to_25(client):
-    for n in (0, 26):
-        response = client.post("/api/dispatches", json={**SETTINGS, "concurrency": n})
-        assert response.status_code == 422
-
-
 def test_the_summary_cost_and_time_come_from_the_records(client):
-    run_id = client.post("/api/dispatches", json=SETTINGS).json()["run_id"]
+    run_id = new_dispatch()["run_id"]
     decide(client, "CLM-1001", "approve", 420)
     decide(client, "CLM-1002", "decline", 0)
     decide(client, "CLM-1005", "refer", 0)
@@ -100,18 +92,32 @@ def test_the_summary_cost_and_time_come_from_the_records(client):
 
 def test_the_latest_dispatch(client):
     assert client.get("/api/dispatches/latest").json() is None
-    client.post("/api/dispatches", json=SETTINGS)
-    second = client.post("/api/dispatches", json=SETTINGS).json()
+    new_dispatch()
+    second = new_dispatch()
     assert client.get("/api/dispatches/latest").json()["run_id"] == second["run_id"]
 
 
-def test_stopping_runs(client):
-    first = client.post("/api/dispatches", json=SETTINGS).json()["run_id"]
-    client.post(f"/api/runs/{first}/finish")
-    second = client.post("/api/dispatches", json=SETTINGS).json()["run_id"]
-    assert client.post("/api/runs/stop").json() == {"stopped": 1}
-    assert client.get(f"/api/runs/{second}").json()["status"] == "stopped"
-    assert client.get(f"/api/runs/{first}").json()["status"] == "finished"
+def test_a_failed_run_stops_only_itself_and_stays_stopped(client):
+    failed, going = new_dispatch()["run_id"], new_dispatch()["run_id"]
+    stopped = client.post(f"/api/runs/{failed}/fail", json={"reason": "boom"}).json()
+    assert (stopped["status"], stopped["stop_reason"]) == ("stopped", "boom")
+    assert stopped["finished_at"]
+    assert client.get(f"/api/runs/{going}").json()["status"] == "running"
+    assert client.post(f"/api/runs/{failed}/finish").json() == stopped
+    client.post(f"/api/runs/{going}/finish")
+    again = client.post(f"/api/runs/{going}/fail", json={"reason": "late"}).json()
+    assert (again["status"], again["stop_reason"]) == ("finished", None)
+
+
+def test_only_work_that_is_going_has_a_heartbeat(client):
+    run_id, round_id = new_dispatch()["run_id"], new_round()
+    for path in (f"/api/runs/{run_id}", f"/api/rounds/{round_id}"):
+        assert client.post(f"{path}/heartbeat").status_code == 200
+        client.post(f"{path}/fail", json={"reason": "boom"})
+        refused = client.post(f"{path}/heartbeat")
+        assert refused.status_code == 409
+        assert refused.json()["detail"].endswith("is stopped")
+    assert client.post("/api/runs/99/heartbeat").status_code == 404
 
 
 def test_an_unknown_run_is_a_404(client):

@@ -26,7 +26,7 @@ from agent.tests.stubs import (
     stub,
     work,
 )
-from agent.tests.test_evaluations import new_evaluation
+from backend.tests.records import new_evaluation
 
 DOWN = ClientError({"Error": {"Code": "ServiceUnavailable", "Message": "down"}}, "Op")
 
@@ -128,7 +128,7 @@ def test_an_evaluations_copy_saves_nothing_and_has_no_memory_tool(monkeypatch):
         raise AssertionError("an evaluation's claim graph asked for memory")
 
     monkeypatch.setattr(connections, "memory_store", no_store)
-    run = new_evaluation()
+    run = new_evaluation("evaluation", tiny=False)
     model = stub(decision("decline", 0))
     line = harness.work(f"E{run['run_id']}-CLM-1001", assignment(run["run_id"]), model)
     assert line.endswith("decline $0.00 decided")

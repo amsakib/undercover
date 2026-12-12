@@ -5,14 +5,13 @@ from typing import Any
 from fastapi import APIRouter
 from sqlalchemy import select
 
-from backend import agent_service
-from backend.auth import AgentKey, Handler
+from backend.auth import Handler
 from backend.db import DB
-from backend.evaluation_records import create_copies, scored
-from backend.run_records import create_run
-from backend.schemas import EvaluationCreate, EvaluationStart
+from backend.evaluation_records import create_evaluation, scored
+from backend.schemas import EvaluationStart
 from backend.tables import runs
 from backend.version_records import current_version
+from backend.work_records import make_way, send_run
 
 router = APIRouter(prefix="/api/evaluations")
 
@@ -23,26 +22,14 @@ router = APIRouter(prefix="/api/evaluations")
     operation_id="start_evaluation",
     dependencies=[Handler],
 )
-def start_evaluation(start: EvaluationStart) -> dict[str, str]:
-    """Ask the agent's service to start an evaluation with N claim agents at once,
-    on a labelled set, whole or only its tiny claims."""
-    agent_service.start_evaluation(start.concurrency, start.eval_set, start.tiny)
-    return {"status": "accepted"}
-
-
-@router.post("", operation_id="create_evaluation", dependencies=[AgentKey])
-def create_evaluation(start: EvaluationCreate, conn: DB) -> dict[str, Any]:
-    """Create an evaluation and copy its claims, which never show in the queue."""
-    run_id = create_run(
-        conn,
-        kind="evaluation",
-        version=current_version(conn),
-        round_id=None,
-        **start.model_dump(),
-    )
-    create_copies(conn, run_id, start.eval_set, start.tiny)
+def start_evaluation(start: EvaluationStart, conn: DB) -> dict[str, str]:
+    """Start an evaluation with N claim agents at once, on a labelled set, whole or
+    only its tiny claims, unless something is going."""
+    make_way(conn)
+    run_id = create_evaluation(conn, current_version(conn), start, None)
     conn.commit()
-    return scored(conn, run_id)
+    send_run(conn, run_id)
+    return {"status": "accepted"}
 
 
 @router.get("", operation_id="list_evaluations", dependencies=[Handler])

@@ -2,66 +2,24 @@
 starts its work in the background.
 
 A payload names its operation and carries its inputs, none of them optional. Each
-answers at once: that the work is accepted, or why it's refused. One dispatch,
-evaluation or stretch of a round's work runs at a time, and resumed claims run
-beside it.
+answers at once: that the work is accepted, or why it's refused. The app decides what
+may go at once, and creates each run and round before it asks for it to be worked.
 """
 
-import threading
-from collections.abc import Callable
 from typing import Annotated, Any, Literal
 
 from bedrock_agentcore import BedrockAgentCoreApp
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 from starlette.exceptions import HTTPException
 
-from agent import api, background, dispatcher, harness, improver
+from agent import api, background, dispatcher, harness, improver, improver_api
 
 
-class Busy(Exception):
-    """Something else is running, and only one thing does at a time."""
+class CannotWork(Exception):
+    """A run or a round isn't there to be worked any more."""
 
 
-REFUSALS = (Busy, api.Refused, harness.CannotResume)
-
-
-class OneAtATime:
-    """The lock held while something is running, and what holds it."""
-
-    def __init__(self) -> None:
-        self.running = threading.Lock()
-        self.holder = ""
-
-    def take(self, holder: str) -> None:
-        """Take the lock for something, or say what holds it."""
-        if not self.running.acquire(blocking=False):
-            raise Busy(f"{self.holder} is running")
-        self.holder = holder
-
-    def hold(self, work: Callable[[], str]) -> str:
-        """Do the holder's work, then mark any run it left running as stopped and let
-        the next one start."""
-        try:
-            return work()
-        finally:
-            try:
-                api.stop_runs()
-            finally:
-                self.running.release()
-
-
-going = OneAtATime()
-
-
-def start_alone(app: BedrockAgentCoreApp, name: str, work: Callable[[], str]) -> None:
-    """Start a piece of work in the background, or refuse while another runs."""
-    going.take(name)
-    background.start(app, name, lambda: going.hold(work))
-
-
-def current_model_settings() -> dict[str, str]:
-    """The model and effort the current version runs with, for a run to record."""
-    return harness.model_settings(api.current_version())
+REFUSALS = (CannotWork, api.Refused, harness.CannotResume)
 
 
 class Payload(BaseModel):
@@ -76,77 +34,70 @@ class Health(Payload):
     operation: Literal["health"]
 
 
-class StartDispatch(Payload):
-    """Start a dispatch with N claim agents at once."""
+class WorkRun(Payload):
+    """Work a run the app has created: a dispatch or an evaluation."""
 
-    operation: Literal["start_dispatch"]
-    concurrency: int = Field(ge=1)
-
-    def start(self, app: BedrockAgentCoreApp) -> None:
-        def work() -> str:
-            settings = current_model_settings()
-            run = api.create_dispatch({"concurrency": self.concurrency, **settings})
-            return dispatcher.dispatch(run)["status"]
-
-        start_alone(app, "A dispatch", work)
-
-
-class StartEvaluation(Payload):
-    """Start an evaluation of a labelled set, or its tiny claims, with N claim agents
-    at once."""
-
-    operation: Literal["start_evaluation"]
-    concurrency: int = Field(ge=1)
-    eval_set: str
-    tiny: bool
+    operation: Literal["work_run"]
+    run_id: int
 
     def start(self, app: BedrockAgentCoreApp) -> None:
-        def work() -> str:
-            asked = self.model_dump(exclude={"operation"})
-            run = api.create_evaluation({**asked, **current_model_settings()})
-            return dispatcher.dispatch(run)["status"]
-
-        start_alone(app, "An evaluation", work)
-
-
-class StartRound(Payload):
-    """Start a round of improvement for a handler."""
-
-    operation: Literal["start_round"]
-    handler_id: str
-
-    def start(self, app: BedrockAgentCoreApp) -> None:
-        start_alone(
+        run = api.run(self.run_id)
+        if run["status"] != "running":
+            raise CannotWork(f"Run {self.run_id} is {run['status']}")
+        background.start(
             app,
-            "A round of improvement",
-            lambda: improver.start_round(self.handler_id),
+            f"Run {self.run_id}",
+            lambda: dispatcher.dispatch(run)["status"],
+            lambda: api.record_run_heartbeat(self.run_id),
         )
 
 
-class DecideProposal(Payload):
-    """Record a handler's decision on a round's proposal and carry the round on."""
+def open_round(round_id: int) -> dict[str, Any]:
+    """A round that is open, or CannotWork."""
+    found = improver_api.round_record(round_id)
+    if found["finished_at"]:
+        raise CannotWork(f"Round {round_id} is {found['stage']}")
+    return found
 
-    operation: Literal["decide_proposal"]
+
+class WorkRound(Payload):
+    """Work a round the app has created, from its start."""
+
+    operation: Literal["work_round"]
     round_id: int
-    decision: Literal["approve", "reject"]
-    reason: str
-    handler_id: str
 
     def start(self, app: BedrockAgentCoreApp) -> None:
-        name = f"Round {self.round_id}"
-        going.take(name)
-        try:
-            improver.record_decision(
-                self.round_id, self.decision, self.reason, self.handler_id
+        found = open_round(self.round_id)
+        background.start(
+            app,
+            f"Round {self.round_id}",
+            lambda: improver.work_round(found),
+            lambda: improver_api.record_heartbeat(self.round_id),
+        )
+
+
+class CarryRoundOn(Payload):
+    """Carry a round on after a handler's review of a proposal, read from the round's
+    record."""
+
+    operation: Literal["carry_round_on"]
+    round_id: int
+    proposal_id: int
+
+    def start(self, app: BedrockAgentCoreApp) -> None:
+        found = open_round(self.round_id)
+        reviews = {d["decision_id"]: d for d in found["decisions"]}
+        review = reviews.get(self.proposal_id)
+        if review is None:
+            raise CannotWork(
+                f"Round {self.round_id} has no review of proposal {self.proposal_id}"
             )
-        except Exception:
-            going.running.release()
-            raise
-
-        def work() -> str:
-            return improver.resume(self.round_id, self.decision, self.reason)
-
-        background.start(app, name, lambda: going.hold(work))
+        background.start(
+            app,
+            f"Round {self.round_id}",
+            lambda: improver.carry_round_on(found, review),
+            lambda: improver_api.record_heartbeat(self.round_id),
+        )
 
 
 class ResumeClaim(Payload):
@@ -164,10 +115,15 @@ class ResumeClaim(Payload):
             except harness.PASSED_ON as error:
                 return f"it stays in progress: {error}"
 
-        background.start(app, f"Resuming {self.claim_id}", work)
+        background.start(
+            app,
+            f"Resuming {self.claim_id}",
+            work,
+            lambda: api.record_claim_heartbeat(self.claim_id),
+        )
 
 
-Work = StartDispatch | StartEvaluation | StartRound | DecideProposal | ResumeClaim
+Work = WorkRun | WorkRound | CarryRoundOn | ResumeClaim
 PAYLOAD: TypeAdapter[Health | Work] = TypeAdapter(
     Annotated[Health | Work, Field(discriminator="operation")]
 )

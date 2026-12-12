@@ -5,6 +5,8 @@ export default defineConfig({
   testDir: "e2e",
   outputDir: "e2e/test-results",
   reporter: "list",
+  // Every test shares one app, which keeps one run going at a time.
+  workers: 1,
   use: { baseURL: "http://localhost:5174" },
   webServer: [
     {

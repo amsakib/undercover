@@ -12,6 +12,7 @@ from sqlalchemy import delete
 from agent import api, check, connections, harness, tools
 from backend.db import engine
 from backend.tables import run_claims
+from backend.tests import records
 
 USAGE = {"input_tokens": 1000, "output_tokens": 50, "total_tokens": 1050}
 COST = 0.002
@@ -159,9 +160,7 @@ def send_back(claim_id, note="Check the receipts again."):
 
 def new_dispatch(claim_ids=None, concurrency=3):
     """A dispatch of only these of the claims it would take, or of them all."""
-    run = api.create_dispatch(
-        {"model": "stub", "reasoning_effort": "none", "concurrency": concurrency}
-    )
+    run = records.new_dispatch(concurrency)
     if claim_ids is None:
         return run
     with engine().begin() as conn:

@@ -41,32 +41,28 @@ def rate_limiter(requests_per_minute: float) -> InMemoryRateLimiter:
     return InMemoryRateLimiter(requests_per_second=requests_per_minute / 60)
 
 
-def model_settings(model: str, reasoning_effort: str) -> dict[str, str]:
-    """The model and reasoning effort actually used, as a run records them.
-
-    A model named in MODEL_NAME wins, with no reasoning effort set, recorded as
-    default.
-    """
-    name = os.getenv("MODEL_NAME")
-    if name:
-        return {"model": name, "reasoning_effort": NO_EFFORT}
-    return {"model": model, "reasoning_effort": reasoning_effort}
-
-
 def chat_model(model: str, reasoning_effort: str) -> ChatOpenAI:
-    """The model on OpenRouter, sharing the process's rate limiter."""
-    used = model_settings(model, reasoning_effort)
-    effort = used["reasoning_effort"]
+    """A model on OpenRouter, sharing the process's rate limiter. The app names the
+    claim agent's, with the effort `default` when none is to be set."""
     per_minute = os.getenv("MODEL_REQUESTS_PER_MINUTE")
     return ChatOpenAI(
-        model=used["model"],
+        model=model,
         base_url=OPENROUTER_BASE_URL,
         api_key=SecretStr(os.environ["OPENROUTER_API_KEY"]),
-        reasoning_effort=None if effort == NO_EFFORT else effort,
+        reasoning_effort=None if reasoning_effort == NO_EFFORT else reasoning_effort,
         timeout=MODEL_TIMEOUT,
         max_retries=0,
         rate_limiter=rate_limiter(float(per_minute)) if per_minute else None,
     )
+
+
+def own_model(model: str, reasoning_effort: str) -> ChatOpenAI:
+    """A model the agent chooses itself, for the check or the improver: the one in
+    MODEL_NAME, when it's set, with no effort set."""
+    name = os.getenv("MODEL_NAME")
+    if name:
+        return chat_model(name, NO_EFFORT)
+    return chat_model(model, reasoning_effort)
 
 
 def usage(reply: AIMessage) -> dict[str, Any]:

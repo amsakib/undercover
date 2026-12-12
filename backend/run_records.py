@@ -1,12 +1,14 @@
-"""The records of the dispatcher's runs: each run's claims, with the cost and time
-of the agent's work on them in that run, and a summary built from the records."""
+"""The records of the dispatcher's runs: creating and stopping a run, each run's
+claims, with the cost and time of the agent's work on them in that run, and a summary
+built from the records."""
 
 from datetime import datetime
 from typing import Any
 
 from fastapi import HTTPException
-from sqlalchemy import Connection, func, insert, select
+from sqlalchemy import Connection, func, insert, select, update
 
+from backend.claim_records import being_resumed
 from backend.clock import now
 from backend.tables import (
     claims,
@@ -16,15 +18,68 @@ from backend.tables import (
     runs,
     work_periods,
 )
+from backend.version_records import current_version, version_model
+
+WORKED = ("in_progress", "waiting", "sent_back")
 
 
-def create_run(conn: Connection, **values: Any) -> int:
-    """Create a running run of the given kind and settings."""
+def create_run(conn: Connection, version: int, **values: Any) -> int:
+    """Create a running run of the given kind and settings, on a version and the
+    model its claim agents run with."""
     return conn.execute(
         insert(runs)
-        .values(status="running", started_at=now(), finished_at=None, **values)
+        .values(
+            status="running",
+            version=version,
+            **version_model(conn, version),
+            started_at=now(),
+            heard_at=now(),
+            **values,
+        )
         .returning(runs.c.run_id)
     ).scalar_one()
+
+
+def create_dispatch(conn: Connection, concurrency: int) -> int:
+    """Create a dispatch of every claim in progress, sent back or waiting, oldest
+    submitted first, leaving out those the agent is resuming."""
+    rows = conn.execute(
+        select(
+            claims.c.claim_id,
+            claims.c.status,
+            claims.c.resume_heard_at,
+            claims.c.data,
+        )
+        .where(claims.c.status.in_(WORKED), claims.c.evaluation_id.is_(None))
+        .order_by(claims.c.position)
+    )
+    oldest_first = sorted(rows, key=lambda row: row.data["submitted_on"])
+    run_id = create_run(
+        conn,
+        current_version(conn),
+        kind="dispatch",
+        concurrency=concurrency,
+        tiny=False,
+    )
+    add_claims(
+        conn,
+        run_id,
+        [
+            row.claim_id
+            for row in oldest_first
+            if not being_resumed(row.status, row.resume_heard_at)
+        ],
+    )
+    return run_id
+
+
+def stop_run(conn: Connection, run_id: int, reason: str) -> None:
+    """Stop a run that is still running, with the reason."""
+    conn.execute(
+        update(runs)
+        .where(runs.c.run_id == run_id, runs.c.status == "running")
+        .values(status="stopped", finished_at=now(), stop_reason=reason)
+    )
 
 
 def add_claims(conn: Connection, run_id: int, claim_ids: list[str]) -> None:

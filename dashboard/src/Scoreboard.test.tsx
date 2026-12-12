@@ -35,6 +35,7 @@ const NEWER: EvaluationRun = {
   reasoning_effort: RUN.reasoning_effort,
   started_at: RUN.started_at,
   finished_at: null,
+  stop_reason: "The agent stopped answering",
   cost: RUN.cost,
   seconds: RUN.seconds,
   summary: RUN.summary,
@@ -188,6 +189,9 @@ it("shows an evaluation's claims beside the handlers', with the misses marked", 
   render(<EvaluationPage runId={8} />);
   expect(
     await screen.findByRole("heading", { name: "Evaluation 8" }),
+  ).toBeDefined();
+  expect(
+    screen.getByText("Why it stopped: The agent stopped answering"),
   ).toBeDefined();
   expect(
     within(screen.getByRole("list", { name: "Measures" })).getByText(

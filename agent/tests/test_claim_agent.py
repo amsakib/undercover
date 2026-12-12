@@ -205,18 +205,12 @@ def test_model_name(monkeypatch):
     assert default.model_name == "openai/gpt-6-luna"
     assert default.reasoning_effort == "low"
     assert default.rate_limiter is None
-    assert connections.model_settings("openai/gpt-6-luna", "low") == {
-        "model": "openai/gpt-6-luna",
-        "reasoning_effort": "low",
-    }
+    assert connections.chat_model("openrouter/free", "default").reasoning_effort is None
     monkeypatch.setenv("MODEL_NAME", "openrouter/free")
-    free = connections.chat_model("openai/gpt-6-luna", "low")
-    assert free.model_name == "openrouter/free"
-    assert free.reasoning_effort is None
-    assert connections.model_settings("openai/gpt-6-luna", "low") == {
-        "model": "openrouter/free",
-        "reasoning_effort": "default",
-    }
+    own = connections.own_model("openai/gpt-6-luna", "low")
+    assert (own.model_name, own.reasoning_effort) == ("openrouter/free", None)
+    named = connections.chat_model("openai/gpt-6-luna", "low")
+    assert (named.model_name, named.reasoning_effort) == ("openai/gpt-6-luna", "low")
 
 
 def test_rate_limiter_is_shared(monkeypatch):

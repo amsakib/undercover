@@ -28,7 +28,21 @@ export const test = base.extend<{ agent: APIRequestContext }>({
 /** The payloads the backend has sent the agent's stand-in, in order. */
 export async function payloads(request: APIRequestContext) {
   const response = await request.get(`${AGENT}/payloads`);
-  return (await response.json()) as unknown[];
+  return (await response.json()) as Record<string, string | number>[];
+}
+
+/** Act on the page, which starts some work at a path, and return what the backend
+ * then asked of the agent's stand-in. */
+export async function askedFor(
+  page: Page,
+  path: string,
+  act: () => Promise<void>,
+) {
+  const answered = page.waitForResponse((r) => r.url().endsWith(path));
+  await act();
+  expect((await answered).status()).toBe(202);
+  const sent = await payloads(page.request);
+  return sent[sent.length - 1];
 }
 
 export async function signIn(page: Page, email = DANA, path = "/") {

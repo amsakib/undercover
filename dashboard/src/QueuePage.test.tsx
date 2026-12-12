@@ -189,6 +189,21 @@ it("shows the summary of a finished dispatch", async () => {
   );
 });
 
+it("says why a dispatch stopped", async () => {
+  mockApi({
+    "GET /api/claims": [ROW],
+    "GET /api/dispatches/latest": {
+      ...RUN,
+      status: "stopped",
+      stop_reason: "The agent stopped answering",
+    },
+  });
+  render(<QueuePage />);
+  expect(
+    await screen.findByText("Why it stopped: The agent stopped answering"),
+  ).toBeDefined();
+});
+
 it("says when a dispatch had no claims", async () => {
   mockApi({
     "GET /api/claims": [ROW],

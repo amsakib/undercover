@@ -8,6 +8,7 @@ import {
 } from "./api";
 import { PageHeader } from "./PageHeader";
 import { DecisionBadge, RunBadge } from "./StatusBadge";
+import { StopReason } from "./StopReason";
 import { cost, duration, EVAL_SET_LABELS, money } from "./format";
 import { MEASURES, measure } from "./measures";
 
@@ -116,6 +117,7 @@ export function EvaluationPage({ runId }: Readonly<{ runId: number }>) {
       >
         <RunBadge status={run.status} />
       </PageHeader>
+      <StopReason run={run} />
       <ul className="kpis" aria-label="Measures">
         {MEASURES.map(({ key, label }) => (
           <li key={key} className="kpi">

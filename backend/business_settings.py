@@ -46,6 +46,15 @@ def models_allowed() -> list[dict[str, Any]]:
     return load("models.json")
 
 
+def model_used(model: str, reasoning_effort: str) -> dict[str, str]:
+    """The model and effort a claim agent runs with, as a run records them: those its
+    version names, or the model in MODEL_NAME when it's set, with no effort set."""
+    name = os.getenv("MODEL_NAME")
+    if name:
+        return {"model": name, "reasoning_effort": FREE_EFFORT}
+    return {"model": model, "reasoning_effort": reasoning_effort}
+
+
 def model_allowed(model: str, reasoning_effort: str) -> bool:
     """Whether a model at a reasoning effort is one of the models allowed."""
     return any(

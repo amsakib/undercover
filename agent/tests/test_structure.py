@@ -54,7 +54,6 @@ def test_modules_depend_in_one_direction():
             "api",
             "connections",
             "graph",
-            "heartbeat",
             "review",
             "steps",
             "tools",
@@ -69,9 +68,16 @@ def test_modules_depend_in_one_direction():
             "harness",
             "improver_api",
         },
-        "background.py": set(),
-        "readiness.py": {"api", "connections", "improver"},
-        "operations.py": {"api", "background", "dispatcher", "harness", "improver"},
+        "background.py": {"heartbeat"},
+        "readiness.py": {"connections"},
+        "operations.py": {
+            "api",
+            "background",
+            "dispatcher",
+            "harness",
+            "improver",
+            "improver_api",
+        },
         "entrypoint.py": {"harness", "operations", "readiness"},
     }
     assert {p.name for p in MODULES} == set(allowed)
@@ -79,9 +85,9 @@ def test_modules_depend_in_one_direction():
         assert imports(path) <= allowed[path.name], path
 
 
-def test_only_the_improver_uses_its_client():
+def test_only_the_improver_and_the_operations_use_its_client():
     for path in MODULES:
-        if path.name != "improver.py":
+        if path.name not in {"improver.py", "operations.py"}:
             assert "improver_api" not in imports(path), path
     assert "httpx" not in (AGENT / "improver_api.py").read_text()
 
@@ -91,9 +97,8 @@ def test_the_agent_cant_read_the_scoreboard():
     improver's results, the judge's grades or the handlers' decisions."""
     text = (AGENT / "api.py").read_text()
     calls = re.findall(r'request\(\s*"(\w+)",\s*f?"([^"]*)"', text)
-    for method, path in calls:
-        for word in ("round", "result", "grade", "answer", "recipe", "settings"):
+    hidden = ("round", "result", "grade", "answer", "recipe", "settings", "evaluation")
+    for _, path in calls:
+        for word in hidden:
             assert word not in path, path
-        if "evaluation" in path:
-            assert (method, path) == ("POST", "/evaluations"), path
     assert ("GET", "/claims/{claim_id}") in calls

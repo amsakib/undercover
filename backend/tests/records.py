@@ -1,5 +1,6 @@
-"""Recording a decision in the backend's tests, with the calculation an approval
-needs on file, and sending a claim's changes at the same moment."""
+"""Records for the backend's tests: a decision, with the calculation an approval
+needs on file, a claim's changes sent at the same moment, and runs and rounds created
+without asking the agent, whatever else is going."""
 
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -7,8 +8,13 @@ from concurrent.futures import ThreadPoolExecutor
 from sqlalchemy import delete, insert, select
 
 from backend.db import engine
+from backend.evaluation_records import create_evaluation
 from backend.routers import decisions, sent_back
+from backend.routers.rounds import create_round
+from backend.run_records import create_dispatch, run_record
+from backend.schemas import EvalSet, EvaluationStart
 from backend.tables import calculations, claims
+from backend.version_records import current_version
 
 
 def calculated(claim_id, payout):
@@ -70,3 +76,23 @@ def at_once(monkeypatch, requests):
         monkeypatch.setattr(router, "move_claim", meeting)
     with ThreadPoolExecutor(len(requests)) as threads:
         return [f.result() for f in [threads.submit(send) for send in requests]]
+
+
+def new_dispatch(concurrency=3):
+    """Create a dispatch, and return its run."""
+    with engine().begin() as conn:
+        return run_record(conn, create_dispatch(conn, concurrency))
+
+
+def new_evaluation(eval_set: EvalSet = "held_out", tiny=True, concurrency=5):
+    """Create an evaluation of the current version, and return its run."""
+    start = EvaluationStart(concurrency=concurrency, eval_set=eval_set, tiny=tiny)
+    with engine().begin() as conn:
+        run_id = create_evaluation(conn, current_version(conn), start, None)
+        return run_record(conn, run_id)
+
+
+def new_round(handler_id="HND-01"):
+    """Create a round a handler started, and return its id."""
+    with engine().begin() as conn:
+        return create_round(conn, handler_id)

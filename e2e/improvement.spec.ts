@@ -1,30 +1,21 @@
 import { expect } from "@playwright/test";
-import { DANA, payloads, signIn, test } from "./helpers";
+import { askedFor, DANA, signIn, test } from "./helpers";
 
-test("Dana starts a round, which reaches the agent's service as hers", async ({
+test("Dana starts a round, and approves its proposal after seeing its diff", async ({
   page,
-  request,
+  agent,
 }) => {
   await signIn(page, DANA, "/#/improvement");
   await expect(page.getByText(/No rounds yet/)).toBeVisible();
   await page.getByRole("button", { name: "Start a round" }).click();
-  const dialog = page.getByRole("dialog", { name: "Start a round?" });
-  await dialog.getByRole("button", { name: "Start a round" }).click();
-  await expect(dialog).toBeHidden();
-  await expect
-    .poll(() => payloads(request))
-    .toContainEqual({ operation: "start_round", handler_id: "HND-01" });
-});
+  const starting = page.getByRole("dialog", { name: "Start a round?" });
+  const asked = await askedFor(page, "/api/rounds/start", () =>
+    starting.getByRole("button", { name: "Start a round" }).click(),
+  );
+  await expect(starting).toBeHidden();
+  const roundId = Number(asked.round_id);
+  expect(asked).toEqual({ operation: "work_round", round_id: roundId });
 
-test("Dana approves a proposal after seeing its diff and confirming", async ({
-  page,
-  agent,
-}) => {
-  const created = await agent.post("/api/rounds", {
-    data: { started_by: "HND-01" },
-  });
-  expect(created.ok()).toBe(true);
-  const { round_id: roundId } = (await created.json()) as { round_id: number };
   const current = await agent.get("/api/configuration/current/agent");
   const { instructions } = (await current.json()) as { instructions: string };
   await agent.post(`/api/rounds/${String(roundId)}/stage`, {
@@ -41,7 +32,6 @@ test("Dana approves a proposal after seeing its diff and confirming", async ({
   });
   expect(proposed.ok()).toBe(true);
 
-  await signIn(page, DANA, "/#/improvement");
   const open = page.getByRole("region", { name: "The open round" });
   await expect(
     open.getByText("The agent missed receipts that didn't match."),
@@ -54,15 +44,23 @@ test("Dana approves a proposal after seeing its diff and confirming", async ({
   ).toBeVisible();
   await open.getByRole("button", { name: "Approve" }).click();
   const dialog = page.getByRole("dialog", { name: "Approve this version?" });
-  await dialog.getByRole("button", { name: "Approve" }).click();
+  const review = await askedFor(
+    page,
+    `/api/rounds/${String(roundId)}/approve`,
+    () => dialog.getByRole("button", { name: "Approve" }).click(),
+  );
   await expect(dialog).toBeHidden();
-  await expect
-    .poll(() => payloads(agent))
-    .toContainEqual({
-      operation: "decide_proposal",
-      round_id: roundId,
-      decision: "approve",
-      reason: "",
-      handler_id: "HND-01",
-    });
+  const found = await agent.get(`/api/rounds/${String(roundId)}`);
+  const { decisions } = (await found.json()) as {
+    decisions: { decision_id: number; decided_by: string }[];
+  };
+  expect(decisions).toHaveLength(1);
+  expect(decisions[0].decided_by).toBe("HND-01");
+  expect(review).toEqual({
+    operation: "carry_round_on",
+    round_id: roundId,
+    proposal_id: decisions[0].decision_id,
+  });
+  await agent.post(`/api/rounds/${String(roundId)}/finish`);
+  await expect(page.getByText("No round is open")).toBeVisible();
 });

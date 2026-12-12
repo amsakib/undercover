@@ -8,15 +8,22 @@ from fastapi import HTTPException
 from sqlalchemy import Connection, insert, select
 
 from backend.judge import UNDECIDED, grade_all
-from backend.run_records import add_claims, run_record
-from backend.schemas import EvalSet
+from backend.run_records import add_claims, create_run, run_record
+from backend.schemas import EvalSet, EvaluationStart
 from backend.scoring import agent_answer, is_right, measures, mistake_cost
 from backend.tables import answer_key, claims, grades, held_out_claims
 
 
-def create_copies(conn: Connection, run_id: int, eval_set: EvalSet, tiny: bool) -> None:
-    """Copy an evaluation's claims and record them as its claims."""
-    add_claims(conn, run_id, copy_claims(conn, run_id, eval_set, tiny))
+def create_evaluation(
+    conn: Connection, version: int, start: EvaluationStart, round_id: int | None
+) -> int:
+    """Create an evaluation of a version, in a round or on its own, with copies of the
+    set's claims, which never show in the queue."""
+    run_id = create_run(
+        conn, version, kind="evaluation", round_id=round_id, **start.model_dump()
+    )
+    add_claims(conn, run_id, copy_claims(conn, run_id, start.eval_set, start.tiny))
+    return run_id
 
 
 def originals(conn: Connection, eval_set: EvalSet) -> dict[str, Any]:

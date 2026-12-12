@@ -1,59 +1,63 @@
-"""Rounds of improvement: handlers start and stop them and decide on the
-improver's proposals, and the agent's service records how each round goes."""
+"""Rounds of improvement: handlers start and stop them and review the improver's
+proposals, and the agent records how each round goes."""
 
 from typing import Any
 from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException
-from sqlalchemy import Connection, insert, select, update
+from sqlalchemy import Connection, delete, insert, select, update
 
 from backend import agent_service
 from backend.auth import AgentKey, Approver, Handler
 from backend.business_settings import model_allowed, platform
 from backend.clock import now
 from backend.db import DB
-from backend.evaluation_records import create_copies, scored
+from backend.evaluation_records import create_evaluation, scored
 from backend.round_records import (
     AWAITING,
     OPEN,
-    WORKING,
     evaluations_needed,
+    finish_round,
     highest_cost_per_claim,
     open_round,
     prices,
     results,
     round_record,
     round_row,
+    set_round,
     set_scores,
     set_size,
     spending,
+    stop_round,
     tried_version,
     version_scores,
 )
-from backend.run_records import create_run
 from backend.schemas import (
+    EvaluationStart,
+    Failure,
     NewRecipe,
     NewVersion,
     Proposal,
     Rejection,
-    RoundDecision,
     RoundEvaluation,
     RoundModelCall,
     RoundStage,
-    RoundStart,
 )
 from backend.tables import model_calls, recipes, round_decisions, rounds, versions
 from backend.verdict import estimate, keep_or_roll_back
-from backend.version_records import current_version, latest, version_row
+from backend.version_records import (
+    current_version,
+    latest,
+    version_model,
+    version_row,
+)
+from backend.work_records import make_way
 
 IMPROVER = "UnderCover Improver"
+FIRST_STAGE = "first_evaluations"
+REVIEWED_STAGE = "improver_working"
 
 router = APIRouter(prefix="/api/rounds")
-
-
-def set_round(conn: Connection, round_id: int, **values: Any) -> None:
-    """Change a round's record."""
-    conn.execute(update(rounds).where(rounds.c.round_id == round_id).values(**values))
 
 
 def writable(conn: Connection, round_id: int) -> dict[str, Any]:
@@ -70,21 +74,6 @@ def refuse_while_open(conn: Connection) -> None:
     found = open_round(conn)
     if found is not None:
         raise HTTPException(409, f"Round {found} is open")
-
-
-def roll_back_tried(conn: Connection, round_id: int) -> None:
-    """Roll back a version the round saved but never decided on."""
-    conn.execute(
-        update(versions)
-        .where(versions.c.round_id == round_id, versions.c.status == "tried")
-        .values(status="rolled_back")
-    )
-
-
-def end_round(conn: Connection, round_id: int, stage: str) -> None:
-    """Finish or stop a round, rolling back a version it never decided on."""
-    roll_back_tried(conn, round_id)
-    set_round(conn, round_id, stage=stage, proposal=None, finished_at=now())
 
 
 def approver_of(conn: Connection, round_id: int, kind: str) -> str:
@@ -114,35 +103,94 @@ def refuse_a_model_not_allowed(model: str, reasoning_effort: str) -> None:
         )
 
 
-def awaiting(conn: Connection, round_id: int) -> None:
-    """A 409 unless a round has a proposal waiting for a handler."""
-    stage = round_row(conn, round_id)["stage"]
-    if stage not in AWAITING:
-        raise HTTPException(409, f"Round {round_id} has no proposal waiting")
+def create_round(conn: Connection, handler_id: str) -> int:
+    """Create a round with the settings and recipe as they stand."""
+    round_id = conn.execute(
+        insert(rounds)
+        .values(
+            recipe_version=latest(conn, recipes),
+            settings=platform(conn),
+            stage=FIRST_STAGE,
+            progress=0,
+            started_by=handler_id,
+            started_at=now(),
+            heard_at=now(),
+        )
+        .returning(rounds.c.round_id)
+    ).scalar_one()
+    set_round(conn, round_id, thread_id=f"round-{round_id}-{uuid4().hex[:8]}")
+    return round_id
 
 
 @router.post("/start", status_code=202, operation_id="start_round")
 def start_round(handler: Approver, conn: DB) -> dict[str, str]:
-    """Ask the agent's service to start a round, unless one is open."""
+    """Start a round, unless one is open or something is going; the round is stopped
+    with the reason if the agent doesn't take it."""
+    make_way(conn)
     refuse_while_open(conn)
-    agent_service.start_round(handler["handler_id"])
+    round_id = create_round(conn, handler["handler_id"])
+    conn.commit()
+
+    def undo(reason: str) -> None:
+        stop_round(conn, round_id, reason, while_in=(FIRST_STAGE,))
+        conn.commit()
+
+    agent_service.work_round(round_id, undo)
     return {"status": "accepted"}
 
 
 @router.post("/{round_id}/stop", operation_id="stop_round")
-def stop_round(round_id: int, handler: Approver, conn: DB) -> dict[str, Any]:
+def stop_open_round(round_id: int, handler: Approver, conn: DB) -> dict[str, Any]:
     """Stop an open round: it records nothing more and starts no more claims."""
     writable(conn, round_id)
-    end_round(conn, round_id, "stopped")
+    stop_round(conn, round_id, f"Stopped by {handler['name']}", while_in=OPEN)
     conn.commit()
     return round_record(conn, round_id)
 
 
+def review(
+    conn: Connection, round_id: int, decision: str, reason: str, handler_id: str
+) -> None:
+    """Record a handler's review of the waiting proposal, unless something is going,
+    and have the agent carry the round on; the proposal waits again if the agent
+    doesn't take it."""
+    make_way(conn)
+    row = round_row(conn, round_id)
+    if row["stage"] not in AWAITING:
+        raise HTTPException(409, f"Round {round_id} has no proposal waiting")
+    proposal_id = conn.execute(
+        insert(round_decisions)
+        .values(
+            round_id=round_id,
+            kind=row["proposal"]["kind"],
+            proposal=row["proposal"],
+            decision=decision,
+            reason=reason,
+            decided_by=handler_id,
+            decided_at=now(),
+        )
+        .returning(round_decisions.c.decision_id)
+    ).scalar_one()
+    set_round(conn, round_id, proposal=None, stage=REVIEWED_STAGE, heard_at=now())
+    conn.commit()
+
+    def undo(_: str) -> None:
+        waiting = {"proposal": row["proposal"], "stage": row["stage"]}
+        if set_round(conn, round_id, while_in=(REVIEWED_STAGE,), **waiting):
+            conn.execute(
+                delete(round_decisions).where(
+                    round_decisions.c.decision_id == proposal_id
+                )
+            )
+        conn.commit()
+
+    agent_service.carry_round_on(round_id, proposal_id, undo)
+
+
 @router.post("/{round_id}/approve", status_code=202, operation_id="approve_proposal")
 def approve_proposal(round_id: int, handler: Approver, conn: DB) -> dict[str, str]:
-    """Pass an approval of the waiting proposal to the agent's service."""
-    awaiting(conn, round_id)
-    agent_service.decide_proposal(round_id, "approve", "", handler["handler_id"])
+    """Approve the waiting proposal and have the agent carry the round on."""
+    review(conn, round_id, "approved", "", handler["handler_id"])
     return {"status": "accepted"}
 
 
@@ -150,12 +198,9 @@ def approve_proposal(round_id: int, handler: Approver, conn: DB) -> dict[str, st
 def reject_proposal(
     round_id: int, rejection: Rejection, handler: Approver, conn: DB
 ) -> dict[str, str]:
-    """Pass a rejection of the waiting proposal, with its reason, to the agent's
-    service."""
-    awaiting(conn, round_id)
-    agent_service.decide_proposal(
-        round_id, "reject", rejection.reason, handler["handler_id"]
-    )
+    """Reject the waiting proposal, with the reason, and have the agent carry the
+    round on."""
+    review(conn, round_id, "rejected", rejection.reason, handler["handler_id"])
     return {"status": "accepted"}
 
 
@@ -166,53 +211,37 @@ def list_rounds(conn: DB) -> list[dict[str, Any]]:
     return [round_record(conn, round_id) for round_id in ids]
 
 
-@router.post(
-    "/stop-working", operation_id="stop_working_rounds", dependencies=[AgentKey]
-)
-def stop_working_rounds(conn: DB) -> dict[str, int]:
-    """Mark every round left working as stopped; a round waiting for a handler
-    stays as it is."""
-    ids = list(
-        conn.scalars(select(rounds.c.round_id).where(rounds.c.stage.in_(WORKING)))
-    )
-    for round_id in ids:
-        end_round(conn, round_id, "stopped")
-    conn.commit()
-    return {"stopped": len(ids)}
-
-
 @router.get("/{round_id}", operation_id="get_round", dependencies=[AgentKey])
 def get_round(round_id: int, conn: DB) -> dict[str, Any]:
-    """Get one round with its waiting proposal as a diff, and its decisions."""
-    return round_record(conn, round_id)
-
-
-@router.post("", operation_id="create_round", dependencies=[AgentKey])
-def create_round(start: RoundStart, conn: DB) -> dict[str, Any]:
-    """Create a round with the settings and recipe as they stand, and say which
-    first evaluations the current version still needs."""
-    refuse_while_open(conn)
-    round_id = conn.execute(
-        insert(rounds)
-        .values(
-            recipe_version=latest(conn, recipes),
-            settings=platform(conn),
-            stage="first_evaluations",
-            progress=0,
-            started_by=start.started_by,
-            started_at=now(),
-        )
-        .returning(rounds.c.round_id)
-    ).scalar_one()
-    thread_id = f"round-{round_id}-{uuid4().hex[:8]}"
-    set_round(conn, round_id, thread_id=thread_id)
-    conn.commit()
+    """Get one round with its waiting proposal as a diff and its decisions, and the
+    current version with the first evaluations it still needs."""
     current = current_version(conn)
     return {
         **round_record(conn, round_id),
         "current_version": current,
         "evaluations_needed": evaluations_needed(conn, current),
     }
+
+
+@router.post(
+    "/{round_id}/heartbeat",
+    operation_id="record_round_heartbeat",
+    dependencies=[AgentKey],
+)
+def record_round_heartbeat(round_id: int, conn: DB) -> dict[str, str]:
+    """Record that the agent is still working on an open round."""
+    writable(conn, round_id)
+    set_round(conn, round_id, heard_at=now())
+    conn.commit()
+    return {"status": "recorded"}
+
+
+@router.post("/{round_id}/fail", operation_id="fail_round", dependencies=[AgentKey])
+def fail_round(round_id: int, failure: Failure, conn: DB) -> dict[str, Any]:
+    """Stop a round the agent couldn't work on, with the reason and its evaluation."""
+    stop_round(conn, round_id, failure.reason)
+    conn.commit()
+    return round_record(conn, round_id)
 
 
 @router.post(
@@ -237,33 +266,6 @@ def record_proposal(round_id: int, proposal: Proposal, conn: DB) -> dict[str, An
         refuse_a_model_not_allowed(proposal.model, proposal.reasoning_effort)
     stage = "awaiting_change" if proposal.kind == "change" else "awaiting_recipe"
     set_round(conn, round_id, proposal=proposal.model_dump(), stage=stage)
-    conn.commit()
-    return round_record(conn, round_id)
-
-
-@router.post(
-    "/{round_id}/decisions",
-    operation_id="record_round_decision",
-    dependencies=[AgentKey],
-)
-def record_round_decision(
-    round_id: int, decision: RoundDecision, conn: DB
-) -> dict[str, Any]:
-    """Record a handler's approval or rejection of the waiting proposal."""
-    row = writable(conn, round_id)
-    awaiting(conn, round_id)
-    conn.execute(
-        insert(round_decisions).values(
-            round_id=round_id,
-            kind=row["proposal"]["kind"],
-            proposal=row["proposal"],
-            decision="approved" if decision.decision == "approve" else "rejected",
-            reason=decision.reason,
-            decided_by=decision.handler_id,
-            decided_at=now(),
-        )
-    )
-    set_round(conn, round_id, proposal=None, stage="improver_working")
     conn.commit()
     return round_record(conn, round_id)
 
@@ -327,11 +329,10 @@ def create_round_evaluation(
     """Create an evaluation of a version for a round, refused when it is likely to
     cost more than what's left of the round's spending limit."""
     row = writable(conn, round_id)
-    version_row(conn, start.version)
     current = version_row(conn, current_version(conn))
     likely = estimate(
         set_size(conn, start.eval_set),
-        start.model,
+        version_model(conn, start.version)["model"],
         current["model"],
         highest_cost_per_claim(conn),
         prices(),
@@ -343,15 +344,12 @@ def create_round_evaluation(
             f"Refused: the evaluation could cost about ${likely:.2f} and "
             f"${left:.2f} of the round's spending limit is left",
         )
-    run_id = create_run(
-        conn,
-        kind="evaluation",
+    settings = EvaluationStart(
         concurrency=row["settings"]["agents_at_once"],
+        eval_set=start.eval_set,
         tiny=False,
-        round_id=round_id,
-        **start.model_dump(),
     )
-    create_copies(conn, run_id, start.eval_set, False)
+    run_id = create_evaluation(conn, start.version, settings, round_id)
     conn.commit()
     return scored(conn, run_id)
 
@@ -429,9 +427,8 @@ def get_round_spending(round_id: int, conn: DB) -> dict[str, Any]:
 
 
 @router.post("/{round_id}/finish", operation_id="finish_round", dependencies=[AgentKey])
-def finish_round(round_id: int, conn: DB) -> dict[str, Any]:
+def finish_open_round(round_id: int, conn: DB) -> dict[str, Any]:
     """Finish a round; a stopped one stays stopped."""
-    if round_row(conn, round_id)["stage"] in OPEN:
-        end_round(conn, round_id, "finished")
-        conn.commit()
+    finish_round(conn, round_id)
+    conn.commit()
     return round_record(conn, round_id)

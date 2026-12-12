@@ -196,24 +196,24 @@ The largest phase.
 
 Success criteria:
 
-- [ ] Test: a start is refused with a 409 naming what's going, during a dispatch, an evaluation and a working round. A round waiting for a review blocks neither a dispatch nor an evaluation
-- [ ] Test: two starts at the same moment, for two dispatches and for a dispatch with a round, leave exactly one going
-- [ ] Test: after five quiet minutes a new start goes ahead, and the old work is stopped with "The agent stopped answering". A quiet round stops with its evaluation. Work heard from in that time isn't stopped
-- [ ] Test: the five minutes count from a review when that is later than the agent's last word
-- [ ] Test: a start the agent didn't take leaves a stopped run or round with the reason, and the next start goes ahead. A review it didn't take is cleared, and the same proposal waits again
-- [ ] Test: a timeout leaves the run, the round or the review as it was
-- [ ] Test: a round that a handler stopped while the app was asking the agent stays stopped
-- [ ] Test: a run that fails stops only itself while another run is going, and a late finish can't finish a stopped run
-- [ ] Test: `work_run` refuses a run that isn't running, and `work_round` and `carry_round_on` a round that isn't open
-- [ ] Test: heartbeats go each minute while a run, a round or a resumed claim is worked, and stop when the work ends. One that fails doesn't stop the work
-- [ ] Test: a resume works beside a dispatch
-- [ ] Test: the app holds its lock and its transaction open for no call to the agent, and uses one connection for the request
-- [ ] Test: a run records the model the claim agent used, with and without `MODEL_NAME`
-- [ ] Test (stub models): a whole round, with the app creating it and recording its reviews, and the improver's tests otherwise unchanged
-- [ ] Vitest: a stopped run and a stopped round show their reason
-- [ ] The end-to-end tests pass with the app creating runs, rounds and reviews, with no test left waiting on another's work
-- [ ] `npm run check` passes with `.env` moved out of the way
-- [ ] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
+- [x] Test: a start is refused with a 409 naming what's going, during a dispatch, an evaluation and a working round. A round waiting for a review blocks neither a dispatch nor an evaluation
+- [x] Test: two starts at the same moment, for two dispatches and for a dispatch with a round, leave exactly one going
+- [x] Test: after five quiet minutes a new start goes ahead, and the old work is stopped with "The agent stopped answering". A quiet round stops with its evaluation. Work heard from in that time isn't stopped
+- [x] Test: the five minutes count from a review when that is later than the agent's last word
+- [x] Test: a start the agent didn't take leaves a stopped run or round with the reason, and the next start goes ahead. A review it didn't take is cleared, and the same proposal waits again
+- [x] Test: a timeout leaves the run, the round or the review as it was
+- [x] Test: a round that a handler stopped while the app was asking the agent stays stopped
+- [x] Test: a run that fails stops only itself while another run is going, and a late finish can't finish a stopped run
+- [x] Test: `work_run` refuses a run that isn't running, and `work_round` and `carry_round_on` a round that isn't open
+- [x] Test: heartbeats go each minute while a run, a round or a resumed claim is worked, and stop when the work ends. One that fails doesn't stop the work
+- [x] Test: a resume works beside a dispatch
+- [x] Test: the app holds its lock and its transaction open for no call to the agent, and uses one connection for the request
+- [x] Test: a run records the model the claim agent used, with and without `MODEL_NAME`
+- [x] Test (stub models): a whole round, with the app creating it and recording its reviews, and the improver's tests otherwise unchanged
+- [x] Vitest: a stopped run and a stopped round show their reason
+- [x] The end-to-end tests pass with the app creating runs, rounds and reviews, with no test left waiting on another's work
+- [x] `npm run check` passes with `.env` moved out of the way
+- [x] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
 
 ## Live checks, last
 

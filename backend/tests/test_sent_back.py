@@ -14,7 +14,13 @@ from backend.agent_service import resume
 from backend.db import engine
 from backend.main import app
 from backend.tables import claims, payments
-from backend.tests.records import at_once, decide, record
+from backend.tests.records import (
+    at_once,
+    decide,
+    new_dispatch,
+    new_evaluation,
+    record,
+)
 from backend.tests.tokens import MARCUS, agent_headers, headers
 
 NOTE = "The hotel receipt covers two nights, but the delay was one."
@@ -43,10 +49,8 @@ def heard(claim_id, minutes_ago):
         )
 
 
-def dispatched(client):
-    body = {"concurrency": 3, "model": "m", "reasoning_effort": "low"}
-    run = client.post("/api/dispatches", json=body).json()
-    return [c["claim_id"] for c in run["claims"]]
+def dispatched():
+    return [c["claim_id"] for c in new_dispatch()["claims"]]
 
 
 def test_a_decision_is_sent_back_whole_with_its_note(client, resumed):
@@ -111,11 +115,7 @@ def test_only_a_claim_waiting_for_sign_off_is_sent_back(client):
 
 
 def test_an_evaluations_copy_is_not_sent_back(client):
-    body = {"concurrency": 3, "model": "m", "reasoning_effort": "low"}
-    run = client.post(
-        "/api/evaluations", json={**body, "eval_set": "evaluation", "tiny": True}
-    ).json()
-    copy = run["claims"][0]["claim_id"]
+    copy = new_evaluation("evaluation")["claims"][0]["claim_id"]
     decide(client, copy, payout=1250.0)
     refused = send_back(client, copy)
     assert refused.status_code == 409
@@ -161,21 +161,21 @@ def test_only_the_agents_key_takes_a_claim_or_says_it_is_going():
 
 def test_a_dispatch_takes_claims_sent_back(client):
     decide(client, "CLM-1001", payout=1250.0)
-    assert "CLM-1001" not in dispatched(client)
+    assert "CLM-1001" not in dispatched()
     send_back(client)
-    assert "CLM-1001" in dispatched(client)
+    assert "CLM-1001" in dispatched()
 
 
 def test_a_dispatch_leaves_a_claim_being_resumed_until_it_goes_quiet(client):
     decide(client, "CLM-1001", payout=1250.0)
     send_back(client)
     assert take(client, "resume").json()["being_resumed"] is True
-    assert "CLM-1001" not in dispatched(client)
+    assert "CLM-1001" not in dispatched()
     heard("CLM-1001", minutes_ago=6)
     assert client.get("/api/claims/CLM-1001").json()["being_resumed"] is False
-    assert "CLM-1001" in dispatched(client)
+    assert "CLM-1001" in dispatched()
     client.post("/api/claims/CLM-1001/heartbeat")
-    assert "CLM-1001" not in dispatched(client)
+    assert "CLM-1001" not in dispatched()
 
 
 def test_a_claim_taken_by_a_dispatch_is_not_being_resumed(client):
@@ -194,8 +194,7 @@ def test_a_claim_started_again_after_a_resume_failed_is_not_being_resumed(client
 
 
 def test_a_runs_summary_shows_its_claims_sent_back(client):
-    body = {"concurrency": 3, "model": "m", "reasoning_effort": "low"}
-    run = client.post("/api/dispatches", json=body).json()
+    run = new_dispatch()
     decide(client, "CLM-1001", payout=1250.0)
     send_back(client)
     finished = client.post(f"/api/runs/{run['run_id']}/finish").json()

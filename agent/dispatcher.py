@@ -39,27 +39,30 @@ class Dispatch(TypedDict):
 
 
 def list_claims(state: Dispatch) -> dict[str, Any]:
-    """The run's claims and its version of the configuration."""
+    """The run's claims and its version of the configuration, with the model the run
+    records."""
     run = api.run(state["run_id"])
+    used = {name: run[name] for name in ("model", "reasoning_effort")}
     return {
         "claims": [c["claim_id"] for c in run["claims"]],
         "assignment": harness.Assignment(
             run_id=run["run_id"],
             round_id=run["round_id"],
-            version=api.version(run["version"]),
+            version=api.version(run["version"]) | used,
         ),
     }
 
 
-def fan_out(state: Dispatch) -> list[Send]:
-    """Send each claim to a claim agent of its own, with the run's version."""
+def fan_out(state: Dispatch) -> list[Send] | str:
+    """Send each claim to a claim agent of its own, with the run's version, or close a
+    run that has no claims."""
     return [
         Send(
             "work_claim",
             ClaimJob(claim_id=claim_id, assignment=state["assignment"]),
         )
         for claim_id in state["claims"]
-    ]
+    ] or "finish_run"
 
 
 def work_claim(state: ClaimJob) -> dict[str, Any]:
@@ -102,16 +105,22 @@ def dispatcher() -> Any:
     )
     builder.add_node("finish_run", finish_run, defer=True)
     builder.add_edge(START, "list_claims")
-    builder.add_conditional_edges("list_claims", fan_out, ["work_claim"])
+    builder.add_conditional_edges("list_claims", fan_out, ["work_claim", "finish_run"])
     builder.add_edge("work_claim", "finish_run")
     builder.add_edge("finish_run", END)
     return builder.compile()
 
 
 def dispatch(run: dict[str, Any]) -> dict[str, Any]:
-    """Work a run's claims, at most its concurrency at once, and return the run."""
-    dispatcher().invoke(
-        {"run_id": run["run_id"], "claims": [], "results": []},
-        {"max_concurrency": run["concurrency"]},
-    )
-    return api.run(run["run_id"])
+    """Work a run's claims, at most its concurrency at once, and return the run. An
+    error stops the run, and no other, before it's raised."""
+    run_id = run["run_id"]
+    try:
+        dispatcher().invoke(
+            {"run_id": run_id, "claims": [], "results": []},
+            {"max_concurrency": run["concurrency"]},
+        )
+    except Exception as error:
+        api.fail_run(run_id, harness.why(error))
+        raise
+    return api.run(run_id)

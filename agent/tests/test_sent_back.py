@@ -2,7 +2,6 @@
 paused or afresh, with the note in front of the model."""
 
 import itertools
-import threading
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -10,7 +9,7 @@ from langchain_core.exceptions import ModelRateLimitError
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from sqlalchemy import update
 
-from agent import api, check, dispatcher, graph, harness, heartbeat, tools
+from agent import api, check, dispatcher, graph, harness, tools
 from agent.tests.stubs import (
     StubModel,
     approval,
@@ -282,29 +281,6 @@ def test_a_resume_that_hits_a_rate_limit_stays_in_progress():
     with pytest.raises(ModelRateLimitError):
         resume("CLM-1001", limited)
     assert claim("CLM-1001")["status"] == "in_progress"
-
-
-def test_a_resume_tells_the_app_it_is_going_until_it_ends(monkeypatch):
-    held_and_sent_back()
-    monkeypatch.setattr(heartbeat, "INTERVAL_SECONDS", 0.01)
-    told = []
-    twice = threading.Event()
-
-    def telling(claim_id):
-        told.append(claim_id)
-        if len(told) == 1:
-            raise api.Refused("The app is busy")
-        twice.set()
-
-    monkeypatch.setattr(api, "record_claim_heartbeat", telling)
-
-    def waits(messages):
-        assert twice.wait(5)
-        return decision("decline", 0, "9")
-
-    resume("CLM-1001", stub(waits))
-    assert set(told) == {"CLM-1001"}
-    assert claim("CLM-1001")["status"] == "decided"
 
 
 def test_the_notes_words_are_in_code_not_in_the_instructions():

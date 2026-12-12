@@ -1,15 +1,18 @@
-"""What the rounds of improvement have found, built from the records: a version's
-scores on each labelled set, what a round has spent, what it still needs, and
-what the improver sees."""
+"""The records of the rounds of improvement: changing, ending and stopping a round,
+and what the rounds have found, built from the records: a version's scores on each
+labelled set, what a round has spent, what it still needs, and what the improver
+sees."""
 
 from typing import Any
 
 from fastapi import HTTPException
-from sqlalchemy import Connection, func, select
+from sqlalchemy import Connection, func, select, update
 
 from backend.business_settings import models_allowed
+from backend.clock import now
 from backend.diffs import diff
 from backend.evaluation_records import scored
+from backend.run_records import stop_run
 from backend.schemas import EvalSet
 from backend.tables import (
     answer_key,
@@ -106,6 +109,53 @@ def round_row(conn: Connection, round_id: int) -> dict[str, Any]:
 def open_round(conn: Connection) -> int | None:
     """The round that is open, if any."""
     return conn.scalar(select(rounds.c.round_id).where(rounds.c.stage.in_(OPEN)))
+
+
+def set_round(
+    conn: Connection, round_id: int, while_in: tuple[str, ...] = OPEN, **values: Any
+) -> bool:
+    """Change a round's record, if it is still in one of these stages, and say whether
+    it was."""
+    changed = conn.execute(
+        update(rounds)
+        .where(rounds.c.round_id == round_id, rounds.c.stage.in_(while_in))
+        .values(**values)
+    )
+    return changed.rowcount > 0
+
+
+def finish_round(conn: Connection, round_id: int) -> None:
+    """Finish a round that is open, rolling back a version it never decided on."""
+    if set_round(conn, round_id, stage="finished", proposal=None, finished_at=now()):
+        roll_back_tried(conn, round_id)
+
+
+def stop_round(
+    conn: Connection, round_id: int, reason: str, while_in: tuple[str, ...] = WORKING
+) -> None:
+    """Stop a round that is still in one of these stages, with the reason, and its
+    evaluation with it, rolling back a version it never decided on."""
+    if set_round(
+        conn,
+        round_id,
+        while_in,
+        stage="stopped",
+        proposal=None,
+        finished_at=now(),
+        stop_reason=reason,
+    ):
+        roll_back_tried(conn, round_id)
+        for run_id in round_run_ids(conn, round_id):
+            stop_run(conn, run_id, reason)
+
+
+def roll_back_tried(conn: Connection, round_id: int) -> None:
+    """Roll back a version the round saved but never decided on."""
+    conn.execute(
+        update(versions)
+        .where(versions.c.round_id == round_id, versions.c.status == "tried")
+        .values(status="rolled_back")
+    )
 
 
 def round_run_ids(conn: Connection, round_id: int) -> list[int]:

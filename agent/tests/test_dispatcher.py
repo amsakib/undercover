@@ -54,6 +54,10 @@ def tool_calls(claim_id):
     return [s["text"].split()[0] for s in steps(claim_id) if s["kind"] == "tool_call"]
 
 
+def test_a_run_with_no_claims_finishes():
+    assert dispatcher.dispatch(new_dispatch([]))["status"] == "finished"
+
+
 @pytest.mark.parametrize("concurrency", [3, 8])
 def test_never_more_than_n_claims_at_once(monkeypatch, concurrency):
     lock = threading.Lock()

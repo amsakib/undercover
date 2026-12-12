@@ -43,7 +43,7 @@ class Unreadable(Exception):
 
 def checker() -> ChatOpenAI:
     """The check's model on OpenRouter; MODEL_NAME wins, with no effort."""
-    return connections.chat_model(CHECK_MODEL, CHECK_EFFORT)
+    return connections.own_model(CHECK_MODEL, CHECK_EFFORT)
 
 
 def screen(claim: str, record: Callable[[AIMessage], None]) -> Screening:

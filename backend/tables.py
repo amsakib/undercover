@@ -131,7 +131,9 @@ runs = Table(
     Column("version", Integer),
     Column("round_id", Integer),
     Column("started_at", Text),
+    Column("heard_at", Text),
     Column("finished_at", Text),
+    Column("stop_reason", Text),
 )
 run_claims = Table(
     "run_claims",
@@ -239,7 +241,15 @@ rounds = Table(
     Column("proposal", JSON),
     Column("started_by", Text),
     Column("started_at", Text),
+    Column("heard_at", Text),
     Column("finished_at", Text),
+    Column("stop_reason", Text),
+)
+work_lock = Table(
+    "work_lock",
+    metadata,
+    Column("lock_id", Integer, primary_key=True, autoincrement=False),
+    Column("taken_at", Text),
 )
 round_decisions = Table(
     "round_decisions",

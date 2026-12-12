@@ -79,12 +79,6 @@ class DispatchStart(BaseModel):
     concurrency: Concurrency
 
 
-class DispatchCreate(BaseModel):
-    concurrency: Concurrency
-    model: str
-    reasoning_effort: str
-
-
 EvalSet = Literal["evaluation", "held_out"]
 
 
@@ -94,9 +88,8 @@ class EvaluationStart(BaseModel):
     tiny: bool
 
 
-class EvaluationCreate(EvaluationStart):
-    model: str
-    reasoning_effort: str
+class Failure(BaseModel):
+    reason: str
 
 
 Benefit = Literal[
@@ -146,10 +139,6 @@ class PlatformSettings(BaseModel):
     agents_at_once: Concurrency
 
 
-class RoundStart(BaseModel):
-    started_by: str
-
-
 class RoundStage(BaseModel):
     stage: Literal[
         "first_evaluations",
@@ -177,12 +166,6 @@ class RecipeProposal(BaseModel):
 Proposal = Annotated[ChangeProposal | RecipeProposal, Field(discriminator="kind")]
 
 
-class RoundDecision(BaseModel):
-    decision: Literal["approve", "reject"]
-    reason: str
-    handler_id: str
-
-
 class Rejection(BaseModel):
     reason: str = Field(min_length=1)
 
@@ -202,8 +185,6 @@ class NewRecipe(BaseModel):
 class RoundEvaluation(BaseModel):
     eval_set: EvalSet
     version: int
-    model: str
-    reasoning_effort: str
 
 
 class RoundModelCall(BaseModel):

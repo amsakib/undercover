@@ -73,6 +73,12 @@ export function RoundList({ rounds }: Readonly<{ rounds: Round[] }>) {
             </dd>
             <dt>Verdict</dt>
             <dd>{verdictText(round)}</dd>
+            {round.stop_reason && (
+              <>
+                <dt>Why it stopped</dt>
+                <dd>{round.stop_reason}</dd>
+              </>
+            )}
             <dt>Decisions</dt>
             <dd>
               {round.decisions.length === 0 ? (

@@ -2,12 +2,19 @@
 agent doesn't accept it."""
 
 import logging
+from collections.abc import Callable
 from typing import Any
 
 from fastapi import HTTPException
 
 from backend import agent_transport
-from backend.agent_transport import AgentError, NotAccepted, Refused, Unknown
+from backend.agent_transport import (
+    AgentError,
+    NotAccepted,
+    NotTaken,
+    Refused,
+    Unknown,
+)
 
 NOT_RUNNING = "The agent's service is not running"
 UNKNOWN = (
@@ -26,14 +33,18 @@ def resume(claim_id: str) -> None:
         logger.warning("The agent was not told about %s: %s", claim_id, error)
 
 
-def start(payload: dict[str, Any]) -> None:
-    """Ask the agent to start something, passing on its refusal or its error, or
-    saying that it isn't running or didn't answer."""
+def ask(payload: dict[str, Any], undo: Callable[[str], None]) -> None:
+    """Ask the agent to work on what the backend has just recorded. If the agent
+    didn't take it, undo that, giving the reason, and tell the handler; if nobody
+    knows whether it did, only tell the handler."""
     try:
         agent_transport.send(payload)
     except NotAccepted as error:
         logger.warning("The agent didn't accept %s: %s", payload["operation"], error)
-        raise told(error) from error
+        answer = told(error)
+        if isinstance(error, NotTaken):
+            undo(answer.detail)
+        raise answer from error
 
 
 def told(error: NotAccepted) -> HTTPException:
@@ -47,37 +58,25 @@ def told(error: NotAccepted) -> HTTPException:
     return HTTPException(503, NOT_RUNNING)
 
 
-def start_dispatch(concurrency: int) -> None:
-    """Ask the agent to start a dispatch with N claim agents at once."""
-    start({"operation": "start_dispatch", "concurrency": concurrency})
+def work_run(run_id: int, undo: Callable[[str], None]) -> None:
+    """Ask the agent to work a dispatch or an evaluation."""
+    ask({"operation": "work_run", "run_id": run_id}, undo)
 
 
-def start_evaluation(concurrency: int, eval_set: str, tiny: bool) -> None:
-    """Ask the agent to start an evaluation of a labelled set, whole or only its tiny
-    claims."""
-    start(
+def work_round(round_id: int, undo: Callable[[str], None]) -> None:
+    """Ask the agent to work a round of improvement from its start."""
+    ask({"operation": "work_round", "round_id": round_id}, undo)
+
+
+def carry_round_on(
+    round_id: int, proposal_id: int, undo: Callable[[str], None]
+) -> None:
+    """Ask the agent to carry a round on after a handler's review of a proposal."""
+    ask(
         {
-            "operation": "start_evaluation",
-            "concurrency": concurrency,
-            "eval_set": eval_set,
-            "tiny": tiny,
-        }
-    )
-
-
-def start_round(handler_id: str) -> None:
-    """Ask the agent to start a round of improvement for a handler."""
-    start({"operation": "start_round", "handler_id": handler_id})
-
-
-def decide_proposal(round_id: int, decision: str, reason: str, handler_id: str) -> None:
-    """Pass a handler's approval or rejection of a proposal to the agent."""
-    start(
-        {
-            "operation": "decide_proposal",
+            "operation": "carry_round_on",
             "round_id": round_id,
-            "decision": decision,
-            "reason": reason,
-            "handler_id": handler_id,
-        }
+            "proposal_id": proposal_id,
+        },
+        undo,
     )

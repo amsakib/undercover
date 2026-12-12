@@ -1,17 +1,10 @@
 import pytest
 from sqlalchemy import func, select
 
-from backend import agent_service
+from backend import agent_transport
 from backend.db import engine, reseed
 from backend.tables import answer_key, held_out_claims, runs
-from backend.tests.records import decide
-
-TINY = {"concurrency": 5, "model": "stub", "reasoning_effort": "none", "tiny": True}
-
-
-def evaluation(client, eval_set="held_out", **changes):
-    body = {**TINY, "eval_set": eval_set, **changes}
-    return client.post("/api/evaluations", json=body).json()
+from backend.tests.records import decide, new_dispatch, new_evaluation
 
 
 def count(table, *where):
@@ -34,7 +27,7 @@ def test_seeding_stores_the_held_out_claims_and_the_answer_key(client):
 
 
 def test_reseeding_empties_the_evaluations_and_runs(client):
-    evaluation(client)
+    new_evaluation()
     reseed()
     assert count(runs) == 0
     assert client.get("/api/evaluations").json() == []
@@ -43,7 +36,7 @@ def test_reseeding_empties_the_evaluations_and_runs(client):
 
 def test_an_evaluation_copies_its_claims_out_of_the_queue(client):
     before = client.get("/api/claims").json()
-    run = evaluation(client, "evaluation", tiny=False, concurrency=25)
+    run = new_evaluation("evaluation", tiny=False, concurrency=25)
     ids = [c["claim_id"] for c in run["claims"]]
     assert len(ids) == 25
     assert ids[0] == f"E{run['run_id']}-CLM-1001"
@@ -58,18 +51,15 @@ def test_an_evaluation_copies_its_claims_out_of_the_queue(client):
 
 
 def test_a_dispatch_never_carries_on_a_copy(client):
-    run = evaluation(client)
+    run = new_evaluation()
     copy = run["claims"][0]["claim_id"]
     client.post(f"/api/claims/{copy}/start", json={"thread_id": "t"})
-    dispatch = client.post(
-        "/api/dispatches",
-        json={"concurrency": 3, "model": "stub", "reasoning_effort": "none"},
-    ).json()
+    dispatch = new_dispatch()
     assert copy not in [c["claim_id"] for c in dispatch["claims"]]
 
 
 def test_a_copy_holds_nothing_from_the_answer_key(client):
-    run = evaluation(client)
+    run = new_evaluation()
     copy_id = run["claims"][0]["claim_id"]
     copy = client.get(f"/api/claims/{copy_id}").json()
     original = client.get("/api/claims/CLM-1001").json()
@@ -81,7 +71,7 @@ def test_a_copy_holds_nothing_from_the_answer_key(client):
 
 
 def test_a_copy_cannot_be_signed_off(client):
-    run = evaluation(client)
+    run = new_evaluation()
     copy_id = run["claims"][0]["claim_id"]
     decide(client, copy_id, "approve", 1250)
     response = client.post(
@@ -110,7 +100,7 @@ def work(client, claim_id, run_id, period, cost):
 
 
 def test_the_measures_match_ones_worked_out_by_hand(client):
-    run = evaluation(client)
+    run = new_evaluation()
     run_id = run["run_id"]
 
     def copy(claim_id):
@@ -160,13 +150,13 @@ def test_the_measures_match_ones_worked_out_by_hand(client):
 
 
 def test_evaluations_are_listed_newest_first_and_a_stopped_one_shows(client):
-    run = evaluation(client)
+    run = new_evaluation()
     first = run["run_id"]
     for c in run["claims"]:
         decide(client, c["claim_id"], "decline", 0)
     client.post(f"/api/runs/{first}/finish")
-    second = evaluation(client, "evaluation")["run_id"]
-    client.post("/api/runs/stop")
+    second = new_evaluation("evaluation")["run_id"]
+    client.post(f"/api/runs/{second}/fail", json={"reason": "boom"})
     listed = client.get("/api/evaluations").json()
     assert [(e["run_id"], e["status"]) for e in listed] == [
         (second, "stopped"),
@@ -175,18 +165,18 @@ def test_evaluations_are_listed_newest_first_and_a_stopped_one_shows(client):
 
 
 def test_a_dispatch_is_not_an_evaluation(client):
-    run = client.post(
-        "/api/dispatches",
-        json={"concurrency": 3, "model": "stub", "reasoning_effort": "none"},
-    ).json()
+    run = new_dispatch()
     assert client.get(f"/api/evaluations/{run['run_id']}").status_code == 404
 
 
-def test_starting_an_evaluation_passes_its_settings_to_the_service(client, monkeypatch):
-    calls = []
-    monkeypatch.setattr(agent_service, "start", calls.append)
+def test_starting_an_evaluation_creates_it_and_asks_for_its_run(client, monkeypatch):
+    sent = []
+    monkeypatch.setattr(agent_transport, "send", sent.append)
     body = {"concurrency": 5, "eval_set": "held_out", "tiny": True}
-    assert client.post("/api/evaluations/start", json=body).status_code == 202
-    assert calls == [{"operation": "start_evaluation", **body}]
     bad = {**body, "eval_set": "harder"}
     assert client.post("/api/evaluations/start", json=bad).status_code == 422
+    assert client.post("/api/evaluations/start", json=body).status_code == 202
+    [run] = client.get("/api/evaluations").json()
+    assert sent == [{"operation": "work_run", "run_id": run["run_id"]}]
+    assert body.items() <= run.items()
+    assert run["status"] == "running"

@@ -22,6 +22,7 @@ from backend.tables import (
     recipes,
     settings,
     versions,
+    work_lock,
 )
 
 DATA = Path(__file__).parent.parent / "data"
@@ -150,6 +151,7 @@ def seed(conn: Connection) -> None:
         seed_document(conn, document, text)
     seed_evals(conn)
     seed_versions(conn)
+    conn.execute(insert(work_lock).values(lock_id=1, taken_at=now()))
     company = load("company.json")
     limit = company.pop("payout_approval_limit")
     conn.execute(

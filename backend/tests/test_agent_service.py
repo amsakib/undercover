@@ -57,11 +57,13 @@ def test_a_sign_off_stands_whatever_the_agent_answers(
     assert claim["payment"]["amount"] == 1250
 
 
-def test_starting_a_dispatch_passes_n_to_the_agent(client, sent):
+def test_starting_a_dispatch_creates_it_and_asks_for_its_run(client, sent):
     response = client.post("/api/dispatches/start", json={"concurrency": 5})
     assert response.status_code == 202
-    assert sent == [{"operation": "start_dispatch", "concurrency": 5}]
-    assert client.get("/api/dispatches/latest").json() is None
+    run = client.get("/api/dispatches/latest").json()
+    assert sent == [{"operation": "work_run", "run_id": run["run_id"]}]
+    assert (run["status"], run["concurrency"]) == ("running", 5)
+    assert len(run["claims"]) == 26
 
 
 @pytest.mark.parametrize(("outcome", "status", "detail"), OUTCOMES)
@@ -79,3 +81,4 @@ def test_n_is_from_1_to_25(client, sent):
         response = client.post("/api/dispatches/start", json={"concurrency": n})
         assert response.status_code == 422
     assert sent == []
+    assert client.get("/api/dispatches/latest").json() is None

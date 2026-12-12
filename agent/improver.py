@@ -6,13 +6,14 @@ before each proposal until a handler approves or rejects it on the dashboard, wi
 its progress saved, so a round waiting for a handler survives a restart. The
 fixed steps of a round are code here: the first evaluations a version still
 needs, recording each proposal with the backend, resuming with a handler's
-decision, and finishing the round. The backend keeps the records and applies the
-rule that keeps or rolls back a version.
+review, and finishing the round. The backend creates the round, records the
+reviews, keeps the records and applies the rule that keeps or rolls back a version.
 """
 
 import contextvars
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -65,7 +66,6 @@ def evaluate(
     without a checkpointer otherwise saves into its caller's thread.
     """
     round_id = found["round_id"]
-    configuration = api.version(version)
     done = len(found["evaluation_sets"]) - len(eval_sets)
     for number, eval_set in enumerate(eval_sets, start=done + 1):
         if stopped(round_id):
@@ -73,12 +73,7 @@ def evaluate(
         try:
             improver_api.record_stage(round_id, stage, number)
             run = improver_api.create_evaluation(
-                round_id,
-                {
-                    "eval_set": eval_set,
-                    "version": version,
-                    **harness.model_settings(configuration),
-                },
+                round_id, {"eval_set": eval_set, "version": version}
             )
         except api.Refused as refusal:
             return str(refusal)
@@ -213,7 +208,7 @@ def improver(recipe: str) -> Any:
         RoundLimits(),
     ]
     return create_agent(
-        model=connections.chat_model(MODEL, EFFORT),
+        model=connections.own_model(MODEL, EFFORT),
         tools=TOOLS,
         system_prompt=f"{INSTRUCTIONS.read_text(encoding='utf-8')}\n{recipe}",
         middleware=middleware,
@@ -263,43 +258,40 @@ def run(found: dict[str, Any], inputs: Any) -> str:
     return f"round {round_id} is finished"
 
 
-def start_round(handler_id: str) -> str:
-    """Start a round: the first evaluations the current version still needs, then
-    the improver."""
-    found = improver_api.create_round(handler_id)
-    round_id = found["round_id"]
-    needed = found["evaluations_needed"]
-    if needed:
-        refusal = evaluate(found, found["current_version"], "first_evaluations", needed)
-        if refusal or stopped(round_id):
-            improver_api.finish_round(round_id)
-            return f"round {round_id} ended at its first evaluations"
-    improver_api.record_stage(round_id, "improver_working", 0)
-    return run(found, {"messages": [HumanMessage(BEGIN)]})
+@contextmanager
+def stopped_by_an_error(round_id: int) -> Iterator[None]:
+    """Stop a round, and no other, when an error ends the agent's work on it."""
+    try:
+        yield
+    except Exception as error:
+        improver_api.fail_round(round_id, harness.why(error))
+        raise
 
 
-def record_decision(round_id: int, decision: str, reason: str, handler_id: str) -> None:
-    """Record a handler's approval or rejection with the backend."""
-    improver_api.record_decision(
-        round_id, {"decision": decision, "reason": reason, "handler_id": handler_id}
-    )
+def work_round(found: dict[str, Any]) -> str:
+    """Work a round from its start: the first evaluations the current version still
+    needs, then the improver."""
+    round_id, needed = found["round_id"], found["evaluations_needed"]
+    with stopped_by_an_error(round_id):
+        if needed:
+            current = found["current_version"]
+            refusal = evaluate(found, current, "first_evaluations", needed)
+            if refusal or stopped(round_id):
+                improver_api.finish_round(round_id)
+                return f"round {round_id} ended at its first evaluations"
+        improver_api.record_stage(round_id, "improver_working", 0)
+        return run(found, {"messages": [HumanMessage(BEGIN)]})
 
 
-def resume(round_id: int, decision: str, reason: str) -> str:
-    """Carry on a round from its saved progress with a handler's decision."""
+def carry_round_on(found: dict[str, Any], review: dict[str, Any]) -> str:
+    """Carry on a round from its saved progress with a handler's review."""
     answer = (
         {"type": "approve"}
-        if decision == "approve"
+        if review["decision"] == "approved"
         else {
             "type": "reject",
-            "message": f"A handler rejected this: {reason}",
+            "message": f"A handler rejected this: {review['reason']}",
         }
     )
-    return run(
-        improver_api.round_record(round_id), Command(resume={"decisions": [answer]})
-    )
-
-
-def stop_working_rounds() -> None:
-    """Mark the rounds left working by a restart as stopped."""
-    improver_api.stop_working_rounds()
+    with stopped_by_an_error(found["round_id"]):
+        return run(found, Command(resume={"decisions": [answer]}))
