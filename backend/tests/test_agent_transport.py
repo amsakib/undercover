@@ -14,7 +14,7 @@ from backend import agent_transport
 from backend.agent_transport import AgentError, Refused, Unknown, Unreachable, send
 from backend.tests.tokens import AGENT_KEY
 
-PAYLOAD = {"operation": "start_dispatch", "concurrency": 3}
+PAYLOAD = {"operation": "work_run", "run_id": 1}
 RUNTIME = "arn:aws:bedrock-agentcore:eu-west-1:111122223333:runtime/agent-1"
 ENDPOINT = "https://runtime.test"
 

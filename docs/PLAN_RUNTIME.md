@@ -219,6 +219,8 @@ Success criteria:
 
 On the free model, on the direct route with memory off, after one `npm run seed`. They need about 100 to 170 free requests, which fits a limit of 1,000 a day but not 50. If the key has the lower limit, they are spread over several days.
 
+**As run on 2026-12-12:** not on Supabase. `npm run seed` drops everything in the hosted database, and the student's OK for that was still open, so these ran on a scratch SQLite database outside the repo, seeded fresh, with the claims' saved progress in memory. Sign-in and the judge were the end-to-end tests' stand-ins on localhost, so nothing needed the student's password and nothing was paid for. The app, the agent (through `runtime/main.py`), the context layer, the dashboard and the free model were the real ones. What that leaves for Supabase is in `docs/STATUS.md`.
+
 Before starting:
 
 - **Dana must be signed in** in the Playwright browser at `http://localhost:5173`. The password is the student's, so the student signs in by hand. If that isn't possible, the page checks are listed in `docs/STATUS.md` for the student to do.
@@ -226,16 +228,16 @@ Before starting:
 
 Checks:
 
-- [ ] A dispatch at N=3 works the five claims, and the records show exactly five
-- [ ] While it runs, starting an evaluation is refused on the dashboard, naming the dispatch
-- [ ] Signed in as Dana, one claim over the limit is sent back with a note and decided again. Its page shows both decisions and the note, checked through the Playwright MCP server
-- [ ] Another is signed off, which pays it once, and its thread has nothing left to do
-- [ ] An evaluation of the evaluation set's five tiny claims, at N=3, finishes and is scored
-- [ ] The agent answers its health check through `runtime/main.py`
-- [ ] The 21 claims set aside are back to `waiting`
-- [ ] The model calls and the spend of each run are reported from the records
-- [ ] `docs/SPEC.md`, `docs/TECH_STACK.md` (with the Deployment section), `docs/PROCESS.md`, `docs/CODE_STANDARDS.md` and `docs/STATUS.md` describe the product as it now is, with the known gaps
-- [ ] `npm run check` passes, and the whole change passes a last review against `docs/CODE_STANDARDS.md`
+- [x] A dispatch at N=3 works the five claims, and the records show exactly five
+- [x] While it runs, starting an evaluation is refused on the dashboard, naming the dispatch
+- [x] Signed in as Dana, one claim over the limit is sent back with a note and decided again. Its page shows both decisions and the note, checked through the Playwright MCP server
+- [x] Another is signed off, which pays it once, and its thread has nothing left to do
+- [x] An evaluation of the evaluation set's five tiny claims, at N=3, finishes and is scored
+- [x] The agent answers its health check through `runtime/main.py`
+- [x] The 21 claims set aside are back to `waiting`
+- [x] The model calls and the spend of each run are reported from the records
+- [x] `docs/SPEC.md`, `docs/TECH_STACK.md` (with the Deployment section), `docs/PROCESS.md`, `docs/CODE_STANDARDS.md` and `docs/STATUS.md` describe the product as it now is, with the known gaps
+- [x] `npm run check` passes, and the whole change passes a last review against `docs/CODE_STANDARDS.md`
 
 ## Known gaps to record in `docs/STATUS.md`
 
