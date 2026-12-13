@@ -155,7 +155,7 @@ All with stub models.
 - [x] The Copilot lists stopped claims among what needs a handler; asked to stop or resume, it says where on the dashboard to do it
 - [x] `docs/SPEC.md`, `docs/CODE_STANDARDS.md` (the module list), `docs/FREE_MODEL.md`, `docs/RENDER.md` (both warn that a dispatch takes every claim) and `context/data_dictionary.yaml` (`sent_back` and `stopped` added to the claim's statuses) are up to date
 - [x] `npm run check` passes
-- [ ] **Live, on the free model in `.env`, at most 5 claims and about 35 requests, with no reseed.** You sign in by hand. Start a dispatch with 2 at once and a limit of 4, stop one claim, then stop the dispatch. Check in the records that no model call starts after each claim is marked `stopped`. Resume both, and check that exactly 4 claims were worked and none was decided or paid twice
+- [x] **Live, on the free model in `.env`, at most 5 claims and about 35 requests, with no reseed.** You sign in by hand. Start a dispatch with 2 at once and a limit of 4, stop one claim, then stop the dispatch. Check in the records that no model call starts after each claim is marked `stopped`. Resume both, and check that exactly 4 claims were worked and none was decided or paid twice
 - [x] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
 
 One commit at the end of each phase. Nothing is pushed or deployed.
