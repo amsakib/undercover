@@ -8,7 +8,7 @@ import pytest
 from langchain_core.messages import ToolMessage
 from langchain_core.utils.function_calling import convert_to_openai_tool
 
-from agent import api, check, direct, harness, mcp_calls, tools
+from agent import api, check, context_tools, direct, harness, mcp_calls, tools
 from agent import gateway as gateway_route
 from agent.api import backend as real_backend
 from agent.graph import claim_graph
@@ -229,7 +229,7 @@ def test_settings_set_after_import_are_used(monkeypatch):
     monkeypatch.setenv("UNDERCOVER_CONTEXT", "http://127.0.0.1:9/mcp")
     monkeypatch.setenv("UNDERCOVER_API", "https://app.example")
     assert gateway_route.url() == "https://gateway.example/mcp"
-    assert tools.chosen_route() == "gateway"
+    assert context_tools.chosen_route() == "gateway"
     assert direct.context_url() == "http://127.0.0.1:9/mcp"
     real_backend.cache_clear()
     try:

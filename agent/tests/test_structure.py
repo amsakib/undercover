@@ -6,29 +6,29 @@ from pathlib import Path
 
 AGENT = Path(__file__).parent.parent
 MODULES = [p for p in AGENT.glob("*.py") if p.name != "__init__.py"]
+COPILOT = [p for p in AGENT.glob("copilot/*.py") if p.name != "__init__.py"]
+PACKAGES = ("agent", "agent.copilot")
 
 
 def imports(path):
-    tree = ast.parse(path.read_text())
-    return {
-        alias.name
-        for node in ast.walk(tree)
-        if isinstance(node, ast.ImportFrom) and node.module == "agent"
-        for alias in node.names
-    } | {
-        node.module.removeprefix("agent.")
-        for node in ast.walk(tree)
-        if isinstance(node, ast.ImportFrom)
-        and node.module
-        and node.module.startswith("agent.")
-    }
+    """The agent package's modules that a module imports, the Copilot's as
+    `copilot.<name>`."""
+    found = set()
+    for node in ast.walk(ast.parse(path.read_text())):
+        if isinstance(node, ast.Import):
+            found |= {a.name for a in node.names if a.name.startswith("agent")}
+        elif isinstance(node, ast.ImportFrom) and node.module in PACKAGES:
+            found |= {f"{node.module}.{alias.name}" for alias in node.names}
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            found |= {node.module} if node.module.startswith("agent.") else set()
+    return {name.removeprefix("agent.") for name in found}
 
 
 CLIENTS = {"api.py", "improver_api.py", "mcp_calls.py", "gateway.py"}
 
 
 def test_only_the_clients_talk_to_the_backend():
-    for path in MODULES:
+    for path in MODULES + COPILOT:
         if path.name not in CLIENTS:
             text = path.read_text()
             assert "httpx" not in text, path
@@ -45,14 +45,16 @@ def test_modules_depend_in_one_direction():
         "gateway.py": {"connections", "mcp_calls"},
         "direct.py": {"api", "mcp_calls"},
         "memory.py": set(),
-        "tools.py": {"api", "direct", "gateway", "mcp_calls", "memory"},
-        "steps.py": {"tools"},
+        "context_tools.py": {"direct", "gateway", "mcp_calls"},
+        "tools.py": {"api", "context_tools", "gateway", "mcp_calls", "memory"},
+        "steps.py": {"context_tools", "tools"},
         "graph.py": {"api", "check", "connections", "mcp_calls", "memory", "tools"},
         "review.py": set(),
         "heartbeat.py": {"api"},
         "harness.py": {
             "api",
             "connections",
+            "context_tools",
             "graph",
             "review",
             "steps",
@@ -83,6 +85,16 @@ def test_modules_depend_in_one_direction():
     assert {p.name for p in MODULES} == set(allowed)
     for path in MODULES:
         assert imports(path) <= allowed[path.name], path
+
+
+def test_the_copilots_modules_depend_in_one_direction():
+    """The Copilot may use the shared modules, and nothing else may use the Copilot."""
+    allowed = {}
+    assert {p.name for p in COPILOT} == set(allowed)
+    for path in COPILOT:
+        assert imports(path) <= allowed[path.name], path
+    for path in MODULES:
+        assert not any(name.startswith("copilot") for name in imports(path)), path
 
 
 def test_only_the_improver_and_the_operations_use_its_client():

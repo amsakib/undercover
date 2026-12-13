@@ -1,5 +1,6 @@
-"""Every call the agent makes to the UnderCover backend at UNDERCOVER_API, each
-with the agent's key (UNDERCOVER_API_KEY) in the X-API-Key header."""
+"""Our agents' connection to the UnderCover backend at UNDERCOVER_API, and every
+call the claim agent's side makes over it, each with the agent's key
+(UNDERCOVER_API_KEY) in the X-API-Key header."""
 
 import os
 from functools import cache
@@ -25,9 +26,9 @@ class Refused(Exception):
 FAILED = (Refused, httpx.HTTPError)
 
 
-def request(method: str, path: str, **kwargs: Any) -> Any:
-    """Send one request and return its JSON, or raise Refused with the reason."""
-    headers = {"X-API-Key": os.environ.get("UNDERCOVER_API_KEY", "")}
+def send(method: str, path: str, headers: dict[str, str], **kwargs: Any) -> Any:
+    """Send one request with the headers that say who it's from, and return its JSON,
+    or raise Refused with the reason."""
     response = backend().request(method, path, headers=headers, **kwargs)
     if response.is_error:
         try:
@@ -36,6 +37,12 @@ def request(method: str, path: str, **kwargs: Any) -> Any:
             reason = response.text or response.reason_phrase
         raise Refused(f"Refused ({response.status_code}): {reason}")
     return response.json()
+
+
+def request(method: str, path: str, **kwargs: Any) -> Any:
+    """Send one request with the agent's key."""
+    key = os.environ.get("UNDERCOVER_API_KEY", "")
+    return send(method, path, {"X-API-Key": key}, **kwargs)
 
 
 def claims() -> list[dict[str, Any]]:

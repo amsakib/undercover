@@ -10,6 +10,7 @@ from langchain_core.outputs import ChatGeneration, ChatResult
 from sqlalchemy import delete
 
 from agent import api, check, connections, harness, tools
+from agent.context_tools import RouteName
 from backend.db import engine
 from backend.tables import run_claims
 from backend.tests import records
@@ -127,7 +128,7 @@ def claim(claim_id):
     return api.claim(claim_id)
 
 
-def context(claim_id="CLM-1001", route: tools.RouteName = "direct", run_id=None):
+def context(claim_id="CLM-1001", route: RouteName = "direct", run_id=None):
     """The context a claim agent works one claim in, on version 1."""
     return tools.claim_context(api.claim(claim_id), run_id, 1, route)
 

@@ -1,10 +1,11 @@
-"""Getting the agent ready, once in its process, on its first request.
+"""Getting an agent ready, once in its process, on its first request.
 
 Nothing happens before that request. On AgentCore Runtime every session starts from
 one snapshot of the process, so a key or a connection held by then would be shared
 by all of them. On Runtime the deployment names the provider of each credential in a
-setting AGENTCORE_CREDENTIAL_<NAME>_NAME, and the agent fetches its value from
-AgentCore Identity into the setting <NAME>, where `.env` puts it on a laptop.
+setting AGENTCORE_CREDENTIAL_<NAME>_NAME, and an agent fetches the value of each one
+it uses from AgentCore Identity into the setting <NAME>, where `.env` puts it on a
+laptop.
 """
 
 import os
@@ -17,6 +18,8 @@ from bedrock_agentcore.identity.auth import requires_api_key
 from agent import connections
 
 CREDENTIAL = re.compile(r"AGENTCORE_CREDENTIAL_(\w+)_NAME")
+AGENT_KEY = "UNDERCOVER_API_KEY"
+CLAIM_AGENT_CREDENTIALS = ("OPENROUTER_API_KEY", AGENT_KEY, "DATABASE_URL")
 
 
 def providers() -> dict[str, str]:
@@ -37,22 +40,26 @@ def fetch(provider: str) -> str:
     return requires_api_key(provider_name=provider)(lambda api_key: api_key)()
 
 
-def get_ready() -> None:
-    """Give the agent its settings and open its checkpoint pool."""
+def get_ready(credentials: tuple[str, ...]) -> None:
+    """Give an agent the credentials it uses, and no others, and open its checkpoint
+    pool."""
     if on_runtime():
         random.seed()
         for setting, provider in providers().items():
-            os.environ[setting] = fetch(provider)
-    if not os.getenv("UNDERCOVER_API_KEY"):
-        raise RuntimeError("UNDERCOVER_API_KEY is missing")
+            if setting in credentials:
+                os.environ[setting] = fetch(provider)
+    if AGENT_KEY in credentials and not os.getenv(AGENT_KEY):
+        raise RuntimeError(f"{AGENT_KEY} is missing")
     connections.checkpointer()
 
 
 class Readiness:
-    """Whether this process has got ready. The first request does it while any others
-    wait; if it fails, the next request tries again."""
+    """Whether this process has got ready, with the credentials its agent uses. The
+    first request does it while any others wait; if it fails, the next request tries
+    again."""
 
-    def __init__(self) -> None:
+    def __init__(self, credentials: tuple[str, ...] = CLAIM_AGENT_CREDENTIALS) -> None:
+        self.credentials = credentials
         self.lock = threading.Lock()
         self.done = False
 
@@ -60,5 +67,5 @@ class Readiness:
         """Get ready, unless that's done."""
         with self.lock:
             if not self.done:
-                get_ready()
+                get_ready(self.credentials)
                 self.done = True

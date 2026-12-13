@@ -1,13 +1,16 @@
-"""How a payload reaches the UnderCover Agent, and what became of it.
+"""How a payload reaches the UnderCover Agent or the Copilot, and what became of it.
 
-With UNDERCOVER_AGENT_RUNTIME set to the ARN of the agent's runtime, a payload goes
-to AgentCore Runtime in a new session, signed with the app's own identity on AWS.
-Otherwise it's posted to the agent at UNDERCOVER_AGENT with the agent's key. The
-agent took the work, or it didn't, or an answer that never came leaves it unknown.
+With an agent's runtime setting holding the ARN of its runtime, a payload goes to
+AgentCore Runtime, signed with the app's own identity on AWS. Otherwise it's posted to
+the agent's address. The claim agent gets its key and a new session for each payload.
+The Copilot never gets the key, and its session is the conversation's. The agent took
+the work, or it didn't, or an answer that never came leaves it unknown.
 """
 
 import json
 import os
+import time
+from dataclasses import dataclass
 from functools import cache
 from typing import Any
 from uuid import uuid4
@@ -17,12 +20,35 @@ import httpx
 from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError, HTTPClientError
 
-DEFAULT_AGENT_URL = "http://127.0.0.1:8080"
 TIMEOUT_SECONDS = 10
 RUNTIME_CONFIG = Config(
     connect_timeout=5, read_timeout=20, retries={"total_max_attempts": 1}
 )
 NEVER_SENT = (httpx.ConnectError, httpx.ConnectTimeout, httpx.UnsupportedProtocol)
+CONFLICT = "RetryableConflictException"
+
+
+@dataclass(frozen=True)
+class Agent:
+    """Where one of our agents is reached: the settings for its address and its
+    runtime, and the waits before a payload is sent again when Runtime says it's
+    starting or stopping the session."""
+
+    url_setting: str
+    default_url: str
+    runtime_setting: str
+    conflict_waits: tuple[float, ...]
+
+
+CLAIM_AGENT = Agent(
+    "UNDERCOVER_AGENT", "http://127.0.0.1:8080", "UNDERCOVER_AGENT_RUNTIME", ()
+)
+COPILOT = Agent(
+    "UNDERCOVER_COPILOT",
+    "http://127.0.0.1:8081",
+    "UNDERCOVER_COPILOT_RUNTIME",
+    (0.5, 1.0, 2.0),
+)
 
 
 class NotAccepted(Exception):
@@ -49,10 +75,36 @@ class Unknown(NotAccepted):
     """The payload was sent, but no answer says whether the agent took the work."""
 
 
+class Conflict(AgentError):
+    """Runtime was starting or stopping the session, so the payload never reached the
+    agent and is safe to send again."""
+
+
 def send(payload: dict[str, Any]) -> None:
-    """Send the agent a payload, returning once it has accepted the work."""
-    runtime = os.getenv("UNDERCOVER_AGENT_RUNTIME")
-    answer = invoke(runtime, payload) if runtime else post(payload)
+    """Send the claim agent a payload, in a session of its own, returning once it has
+    accepted the work."""
+    key = os.getenv("UNDERCOVER_API_KEY", "")
+    headers = {"Authorization": f"Bearer {key}"}
+    deliver(CLAIM_AGENT, payload, headers, str(uuid4()))
+
+
+def send_to_copilot(payload: dict[str, Any], conversation_id: str) -> None:
+    """Send the Copilot a payload, in its conversation's session, returning once it has
+    accepted the work."""
+    deliver(COPILOT, payload, {}, conversation_id)
+
+
+def deliver(
+    agent: Agent, payload: dict[str, Any], headers: dict[str, str], session: str
+) -> None:
+    """Send an agent a payload by its route, and raise what became of it unless the
+    agent accepted the work."""
+    runtime = os.getenv(agent.runtime_setting)
+    if runtime:
+        answer = invoke_past_conflicts(agent, runtime, payload, session)
+    else:
+        url = os.getenv(agent.url_setting) or agent.default_url
+        answer = post(url, payload, headers)
     if not isinstance(answer, dict):
         raise Unknown(f"The agent answered {answer!r}")
     if "refused" in answer:
@@ -61,15 +113,13 @@ def send(payload: dict[str, Any]) -> None:
         raise Unknown(f"The agent answered {answer!r}")
 
 
-def post(payload: dict[str, Any]) -> Any:
-    """Post a payload to the agent at UNDERCOVER_AGENT and return its answer."""
-    url = os.getenv("UNDERCOVER_AGENT") or DEFAULT_AGENT_URL
-    key = os.getenv("UNDERCOVER_API_KEY", "")
+def post(url: str, payload: dict[str, Any], headers: dict[str, str]) -> Any:
+    """Post a payload to the agent at an address and return its answer."""
     try:
         response = httpx.post(
             f"{url}/invocations",
             json=payload,
-            headers={"Authorization": f"Bearer {key}"},
+            headers=headers,
             timeout=TIMEOUT_SECONDS,
         )
     except NEVER_SENT as error:
@@ -97,19 +147,34 @@ def runtime_client() -> Any:
     return session.client("bedrock-agentcore", config=RUNTIME_CONFIG)
 
 
-def invoke(runtime: str, payload: dict[str, Any]) -> Any:
-    """Send a payload to the agent's runtime, in a session of its own, and return its
-    answer."""
+def invoke_past_conflicts(
+    agent: Agent, runtime: str, payload: dict[str, Any], session: str
+) -> Any:
+    """Send a payload to an agent's runtime and return its answer, sending it again
+    after each of the agent's waits when Runtime answers with a conflict. No other
+    failure is tried again, since the agent may have started the work."""
+    for wait in agent.conflict_waits:
+        try:
+            return invoke(runtime, payload, session)
+        except Conflict:
+            time.sleep(wait)
+    return invoke(runtime, payload, session)
+
+
+def invoke(runtime: str, payload: dict[str, Any], session: str) -> Any:
+    """Send a payload to a runtime in a session and return its answer."""
     try:
         response = runtime_client().invoke_agent_runtime(
             agentRuntimeArn=runtime,
-            runtimeSessionId=str(uuid4()),
+            runtimeSessionId=session,
             contentType="application/json",
             accept="application/json",
             payload=json.dumps(payload).encode(),
         )
     except ClientError as error:
-        raise AgentError(error.response["Error"]["Message"]) from error
+        found = error.response["Error"]
+        failure = Conflict if found["Code"] == CONFLICT else AgentError
+        raise failure(found["Message"]) from error
     except HTTPClientError as error:
         raise Unknown(str(error)) from error
     except BotoCoreError as error:

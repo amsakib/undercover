@@ -108,8 +108,9 @@ def breaks():
     raise RuntimeError("boom")
 
 
+@pytest.mark.parametrize("tell", [lambda: None, None])
 @pytest.mark.parametrize("end", [lambda: "done", breaks])
-def test_the_ping_is_busy_until_the_work_ends(end):
+def test_the_ping_is_busy_until_the_work_ends(end, tell):
     release = threading.Event()
 
     def work():
@@ -117,7 +118,7 @@ def test_the_ping_is_busy_until_the_work_ends(end):
         return end()
 
     assert ping() == "Healthy"
-    background.start(app, "Some work", work, lambda: None)
+    background.start(app, "Some work", work, tell)
     assert ping() == "HealthyBusy"
     release.set()
     work_ended()

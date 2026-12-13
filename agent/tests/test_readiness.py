@@ -68,6 +68,13 @@ def test_the_first_requests_fetch_each_credential_once(runtime):
         assert os.environ[setting] == f"value of {provider}"
 
 
+def test_only_the_credentials_an_app_names_are_fetched(runtime, monkeypatch):
+    monkeypatch.setattr(connections, "checkpointer", lambda: None)
+    readiness.Readiness(("OPENROUTER_API_KEY", "DATABASE_URL")).ensure()
+    assert runtime.fetched == ["undercover-openrouter"]
+    assert "UNDERCOVER_API_KEY" not in os.environ
+
+
 def test_runtime_reseeds_the_random_numbers_of_its_snapshot(runtime, monkeypatch):
     seeded = []
     monkeypatch.setattr(random, "seed", lambda: seeded.append(True))

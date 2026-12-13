@@ -33,6 +33,7 @@ SCHEMA = "undercover"
 POOL_SIZE = 4
 POOL_TIMEOUT = 600.0
 OPEN_TIMEOUT = 8.0
+CLAIM_AGENT_MEMORY = "UNDERCOVER_MEMORY_ID"
 
 
 @cache
@@ -143,10 +144,10 @@ def aws_session() -> boto3.Session:
     return boto3.Session(region_name=os.getenv("AWS_REGION"))
 
 
-def memory_store() -> BaseStore | None:
-    """AgentCore Memory as the claim graph's store when UNDERCOVER_MEMORY_ID is
+def memory_store(setting: str = CLAIM_AGENT_MEMORY) -> BaseStore | None:
+    """AgentCore Memory as a graph's store when the setting that names its Memory is
     set, read now, in the AWS CLI's region; else no store."""
-    memory_id = os.getenv("UNDERCOVER_MEMORY_ID")
+    memory_id = os.getenv(setting)
     if not memory_id:
         return None
     return AgentCoreMemoryStore(

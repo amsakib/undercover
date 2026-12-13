@@ -11,12 +11,22 @@ import pytest
 from botocore import exceptions as aws
 
 from backend import agent_transport
-from backend.agent_transport import AgentError, Refused, Unknown, Unreachable, send
+from backend.agent_transport import (
+    AgentError,
+    Refused,
+    Unknown,
+    Unreachable,
+    send,
+    send_to_copilot,
+)
 from backend.tests.tokens import AGENT_KEY
 
 PAYLOAD = {"operation": "work_run", "run_id": 1}
 RUNTIME = "arn:aws:bedrock-agentcore:eu-west-1:111122223333:runtime/agent-1"
 ENDPOINT = "https://runtime.test"
+CONVERSATION = "3f0c9d8e-5b7a-4c1d-9e2f-1a2b3c4d5e6f"
+TURN = {"operation": "work_turn", "sign_in": "a-sign-in"}
+COPILOT_RUNTIME = "arn:aws:bedrock-agentcore:eu-west-1:111122223333:runtime/copilot-1"
 
 
 class Laptop:
@@ -130,6 +140,96 @@ def test_the_runtime_client_makes_one_attempt_in_the_apps_region(monkeypatch):
     assert meta.config.retries["total_max_attempts"] == 1
     assert meta.config.connect_timeout == 5
     assert meta.config.read_timeout == 20
+
+
+def test_the_copilot_is_posted_its_payload_without_the_key(laptop, monkeypatch):
+    monkeypatch.setenv("UNDERCOVER_COPILOT", "http://copilot.test")
+    send_to_copilot(TURN, CONVERSATION)
+    (call,) = laptop.calls
+    assert call.url == "http://copilot.test/invocations"
+    assert call.json == TURN
+    assert call.headers == {}
+    assert AGENT_KEY not in str(call)
+
+
+def test_the_copilot_is_on_port_8081_unless_the_setting_says(laptop, monkeypatch):
+    monkeypatch.delenv("UNDERCOVER_COPILOT", raising=False)
+    send_to_copilot(TURN, CONVERSATION)
+    assert laptop.calls[0].url == "http://127.0.0.1:8081/invocations"
+
+
+def test_the_copilots_runtime_gets_the_conversations_session_and_no_key(
+    runtime, monkeypatch
+):
+    monkeypatch.setenv("UNDERCOVER_COPILOT_RUNTIME", COPILOT_RUNTIME)
+    for _ in range(2):
+        send_to_copilot(TURN, CONVERSATION)
+    for call in runtime.calls:
+        assert call.agentRuntimeArn == COPILOT_RUNTIME
+        assert call.runtimeSessionId == CONVERSATION
+        assert json.loads(call.payload) == TURN
+        assert AGENT_KEY not in str(call)
+
+
+CONFLICT = aws.ClientError(
+    {"Error": {"Code": "RetryableConflictException", "Message": "Session is stopping"}},
+    "InvokeAgentRuntime",
+)
+THROTTLED = aws.ClientError(
+    {"Error": {"Code": "ThrottlingException", "Message": "Slow down"}},
+    "InvokeAgentRuntime",
+)
+
+
+@pytest.fixture
+def waits(monkeypatch):
+    """The waits between attempts, none of them real."""
+    found = []
+    monkeypatch.setattr(agent_transport.time, "sleep", found.append)
+    monkeypatch.setenv("UNDERCOVER_COPILOT_RUNTIME", COPILOT_RUNTIME)
+    return found
+
+
+def test_the_copilots_payload_is_sent_again_after_a_conflict(
+    runtime, waits, monkeypatch
+):
+    outcomes = iter([CONFLICT, CONFLICT, b'{"accepted": true}'])
+
+    def invoke(**kwargs):
+        outcome = next(outcomes)
+        if isinstance(outcome, Exception):
+            raise outcome
+        return {"response": BytesIO(outcome)}
+
+    monkeypatch.setattr(runtime, "invoke_agent_runtime", invoke)
+    send_to_copilot(TURN, CONVERSATION)
+    assert waits == [0.5, 1.0]
+
+
+def test_a_conflict_that_lasts_is_an_error_after_three_more_attempts(runtime, waits):
+    runtime.fails(CONFLICT)
+    with pytest.raises(AgentError, match="^Session is stopping$"):
+        send_to_copilot(TURN, CONVERSATION)
+    assert len(runtime.calls) == 4
+    assert waits == [0.5, 1.0, 2.0]
+
+
+@pytest.mark.parametrize(
+    ("error", "outcome"),
+    [(THROTTLED, AgentError), (aws.ReadTimeoutError(endpoint_url=ENDPOINT), Unknown)],
+)
+def test_no_other_failure_is_tried_again(runtime, waits, error, outcome):
+    runtime.fails(error)
+    with pytest.raises(outcome):
+        send_to_copilot(TURN, CONVERSATION)
+    assert len(runtime.calls) == 1
+
+
+def test_the_claim_agent_gets_one_attempt_even_after_a_conflict(runtime, waits):
+    runtime.fails(CONFLICT)
+    with pytest.raises(AgentError):
+        send(PAYLOAD)
+    assert len(runtime.calls) == 1
 
 
 def test_a_refusal_comes_back_with_its_reason(route):

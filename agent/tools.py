@@ -1,13 +1,11 @@
 """The claim agent's tools, and the state they share.
 
 Each tool gets its claim, policy and customer from the agent's context, so it
-acts only on the claim the agent was given. The tools reach the app and the
-context layer on the claim's route: through the Gateway when
-UNDERCOVER_GATEWAY_URL is set, so its Policy covers every call, or directly.
+acts only on the claim the agent was given. The tools reach the app on the
+claim's route, as the context layer's tools in `context_tools.py` do.
 """
 
 import json
-from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -16,28 +14,20 @@ from langchain_core.messages import ToolMessage
 from langgraph.types import Command
 from pydantic import BaseModel, Field
 
-from agent import api, direct, gateway, memory
-from agent.mcp_calls import APP, CONTEXT, GATEWAY_REFUSAL, Target
+from agent import api, gateway, memory
+from agent.context_tools import (
+    CONTEXT_TOOL_NAMES,
+    CONTEXT_TOOLS,
+    ROUTES,
+    RouteName,
+    ToolContext,
+    answer,
+)
+from agent.mcp_calls import APP, CONTEXT, GATEWAY_REFUSAL
 
 AGENT_NAME = "UnderCover Agent"
 NOT_FOR_THE_MODEL = {"sent_back", "being_resumed"}
 
-Document = Literal["policy_wording", "claims_manual"]
-DOCUMENT_NAMES = {"policy_wording": "Policy wording", "claims_manual": "Claims manual"}
-RECORD_NAMES = {
-    "claim": "a claim",
-    "policy": "a policy",
-    "previous_claim": "an earlier claim",
-}
-LookupKind = Literal[
-    "term",
-    "plan",
-    "claim_rules",
-    "fields",
-    "reference_search",
-    "document_search",
-    "section",
-]
 APP_TOOLS = (
     "get_claim",
     "get_policy",
@@ -45,41 +35,20 @@ APP_TOOLS = (
     "calculate_payout",
     "record_decision",
 )
-CONTEXT_TOOLS = (
-    "lookup_term",
-    "describe_fields",
-    "get_plan",
-    "get_claim_rules",
-    "search_reference_data",
-    "search_documents",
-    "read_section",
-)
-
-RouteName = Literal["gateway", "direct"]
-ROUTES: dict[RouteName, Callable[[Target, str, dict[str, Any]], Any]] = {
-    "gateway": gateway.call,
-    "direct": direct.call,
-}
 
 
 @dataclass
-class ClaimContext:
+class ClaimContext(ToolContext):
     """The one claim a claim agent works, with its policy and customer; the run
-    it works in, if any; the configuration's version; the route its tools take;
-    and whether it is an evaluation's copy."""
+    it works in, if any; the configuration's version; and whether it is an
+    evaluation's copy."""
 
     claim_id: str
     run_id: int | None
     policy_id: str
     customer_id: str
     version: int
-    route: RouteName
     evaluation: bool
-
-
-def chosen_route() -> RouteName:
-    """The Gateway when UNDERCOVER_GATEWAY_URL is set, read now, else direct."""
-    return "gateway" if gateway.url() else "direct"
 
 
 def claim_context(
@@ -103,7 +72,7 @@ def route_name(route: RouteName, tool: str) -> str:
     own."""
     if route == "gateway" and tool in APP_TOOLS:
         return gateway.tool_name(APP, tool)
-    if route == "gateway" and tool in CONTEXT_TOOLS:
+    if route == "gateway" and tool in CONTEXT_TOOL_NAMES:
         return gateway.tool_name(CONTEXT, tool)
     return tool
 
@@ -112,7 +81,7 @@ def refused_by(tool: str, refusal: str) -> str:
     """Who refused a tool call: the Gateway, the context layer, memory or the app."""
     if refusal.startswith(GATEWAY_REFUSAL):
         return "the Gateway"
-    if tool in CONTEXT_TOOLS:
+    if tool in CONTEXT_TOOL_NAMES:
         return "the context layer"
     if tool == "search_memory":
         return "memory"
@@ -122,11 +91,6 @@ def refused_by(tool: str, refusal: str) -> str:
 def call_app(context: ClaimContext, operation: str, **arguments: Any) -> Any:
     """Call one of the app's operations on the claim's route."""
     return ROUTES[context.route](APP, operation, arguments)
-
-
-def call_context(context: ClaimContext, tool: str, **arguments: Any) -> Any:
-    """Call one of the context layer's tools on the claim's route."""
-    return ROUTES[context.route](CONTEXT, tool, arguments)
 
 
 def claim_text(claim: dict[str, Any]) -> str:
@@ -203,95 +167,6 @@ def get_claim_history(runtime: ToolRuntime[ClaimContext]) -> list[dict[str, Any]
     """Get the customer's earlier claims."""
     context = runtime.context
     return call_app(context, "get_claim_history", customer_id=context.customer_id)
-
-
-def looked_up(
-    kind: LookupKind, subject: str, found: dict[str, Any]
-) -> tuple[str, dict[str, Any]]:
-    """A context tool's answer for the model, with what was looked up and the
-    file it came from as the tool's artifact."""
-    return answer(found), {"lookup": kind, "subject": subject, "files": [where(found)]}
-
-
-def where(found: dict[str, Any]) -> dict[str, Any]:
-    """The file an answer came from, with its system, owner and review date."""
-    return {"file": found["file"], "source": found["source"]}
-
-
-def answer(found: Any) -> str:
-    """A tool's answer as the model reads it."""
-    return json.dumps(found, ensure_ascii=False)
-
-
-@tool(response_format="content_and_artifact")
-def lookup_term(
-    term: str, runtime: ToolRuntime[ClaimContext]
-) -> tuple[str, dict[str, Any]]:
-    """Look up a term the policy wording defines, with the sections it comes from."""
-    found = call_context(runtime.context, "lookup_term", term=term)
-    return looked_up("term", f'The term "{term}"', found)
-
-
-@tool(response_format="content_and_artifact")
-def describe_fields(
-    record: Literal["claim", "policy", "previous_claim"],
-    runtime: ToolRuntime[ClaimContext],
-) -> tuple[str, dict[str, Any]]:
-    """Describe what each field means in a claim, a policy or an earlier claim."""
-    found = call_context(runtime.context, "describe_fields", record=record)
-    return looked_up("fields", f"The fields of {RECORD_NAMES[record]}", found)
-
-
-@tool(response_format="content_and_artifact")
-def get_plan(
-    plan: Literal["economy", "premium", "first"], runtime: ToolRuntime[ClaimContext]
-) -> tuple[str, dict[str, Any]]:
-    """Get a plan's limits, the benefits its deductible applies to and the add-ons."""
-    found = call_context(runtime.context, "get_plan", plan=plan)
-    return looked_up("plan", f"The {plan} plan", found)
-
-
-@tool(response_format="content_and_artifact")
-def get_claim_rules(runtime: ToolRuntime[ClaimContext]) -> tuple[str, dict[str, Any]]:
-    """Get the rules applied to every claim, with their numbers and sections."""
-    found = call_context(runtime.context, "get_claim_rules")
-    return looked_up("claim_rules", "The claim rules", found)
-
-
-@tool(response_format="content_and_artifact")
-def search_reference_data(
-    query: str, runtime: ToolRuntime[ClaimContext]
-) -> tuple[str, dict[str, Any]]:
-    """Find the facts about events, places and products that hold every word."""
-    found = call_context(runtime.context, "search_reference_data", query=query)
-    return looked_up("reference_search", f'Reference data on "{query}"', found)
-
-
-@tool(response_format="content_and_artifact")
-def search_documents(
-    query: str, runtime: ToolRuntime[ClaimContext]
-) -> tuple[str, dict[str, Any]]:
-    """Find the sections of the wording and the manual that hold every word."""
-    found = call_context(runtime.context, "search_documents", query=query)
-    files = {s["file"]: where(s) for s in found["sections"]}
-    detail = {
-        "lookup": "document_search",
-        "subject": f'The documents on "{query}"',
-        "files": list(files.values()),
-    }
-    return answer(found), detail
-
-
-@tool(response_format="content_and_artifact")
-def read_section(
-    document: Document, number: int, runtime: ToolRuntime[ClaimContext]
-) -> tuple[str, dict[str, Any]]:
-    """Read one numbered section of the policy wording or the claims manual."""
-    found = call_context(
-        runtime.context, "read_section", document=document, number=number
-    )
-    title = f"{DOCUMENT_NAMES[document]} {number}. {found['title']}"
-    return looked_up("section", title, found)
 
 
 @tool(parse_docstring=True)
@@ -374,13 +249,7 @@ CLAIM_TOOLS = [
     get_claim,
     get_policy,
     get_claim_history,
-    lookup_term,
-    describe_fields,
-    get_plan,
-    get_claim_rules,
-    search_reference_data,
-    search_documents,
-    read_section,
+    *CONTEXT_TOOLS,
     calculate_payout,
     record_decision,
 ]

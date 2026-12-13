@@ -24,7 +24,12 @@ def client():
 
 @pytest.fixture(autouse=True)
 def no_outside_services(monkeypatch):
-    for name in ("DATABASE_URL", "MODEL_NAME", "UNDERCOVER_AGENT_RUNTIME"):
+    for name in (
+        "DATABASE_URL",
+        "MODEL_NAME",
+        "UNDERCOVER_AGENT_RUNTIME",
+        "UNDERCOVER_COPILOT_RUNTIME",
+    ):
         monkeypatch.delenv(name, raising=False)
 
 

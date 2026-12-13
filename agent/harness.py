@@ -19,7 +19,7 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.runnables import RunnableConfig
 from langgraph.types import Command, StateSnapshot
 
-from agent import api, connections, review, tools
+from agent import api, connections, context_tools, review, tools
 from agent.graph import ClaimGraph, claim_graph, first_input
 from agent.steps import node_steps
 from agent.tools import ClaimContext
@@ -208,7 +208,7 @@ def ready(
     version = assignment.version
     model = llm or connections.chat_model(version["model"], version["reasoning_effort"])
     context = tools.claim_context(
-        claim, assignment.run_id, version["version"], tools.chosen_route()
+        claim, assignment.run_id, version["version"], context_tools.chosen_route()
     )
     store = None if context.evaluation else connections.memory_store()
     graph = claim_graph(model, version["instructions"], store)

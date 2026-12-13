@@ -45,6 +45,8 @@ def no_outside_services(monkeypatch):
         "UNDERCOVER_AGENT_RUNTIME",
         "UNDERCOVER_API",
         "UNDERCOVER_CONTEXT",
+        "UNDERCOVER_COPILOT_MEMORY_ID",
+        "UNDERCOVER_COPILOT_RUNTIME",
         "UNDERCOVER_GATEWAY_URL",
         "UNDERCOVER_MEMORY_ID",
     ):
