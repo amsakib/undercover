@@ -17,7 +17,7 @@
     "dev:dashboard": "vite dashboard",
     "format": "uv run ruff format backend agent context runtime && prettier --write -u dashboard e2e *.config.*",
     "check": "npm run check:python && npm run check:ts && npm run e2e",
-    "check:python": "uv run ruff format --check backend agent context runtime && uv run ruff check && pyright && uv run pytest -q && uv run --isolated --only-group server python -c \"import backend.main\" && uv run --isolated --only-group context python -c \"import context.server\" && uv run --isolated --only-group runtime python -c \"import runtime.main\"",
+    "check:python": "uv run ruff format --check backend agent context runtime && uv run ruff check && pyright && uv run pytest -q && uv run --isolated --only-group server python -c \"import backend.main\" && uv run --isolated --only-group context python -c \"import context.server\" && uv run --isolated --only-group runtime python -c \"import runtime.main, runtime.copilot\"",
     "check:ts": "prettier --check -u dashboard e2e *.config.* && eslint dashboard e2e *.config.* && tsc && vitest run --root dashboard --coverage",
     "e2e": "playwright test"
   },

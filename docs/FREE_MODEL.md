@@ -7,6 +7,7 @@ Set one environment variable, `MODEL_NAME`, to a free model on OpenRouter. It re
 | The claim agent | The app. It records the model on each run, and the agent uses what the run records | `openai/gpt-6-luna`, paid |
 | The check for hidden instructions | The agent | `openai/gpt-6-luna`, paid |
 | The improver | The agent | `openai/gpt-6-luna`, paid |
+| The Copilot | The Copilot | `openrouter/free`, free |
 | The judge that grades evaluations (Jev) | Nobody: `MODEL_NAME` doesn't change it | Paid, whenever the app has `OPENROUTER_API_KEY` |
 
 So the app and the agent must both have it. If only the app has it, the check and the improver are still paid. If only the agent has it, the claim agent is still paid.

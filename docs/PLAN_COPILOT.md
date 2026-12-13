@@ -295,17 +295,17 @@ Nothing here creates anything on AWS.
 
 Success criteria:
 
-- [ ] `npm run check` also imports `runtime.copilot` with only the `runtime` group
-- [ ] `uv run --env-file .env --isolated --only-group runtime python -m runtime.copilot` serves port 8080, and `{"operation": "health"}` answers `{"healthy": true}`
-- [ ] The CloudFormation template, built from a copy of the project with made-up settings, has two runtimes on V2 with the right file, settings and policy for each, and three credentials
-- [ ] `git diff 37de7fb~1 -- agentcore runtime` shows only these changes
-- [ ] No new script needs a shell that Windows lacks
+- [x] `npm run check` also imports `runtime.copilot` with only the `runtime` group
+- [x] `uv run --env-file .env --isolated --only-group runtime python -m runtime.copilot` serves port 8080, and `{"operation": "health"}` answers `{"healthy": true}`
+- [x] The CloudFormation template, built from a copy of the project with made-up settings, has two runtimes on V2 with the right file, settings and policy for each, and three credentials
+- [x] `git diff 37de7fb~1 -- agentcore runtime` shows only these changes
+- [x] No new script needs a shell that Windows lacks
 
 **Documents**
 
-- [ ] `docs/SPEC.md` (with the three success criteria), `docs/TECH_STACK.md` (with Deployment), `docs/CODE_STANDARDS.md` (with the Copilot as a part of its own), `docs/PROCESS.md` and `docs/STATUS.md` describe the product as it now is
-- [ ] `npm run check` passes with `.env` moved out of the way
-- [ ] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
+- [x] `docs/SPEC.md` (with the three success criteria), `docs/TECH_STACK.md` (with Deployment), `docs/CODE_STANDARDS.md` (with the Copilot as a part of its own), `docs/PROCESS.md` and `docs/STATUS.md` describe the product as it now is
+- [x] `npm run check` passes with `.env` moved out of the way
+- [x] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
 
 **Live checks**, on Supabase, on the free model, the direct route and memory off, after one `npm run seed`. I estimate 150 to 200 free requests, which fits a limit of 1,000 a day but not 50.
 

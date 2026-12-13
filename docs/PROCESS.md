@@ -1,6 +1,6 @@
 # Process
 
-`uv sync` and `npm install` at the repo root install everything, including a git pre-commit hook. `npm run dev` starts the backend, the agent (its AgentCore app on port 8080, restarted when its code changes; stop `agentcore dev`, which uses the same port, first), the context layer (`uv run -m context`, an MCP server at `http://127.0.0.1:8006/mcp`) and the dashboard, passing them `.env`. `npm run seed` reseeds the database; stop `npm run dev` and any agent run first.
+`uv sync` and `npm install` at the repo root install everything, including a git pre-commit hook. `npm run dev` starts the backend, the agent (its AgentCore app on port 8080, restarted when its code changes; stop `agentcore dev`, which uses the same port, first), the Copilot (its AgentCore app on port 8081, restarted in the same way), the context layer (`uv run -m context`, an MCP server at `http://127.0.0.1:8006/mcp`) and the dashboard, passing them `.env`. `npm run seed` reseeds the database; stop `npm run dev` and any agent run first.
 
 `npm run build` builds the dashboard into `dashboard/dist`, which the backend then serves at `/`, as it does on AWS Lambda (`docs/TECH_STACK.md`).
 
@@ -46,6 +46,6 @@ When the last phase is done, run `npm run check`, review the whole change once m
 - Never push.
 - Don't open `data/evals/` unless you're asked to.
 - Live checks with a real model use the runs a brief names, such as a dispatch from the dashboard, evaluations on the scoreboard and rounds of improvement on the Improvement page, after one `npm run seed`, rather than capped or open-ended runs. A round is a live run like the others: it spends up to its spending limit. Free models share one rate limit (`MODEL_REQUESTS_PER_MINUTE`) and a daily request cap, so keep to those runs; a round needs more requests than a free model allows in a day, so on a free model rounds are checked by their tests, not live.
-- Tests never call the judge or Supabase Auth: the judge's one call is stubbed, and tokens are signed with a test key. `npm run check` reads no `.env`.
+- Tests never call the judge, Supabase Auth, AWS or the Gateway: the judge's one call is stubbed, tokens are signed with a test key, and memory is a stand-in store. The end-to-end tests talk to a stand-in for the Copilot (`e2e/copilot.py`). `npm run check` reads no `.env`.
 - The dashboard needs a signed-in handler. For browser checks on the live app, the handler's password (`HANDLER_PASSWORD` in `.env`) belongs to the hosted Supabase project, so the person signs in by hand; a coding agent signs in only to the end-to-end stand-ins on localhost, with the test password in `e2e/helpers.ts`.
 - Everything must work on Windows: write `package.json` scripts as `uv run` commands or `.mjs` files.

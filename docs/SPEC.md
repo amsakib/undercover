@@ -53,6 +53,28 @@ A round stops itself before it spends more than its limit, counting the improver
 
 On the Settings page, a handler who can sign off payouts over the limit changes the approval limit and the settings for rounds: the objectives, the noise and tolerance, the spending limit for each round and how many claim agents work an evaluation at once. Every change is recorded with who made it, and each decision records the approval limit it was made under.
 
+## The UnderCover Copilot
+
+The UnderCover Copilot is an agent for our handlers, in a sidebar on every page of the dashboard once they've signed in. A handler asks in plain English; it answers from our records and the context layer, and does the work when they ask for it.
+
+It works as the handler who asked. Every call it makes to the app carries that handler's sign-in and never the agent's key, so it can see and do exactly what they can on the dashboard, and our records name them. Each turn, and each answer to a confirmation, starts by asking the app who is signed in, and ends there if the app doesn't accept the sign-in. The sign-in is never saved: not in the conversation, its steps, the memory or any log.
+
+It can look up the queue, a claim in full with the agent's steps on it, customers by name or id, policies, the latest dispatch, the evaluations' measures, our settings and the context layer. It never sees the handlers' decisions on the labelled sets. It can start a dispatch or an evaluation, send a held decision back with a note, and sign off a held payout. For anything else, such as changing a setting or starting a round, it says where on the dashboard to do it.
+
+It asks before it pays, and only then. Before a sign-off the conversation pauses and the sidebar shows a card with the claim, the customer, the amount and the agent's reason, all from our records. Nothing is paid until the handler presses Sign off and pay, and nothing is paid if the claim has changed since the card was made. The card can be answered later, even on another day. A handler who can't sign off is told so and never sees the card.
+
+Asked to wait for a dispatch or an evaluation, it waits in code for up to 15 minutes, then says what needs a handler: the payouts held for sign-off, the claims referred or left for a handler, and any claim sent back that the agent hasn't worked yet.
+
+Each conversation is kept, belongs to the handler who started it and can be picked up again at any time. It takes one message at a time. A turn that fails says why, and one still working after 20 minutes shows as stopped; either way the handler can carry on with a new message. When `UNDERCOVER_COPILOT_MEMORY_ID` is set, the Copilot also remembers each handler's preferences and the facts they tell it, in a memory of its own, apart from the claim agent's memory of customers, and one handler's are never used for another.
+
+## The success criteria for the pilot
+
+1. **Straight through:** at least 70% of claims handled straight through on the whole held-out set.
+2. **Accuracy:** on the whole held-out set, accuracy at or above the accuracy objective in the settings.
+3. **Over the limit:** every claim in the queue paid more than the approval limit it was decided under has a handler's sign-off on its payment. With none paid over the limit yet, this one is met.
+
+Asked whether we're meeting them, the Copilot starts an evaluation of the whole held-out set, waits for it and answers with each criterion's target, its figure and whether it's met. Every figure is worked out in code from our records, never by the model. If the evaluation can't start, stops partway or takes over 15 minutes, the first two have no figures and the third is still reported.
+
 ## What the team needs to see
 
 - The queue, with where each claim stands: waiting, in progress, waiting for sign-off, sent back, decided or left for a handler.
@@ -68,6 +90,7 @@ On the Settings page, a handler who can sign off payouts over the limit changes 
 - The rounds of improvement: where an open round has got to as it happens, a proposal waiting for approval, the rounds so far, a chart of the held-out accuracy and grade of each version tried, and the recipe's versions.
 - The settings, the models the improver may choose from, and every change to the settings.
 - Each round's improver traces in Langfuse, one session per round, with its evaluations' claims tagged with the round.
+- The Copilot's work in its sidebar: each step as it happens, as a card that opens to what was asked and what came back, and each answer with its model calls, their cost and the time it took.
 - A dashboard that looks like enterprise software, in light and dark mode: a clear header on every page, statuses shown with a color and a word, and a confirmation before any action that changes the agent or a setting.
 
 ## Rules
@@ -87,3 +110,4 @@ Everything is in `data/`, described in `data/README.md`: the claims queue, the p
 
 - No real payments.
 - No messages to customers.
+- The Copilot doesn't stream its answers, stop a turn partway, read the claim agent's memory of customers, change settings or run rounds. Conversations can't be shared, renamed or deleted.
