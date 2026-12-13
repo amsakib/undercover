@@ -13,7 +13,7 @@ function sources(): [string, string][] {
 it("calls the backend only from api.ts", () => {
   const found = sources().filter(([name]) => name !== "api.ts");
   const names = found.map(([name]) => name);
-  expect(names).toContain("QueuePage.tsx");
+  expect(names).toContain("ClaimsPage.tsx");
   expect(names).toContain(join("copilot", "Sidebar.tsx"));
   for (const [name, text] of found)
     expect(text, name).not.toMatch(/fetch\(|["`]\/api\//);

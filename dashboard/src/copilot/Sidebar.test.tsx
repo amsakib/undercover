@@ -52,7 +52,7 @@ async function shown(routes: Routes, opened: string | null = ID) {
   const fetched = mockApi(routes);
   rememberConversation(DANA.handler_id, opened);
   const collapse = vi.fn();
-  render(<Sidebar handler={DANA} onCollapse={collapse} />);
+  render(<Sidebar handler={DANA} onClose={collapse} />);
   await pass();
   const calls = (key: string) =>
     fetched.mock.calls.filter(
@@ -78,9 +78,6 @@ it("greets the handler by first name with questions to click", async () => {
   };
   const { calls } = await shown(routes, null);
   expect(screen.getByText("Hello Dana")).toBeDefined();
-  expect(
-    screen.getByText("Dana Whitfield", { selector: "strong" }),
-  ).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: "What needs me today?" }));
   expect(screen.getByRole("status").textContent).toContain("Working");
   await pass();
@@ -284,7 +281,7 @@ it("keeps trying while our app doesn't answer", async () => {
   cleanup();
   fetched.mockRejectedValueOnce(new Error("down"));
   rememberConversation(DANA.handler_id, ID);
-  render(<Sidebar handler={DANA} onCollapse={vi.fn()} />);
+  render(<Sidebar handler={DANA} onClose={vi.fn()} />);
   await pass();
   expect(screen.getByText("Loading the conversation.")).toBeDefined();
   await pass(1000);

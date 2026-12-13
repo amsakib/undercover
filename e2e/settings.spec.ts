@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { DANA, MARCUS, signIn, test } from "./helpers";
+import { DANA, MARCUS, menu, signIn, test } from "./helpers";
 
 test("Dana changes the spending limit after a confirmation", async ({
   page,
@@ -37,20 +37,23 @@ test("dark mode changes the page and stays after a reload", async ({
   page,
 }) => {
   await page.emulateMedia({ colorScheme: "light" });
-  await signIn(page, DANA, "/#/settings");
+  await signIn(page);
+  await menu(page).click();
   const background = () =>
     page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   expect(await background()).toBe("rgb(240, 244, 245)");
   await page.getByLabel("Dark").check();
   expect(await background()).toBe("rgb(6, 31, 41)");
   await page.reload();
+  await menu(page).click();
   await expect(page.getByLabel("Dark")).toBeChecked();
   expect(await background()).toBe("rgb(6, 31, 41)");
 });
 
-test("the Configuration page shows version 1", async ({ page }) => {
+test("the Agent page shows version 1 under Versions", async ({ page }) => {
   await signIn(page);
-  await page.getByRole("link", { name: "Configuration" }).click();
+  await page.getByRole("link", { name: "Agent" }).click();
+  await page.getByRole("link", { name: "Versions" }).click();
   await expect(
     page.getByRole("heading", { name: "Version 1, the current version" }),
   ).toBeVisible();

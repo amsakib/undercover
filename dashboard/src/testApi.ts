@@ -78,6 +78,15 @@ export const POLICY: Policy = {
   travelers: ["Maya Patel"],
 };
 
+/** Play a window this many pixels wide. */
+export function windowWidth(pixels: number) {
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: pixels >= Number(/min-width: (\d+)px/.exec(query)?.[1]),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+}
+
 export type Routes = Record<string, unknown>;
 
 export const SETTINGS = {

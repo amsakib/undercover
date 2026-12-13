@@ -9,7 +9,7 @@ import {
 import { afterEach, expect, it, vi } from "vitest";
 import type { Claim, Run } from "./api";
 import { ClaimPage } from "./ClaimPage";
-import { QueuePage } from "./QueuePage";
+import { ClaimsPage } from "./ClaimsPage";
 import { CLAIM, mockApi, POLICY, ROW, RUN } from "./testApi";
 
 afterEach(() => {
@@ -32,7 +32,7 @@ const STOPPED: Run = {
   summary: { ...RUN.summary, in_progress: [], stopped: ["CLM-1002"] },
 };
 
-/** The queue page with a dispatch, the panel on it, and what the page reads next. */
+/** The Claims page with a dispatch, the panel on it, and what the page reads next. */
 async function dispatchPanel(run: Run, routes: Record<string, unknown> = {}) {
   const shown: Record<string, unknown> = {
     "GET /api/claims": [ROW],
@@ -40,7 +40,7 @@ async function dispatchPanel(run: Run, routes: Record<string, unknown> = {}) {
     ...routes,
   };
   const fetchMock = mockApi(shown);
-  render(<QueuePage />);
+  render(<ClaimsPage />);
   const panel = within(await screen.findByRole("region", { name: "Dispatch" }));
   return { fetchMock, panel, shown };
 }

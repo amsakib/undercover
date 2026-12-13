@@ -1,15 +1,16 @@
 :root {
-  --copilot-width: 26rem;
+  --copilot-width: 23rem;
   --copilot-gap: 0.75rem;
 }
 
 .beside-copilot {
-  margin-right: calc(var(--copilot-width) + 2 * var(--copilot-gap));
+  margin-right: calc(var(--copilot-width) + var(--copilot-gap));
 }
 
 .copilot {
   position: fixed;
-  inset: var(--copilot-gap) var(--copilot-gap) var(--copilot-gap) auto;
+  inset: calc(var(--header-height) + var(--copilot-gap)) var(--copilot-gap)
+    var(--copilot-gap) auto;
   z-index: 2;
   width: var(--copilot-width);
   display: flex;
@@ -18,19 +19,6 @@
   border-radius: var(--radius);
   background: var(--panel);
   overflow: hidden;
-}
-
-.copilot-tab {
-  position: fixed;
-  top: 45%;
-  right: 0;
-  z-index: 2;
-  display: grid;
-  place-items: center;
-  width: 2.5rem;
-  height: 4.5rem;
-  padding: 0;
-  border-radius: 12px 0 0 12px;
 }
 
 .copilot-top {
@@ -432,7 +420,7 @@
   }
 }
 
-@media (max-width: 1100px) {
+@media (max-width: 1200px) {
   .beside-copilot {
     margin-right: 0;
   }
@@ -440,5 +428,14 @@
   .copilot {
     width: min(var(--copilot-width), calc(100vw - 2 * var(--copilot-gap)));
     box-shadow: 0 0 0 100vmax rgb(7 59 76 / 35%);
+  }
+}
+
+@media (max-width: 600px) {
+  .copilot {
+    inset: var(--header-height) 0 0;
+    width: auto;
+    border: none;
+    border-radius: 0;
   }
 }

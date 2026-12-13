@@ -1,10 +1,19 @@
 import { expect } from "@playwright/test";
-import { DANA, decide, MARCUS, payloads, queue, signIn, test } from "./helpers";
+import {
+  DANA,
+  decide,
+  MARCUS,
+  menu,
+  payloads,
+  queue,
+  signIn,
+  test,
+} from "./helpers";
 
 test("the queue lists every claim in order", async ({ page }) => {
   await signIn(page, DANA, "/");
   await expect(
-    page.getByRole("heading", { name: "Claims queue" }),
+    page.getByRole("heading", { level: 1, name: "Claims" }),
   ).toBeVisible();
   const rows = queue(page).getByRole("row");
   await expect(rows).toHaveCount(27);
@@ -33,7 +42,7 @@ test("a decided claim shows the decision, reasons and steps", async ({
   await expect(page.getByText("Working on CLM-1003.")).toBeVisible();
   await page.goBack();
   await expect(
-    page.getByRole("heading", { name: "Claims queue" }),
+    page.getByRole("heading", { level: 1, name: "Claims" }),
   ).toBeVisible();
 });
 
@@ -93,7 +102,7 @@ test("sending a claim back shows the old decision, the note and the new status",
     .poll(() => payloads(request))
     .toContainEqual({ operation: "resume_claim", claim_id: "CLM-1006" });
 
-  await page.getByRole("link", { name: "Back to the queue" }).click();
+  await page.getByRole("link", { name: "Back to claims" }).click();
   await expect(
     queue(page).getByRole("row", { name: /CLM-1006/ }),
   ).toContainText("Sent back");
@@ -109,8 +118,9 @@ test("signing in shows the queue and who is signed in", async ({ page }) => {
   await signIn(page);
   await expect(page.getByText("Dana Whitfield")).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: "Claims queue" }),
+    page.getByRole("heading", { level: 1, name: "Claims" }),
   ).toBeVisible();
+  await menu(page).click();
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
 });

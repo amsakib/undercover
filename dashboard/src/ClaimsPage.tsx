@@ -6,7 +6,7 @@ import { date, label, money } from "./format";
 import { RunPanel } from "./RunPanel";
 import { StatusCards } from "./StatusCards";
 
-export function QueuePage() {
+export function ClaimsPage() {
   const [claims, setClaims] = useState<ClaimRow[] | null>(null);
   const [run, setRun] = useState<Run | null>(null);
   const [error, setError] = useState(false);
@@ -33,7 +33,7 @@ export function QueuePage() {
 
   const header = (
     <PageHeader
-      title="Claims queue"
+      title="Claims"
       purpose="Every claim in the order it arrived, with where it stands and what the agent decided. Start a dispatch to have the agent work the waiting claims."
     />
   );
@@ -53,7 +53,7 @@ export function QueuePage() {
     return (
       <>
         {header}
-        <p className="panel muted">Loading the queue.</p>
+        <p className="panel muted">Loading the claims.</p>
       </>
     );
 
@@ -65,7 +65,7 @@ export function QueuePage() {
       <section className="panel">
         <h2>Claims</h2>
         <div className="table-wrap">
-          <table aria-label="Claims queue">
+          <table aria-label="Claims">
             <thead>
               <tr>
                 <th>Claim</th>

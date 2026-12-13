@@ -142,7 +142,7 @@ def test_only_the_improver_and_the_operations_use_its_client():
     assert "httpx" not in (AGENT / "improver_api.py").read_text()
 
 
-def test_the_agent_cant_read_the_scoreboard():
+def test_the_agent_cant_read_the_evaluations():
     """The claim agent's client has no way to an evaluation's scores, a round, the
     improver's results, the judge's grades or the handlers' decisions."""
     text = (AGENT / "api.py").read_text()

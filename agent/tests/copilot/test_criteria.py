@@ -146,7 +146,7 @@ def test_the_agent_not_running_gives_no_figures(dana, monkeypatch, clock):
     without_figures(checked(dana, monkeypatch), "wasn't started: The agent's service")
 
 
-def test_no_tool_reads_the_scoreboards_claims():
+def test_no_tool_reads_an_evaluations_claims():
     """An evaluation's page has our handlers' decisions, so the Copilot has no way to
     it."""
     assert not hasattr(api, "evaluation")

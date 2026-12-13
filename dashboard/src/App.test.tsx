@@ -8,7 +8,7 @@ import {
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { App } from "./App";
 import * as auth from "./auth";
-import { CLAIM, DANA, mockApi, POLICY, ROW } from "./testApi";
+import { CLAIM, DANA, mockApi, POLICY, ROW, windowWidth } from "./testApi";
 
 vi.mock("./auth", () => ({
   accessToken: vi.fn(() => Promise.resolve("token")),
@@ -20,6 +20,7 @@ vi.mock("./auth", () => ({
 let changed: ((signedIn: boolean) => void) | undefined;
 
 beforeEach(() => {
+  windowWidth(1440);
   vi.mocked(auth.onSessionChange).mockImplementation((callback) => {
     changed = callback;
     return () => undefined;
@@ -43,6 +44,20 @@ const ROUTES = {
   "GET /api/claims/CLM-1001/steps": [],
 };
 
+/** The dashboard with Dana signed in. */
+async function signedIn() {
+  mockApi(ROUTES);
+  render(<App />);
+  act(() => {
+    changed?.(true);
+  });
+  await screen.findByRole("heading", { level: 1, name: "Claims" });
+}
+
+function menu() {
+  return screen.getByRole("button", { name: "Menu for Dana Whitfield" });
+}
+
 it("shows the sign-in page with no session", () => {
   mockApi(ROUTES);
   render(<App />);
@@ -50,7 +65,7 @@ it("shows the sign-in page with no session", () => {
     changed?.(false);
   });
   expect(screen.getByRole("heading", { name: "Sign in" })).toBeDefined();
-  expect(screen.queryByText("Claims queue")).toBeNull();
+  expect(screen.queryByRole("navigation")).toBeNull();
 });
 
 it("says what to do when the sign-in fails", async () => {
@@ -77,13 +92,9 @@ it("says what to do when the sign-in fails", async () => {
 });
 
 it("shows who is signed in, and signs out back to the sign-in page", async () => {
-  mockApi(ROUTES);
-  render(<App />);
-  act(() => {
-    changed?.(true);
-  });
-  expect(await screen.findByText("Claims queue")).toBeDefined();
+  await signedIn();
   expect(screen.getByText("Dana Whitfield")).toBeDefined();
+  fireEvent.click(menu());
   fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
   expect(auth.signOut).toHaveBeenCalled();
   act(() => {
@@ -105,38 +116,59 @@ it("signs out someone who isn't a handler, saying why", async () => {
 });
 
 it("switches between the queue and a claim by the URL", async () => {
-  mockApi(ROUTES);
-  render(<App />);
-  act(() => {
-    changed?.(true);
-  });
-  expect(await screen.findByText("Claims queue")).toBeDefined();
+  await signedIn();
   act(() => {
     window.location.hash = "#/claims/CLM-1001";
     window.dispatchEvent(new HashChangeEvent("hashchange"));
   });
-  expect(await screen.findByText("Back to the queue")).toBeDefined();
+  expect(await screen.findByText("Back to claims")).toBeDefined();
 });
 
-it("opens the Copilot the first time, and remembers the choice", async () => {
-  mockApi(ROUTES);
-  const signedIn = async () => {
-    render(<App />);
-    act(() => {
-      changed?.(true);
-    });
-    await screen.findByText("Claims queue");
-  };
+it.each([
+  [1440, true],
+  [1201, true],
+  [1200, false],
+  [390, false],
+])("at %d pixels, the Copilot starts open: %s", async (pixels, open) => {
+  windowWidth(pixels);
   await signedIn();
-  expect(screen.getByRole("complementary", { name: "Copilot" })).toBeDefined();
-  expect(screen.queryByText("Senior Claims Handler")).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Collapse the Copilot" }));
+  expect(screen.queryAllByRole("complementary")).toHaveLength(open ? 1 : 0);
+  const button = screen.getByRole("button", { name: "Copilot" });
+  expect(button.getAttribute("aria-expanded")).toBe(String(open));
+});
+
+it("remembers whether the Copilot is open, however wide the window", async () => {
+  await signedIn();
+  fireEvent.click(screen.getByRole("button", { name: "Copilot" }));
+  expect(screen.queryByRole("complementary")).toBeNull();
   cleanup();
   await signedIn();
   expect(screen.queryByRole("complementary")).toBeNull();
-  expect(screen.getByText("Senior Claims Handler")).toBeDefined();
-  const tab = screen.getByRole("button", { name: "Open the Copilot" });
-  expect(tab.querySelector("svg")).not.toBeNull();
-  fireEvent.click(tab);
+
+  fireEvent.click(screen.getByRole("button", { name: "Copilot" }));
+  cleanup();
+  windowWidth(1100);
+  await signedIn();
   expect(screen.getByRole("complementary", { name: "Copilot" })).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "Close the Copilot" }));
+  expect(screen.queryByRole("complementary")).toBeNull();
+});
+
+it("opens the menu, and closes it on Escape or a click elsewhere", async () => {
+  await signedIn();
+  expect(screen.queryByText("Senior Claims Handler")).toBeNull();
+  fireEvent.click(menu());
+  expect(screen.getByText("Senior Claims Handler")).toBeDefined();
+  expect(
+    screen.getByRole("link", { name: "Settings" }).getAttribute("href"),
+  ).toBe("#/settings");
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(screen.queryByText("Senior Claims Handler")).toBeNull();
+  expect(document.activeElement).toBe(menu());
+
+  fireEvent.click(menu());
+  fireEvent.pointerDown(screen.getByText("Senior Claims Handler"));
+  expect(screen.getByText("Senior Claims Handler")).toBeDefined();
+  fireEvent.pointerDown(screen.getByRole("main"));
+  expect(screen.queryByText("Senior Claims Handler")).toBeNull();
 });

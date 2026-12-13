@@ -2,16 +2,17 @@ import { useEffect, useState } from "react";
 import { api, type Handler } from "./api";
 import { onSessionChange, signOut } from "./auth";
 import { rememberSidebar, sidebarIsOpen } from "./copilot/remembered";
-import { CollapsedTab, Sidebar } from "./copilot/Sidebar";
+import { Sidebar } from "./copilot/Sidebar";
 import { HandlerContext } from "./handler";
+import { Header } from "./Header";
 import { SettingsPage } from "./SettingsPage";
 import { SignInPage } from "./SignInPage";
 import { ClaimPage } from "./ClaimPage";
-import { ConfigurationPage } from "./ConfigurationPage";
+import { VersionsPage } from "./VersionsPage";
 import { EvaluationPage } from "./EvaluationPage";
 import { ImprovementPage } from "./ImprovementPage";
-import { ScoreboardPage } from "./ScoreboardPage";
-import { QueuePage } from "./QueuePage";
+import { PerformancePage } from "./PerformancePage";
+import { ClaimsPage } from "./ClaimsPage";
 
 function useHash(): string {
   const [hash, setHash] = useState(window.location.hash);
@@ -30,29 +31,14 @@ function useHash(): string {
 function Page({ hash }: Readonly<{ hash: string }>) {
   const claim = /^#\/claims\/(.+)$/.exec(hash);
   if (claim) return <ClaimPage key={claim[1]} claimId={claim[1]} />;
-  const evaluation = /^#\/scoreboard\/(\d+)$/.exec(hash);
+  const evaluation = /^#\/performance\/(\d+)$/.exec(hash);
   if (evaluation)
     return <EvaluationPage key={evaluation[1]} runId={Number(evaluation[1])} />;
-  if (hash === "#/scoreboard") return <ScoreboardPage />;
-  if (hash === "#/improvement") return <ImprovementPage />;
-  if (hash === "#/configuration") return <ConfigurationPage />;
+  if (hash === "#/performance") return <PerformancePage />;
+  if (hash === "#/agent/improvement") return <ImprovementPage />;
+  if (hash === "#/agent/versions") return <VersionsPage />;
   if (hash === "#/settings") return <SettingsPage />;
-  return <QueuePage />;
-}
-
-const PAGES: [string, string][] = [
-  ["#/", "Queue"],
-  ["#/scoreboard", "Scoreboard"],
-  ["#/improvement", "Improvement"],
-  ["#/configuration", "Configuration"],
-  ["#/settings", "Settings"],
-];
-
-function section(hash: string): string {
-  const found = PAGES.find(
-    ([href]) => href !== "#/" && (hash === href || hash.startsWith(`${href}/`)),
-  );
-  return found ? found[0] : "#/";
+  return <ClaimsPage />;
 }
 
 type Session =
@@ -88,46 +74,6 @@ function useSession(): Session {
   return session;
 }
 
-function TopBar({
-  hash,
-  handler,
-  named,
-}: Readonly<{ hash: string; handler: Handler; named: boolean }>) {
-  return (
-    <header className="topbar">
-      <a className="brand" href="#/">
-        UnderCover <span className="tagline">Claims</span>
-      </a>
-      <nav>
-        {PAGES.map(([href, name]) => (
-          <a
-            key={href}
-            href={href}
-            aria-current={section(hash) === href ? "page" : undefined}
-          >
-            {name}
-          </a>
-        ))}
-      </nav>
-      <div className="signed-in">
-        {named && (
-          <span>
-            {handler.name} <span className="muted">{handler.role}</span>
-          </span>
-        )}
-        <button
-          type="button"
-          onClick={() => {
-            void signOut();
-          }}
-        >
-          Sign out
-        </button>
-      </div>
-    </header>
-  );
-}
-
 export function App() {
   const hash = useHash();
   const session = useSession();
@@ -143,23 +89,24 @@ export function App() {
   const { handler } = session;
   return (
     <HandlerContext value={handler}>
+      <Header
+        hash={hash}
+        handler={handler}
+        copilotOpen={open}
+        onCopilot={() => {
+          show(!open);
+        }}
+      />
       <div className={open ? "beside-copilot" : undefined}>
-        <TopBar hash={hash} handler={handler} named={!open} />
         <main>
           <Page hash={hash} />
         </main>
       </div>
-      {open ? (
+      {open && (
         <Sidebar
           handler={handler}
-          onCollapse={() => {
+          onClose={() => {
             show(false);
-          }}
-        />
-      ) : (
-        <CollapsedTab
-          onOpen={() => {
-            show(true);
           }}
         />
       )}

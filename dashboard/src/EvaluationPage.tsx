@@ -104,7 +104,7 @@ export function EvaluationPage({ runId }: Readonly<{ runId: number }>) {
         {missing ? (
           <section className="panel">
             <p>There is no evaluation {runId}.</p>
-            <a href="#/scoreboard">Back to the scoreboard</a>
+            <a href="#/performance">Back to performance</a>
           </section>
         ) : (
           <p className="panel muted">Loading the evaluation.</p>
@@ -114,7 +114,7 @@ export function EvaluationPage({ runId }: Readonly<{ runId: number }>) {
 
   return (
     <>
-      <a href="#/scoreboard">Back to the scoreboard</a>
+      <a href="#/performance">Back to performance</a>
       <PageHeader
         title={`Evaluation ${String(run.run_id)}`}
         purpose={`${EVAL_SET_LABELS[run.eval_set]}${run.tiny ? " (tiny)" : ""} · ${String(run.concurrency)} at once · ${modelName(run.model)} ${run.reasoning_effort}`}

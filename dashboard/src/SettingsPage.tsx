@@ -11,19 +11,12 @@ import { useHandler } from "./handler";
 import { ModelName } from "./ModelFigures";
 import { PageHeader } from "./PageHeader";
 import "./settings.css";
-import { appearance, setAppearance, type Appearance } from "./theme";
 
 const MEASURES: [MeasureName, string][] = [
   ["accuracy", "Accuracy"],
   ["grade", "Grade"],
   ["cost_per_claim", "Cost per claim"],
   ["seconds_per_claim", "Time per claim"],
-];
-
-const APPEARANCES: [Appearance, string][] = [
-  ["light", "Light"],
-  ["dark", "Dark"],
-  ["system", "Same as the computer"],
 ];
 
 function NumberField({
@@ -59,32 +52,6 @@ function NumberField({
         <span className="muted">{unit}</span>
       </span>
     </label>
-  );
-}
-
-function AppearancePanel() {
-  const [chosen, setChosen] = useState(appearance);
-  return (
-    <section className="panel">
-      <h2>Appearance</h2>
-      <p className="muted">Kept in this browser only.</p>
-      <div className="segmented" role="radiogroup" aria-label="Appearance">
-        {APPEARANCES.map(([value, word]) => (
-          <label key={value}>
-            <input
-              type="radio"
-              name="appearance"
-              checked={chosen === value}
-              onChange={() => {
-                setChosen(value);
-                setAppearance(value);
-              }}
-            />
-            {word}
-          </label>
-        ))}
-      </div>
-    </section>
   );
 }
 
@@ -345,7 +312,7 @@ export function SettingsPage() {
     <>
       <PageHeader
         title="Settings"
-        purpose="The platform's settings, which every part of UnderCover reads, the models the claim agent may use, and how this dashboard looks."
+        purpose="The platform's settings, which every part of UnderCover reads, and the models the claim agent may use."
       />
       {failed && (
         <p className="panel error">
@@ -367,7 +334,6 @@ export function SettingsPage() {
           <Changes record={record} />
         </>
       )}
-      <AppearancePanel />
     </>
   );
 }

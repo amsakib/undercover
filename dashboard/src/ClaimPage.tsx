@@ -94,7 +94,7 @@ function Waiting({
     return (
       <p className="panel muted">
         A copy worked by{" "}
-        <a href={`#/scoreboard/${String(claim.evaluation_id)}`}>
+        <a href={`#/performance/${String(claim.evaluation_id)}`}>
           evaluation {claim.evaluation_id}
         </a>
         . Nobody signs off an evaluation&apos;s copies.
@@ -182,7 +182,7 @@ export function ClaimPage({ claimId }: Readonly<{ claimId: string }>) {
         {header}
         <section className="panel">
           <p>There is no claim {claimId}.</p>
-          <a href="#/">Back to the queue</a>
+          <a href="#/">Back to claims</a>
         </section>
       </>
     );
@@ -196,7 +196,7 @@ export function ClaimPage({ claimId }: Readonly<{ claimId: string }>) {
 
   return (
     <>
-      <a href="#/">Back to the queue</a>
+      <a href="#/">Back to claims</a>
       {header}
       <div className="claim-grid">
         <div className="column">

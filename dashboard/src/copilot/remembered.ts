@@ -7,12 +7,17 @@ function conversationKey(handlerId: string): string {
   return `${OPEN}-conversation-${handlerId}`;
 }
 
+/** There is room for the sidebar beside the page, as copilot.css has it. */
+const ROOM = "(min-width: 1201px)";
+
+/** The handler's choice, or open when there's room. */
 export function sidebarIsOpen(): boolean {
-  return localStorage.getItem(OPEN) !== "collapsed";
+  const chosen = localStorage.getItem(OPEN);
+  return chosen ? chosen === "open" : matchMedia(ROOM).matches;
 }
 
 export function rememberSidebar(open: boolean) {
-  localStorage.setItem(OPEN, open ? "open" : "collapsed");
+  localStorage.setItem(OPEN, open ? "open" : "closed");
 }
 
 export function openConversation(handlerId: string): string | null {

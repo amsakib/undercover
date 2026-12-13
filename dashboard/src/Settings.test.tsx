@@ -2,6 +2,7 @@ import {
   act,
   cleanup,
   fireEvent,
+  render,
   screen,
   within,
 } from "@testing-library/react";
@@ -10,6 +11,12 @@ import type { SettingsRecord } from "./api";
 import { SettingsPage } from "./SettingsPage";
 import { DANA, MARCUS, mockApi, renderAs } from "./testApi";
 import { followAppearance } from "./theme";
+import { UserMenu } from "./UserMenu";
+
+vi.mock("./auth", () => ({
+  accessToken: vi.fn(() => Promise.resolve("token")),
+  signOut: vi.fn(),
+}));
 
 const listeners: (() => void)[] = [];
 let prefersDark = false;
@@ -159,11 +166,10 @@ it("says the settings weren't saved when the backend refuses", async () => {
   );
 });
 
-it("switches the appearance, remembers it, and follows the computer", async () => {
-  mockApi({ "GET /api/settings": RECORD });
+it("switches the appearance, remembers it, and follows the computer", () => {
   followAppearance();
-  renderAs(DANA, <SettingsPage />);
-  await screen.findByLabelText("Approval limit");
+  render(<UserMenu handler={DANA} />);
+  fireEvent.click(screen.getByRole("button", { name: /Menu for/ }));
   expect(document.documentElement.dataset.theme).toBe("light");
   fireEvent.click(screen.getByLabelText("Dark"));
   expect(document.documentElement.dataset.theme).toBe("dark");

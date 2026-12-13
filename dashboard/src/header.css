@@ -1,0 +1,149 @@
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 1rem;
+  height: var(--header-height);
+  padding: 0 1.5rem;
+  border-bottom: 1px solid var(--outline);
+  background: var(--panel);
+  white-space: nowrap;
+}
+
+.topbar .brand {
+  justify-self: start;
+}
+
+.topbar nav {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.topbar nav a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.875rem;
+  border-radius: 8px;
+  color: var(--muted);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.topbar nav a:hover {
+  background: var(--subtle);
+}
+
+.topbar nav a[aria-current="page"] {
+  background: var(--subtle);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.topbar-end {
+  display: flex;
+  align-items: center;
+  justify-self: end;
+  gap: 0.5rem;
+}
+
+.copilot-button .icon {
+  color: var(--accent-text);
+}
+
+.copilot-button[aria-expanded="true"] {
+  background: var(--green-tint);
+  border-color: transparent;
+  color: var(--green-text);
+}
+
+.user-menu {
+  position: relative;
+}
+
+.user-menu > button {
+  font-size: 0.9375rem;
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: var(--midnight);
+  color: #ffffff;
+  font-size: var(--small);
+}
+
+.user-menu-panel {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  display: grid;
+  gap: 1rem;
+  width: 16rem;
+  padding: 1rem;
+  border: 1px solid var(--outline);
+  border-radius: var(--radius);
+  background: var(--panel);
+  box-shadow: 0 8px 24px rgb(6 31 41 / 18%);
+}
+
+.user-menu-panel p {
+  display: grid;
+  margin: 0;
+}
+
+.user-menu-panel > a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.user-menu-panel fieldset {
+  display: grid;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.user-menu-panel legend {
+  margin-bottom: 0.375rem;
+  padding: 0;
+  color: var(--muted);
+  font-size: var(--small);
+}
+
+.user-menu-panel label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+@media (max-width: 800px) {
+  .topbar {
+    grid-template-columns: 1fr auto;
+    gap: 0;
+    padding: 0.5rem 1rem;
+  }
+
+  .topbar nav {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+
+  .topbar nav a {
+    flex: 1;
+    justify-content: center;
+    padding: 0.4rem 0.5rem;
+  }
+
+  .user-name {
+    display: none;
+  }
+}

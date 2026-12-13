@@ -201,15 +201,15 @@ Recruiters may open the live link on a phone, so every page fits a screen 390 pi
 | `icons.tsx` (new) | Every icon and what it stands for. `copilot/Icons.tsx` goes |
 | `format.ts` | Dates, model costs and model names |
 | `StatusBadge.tsx` | `Status` (a dot and a word) and `Tag` |
-| `App.tsx`, `Header.tsx` (new), `UserMenu.tsx` (new) | The routes; the header; the menu |
+| `App.tsx`, `Header.tsx` (new), `UserMenu.tsx` (new) | The routes; the header; the menu, with the appearance |
 | `copilot/Sidebar.tsx`, `remembered.ts` | Below the header; open by default when there is room |
-| `QueuePage.tsx`, `ClaimTable.tsx` (new), `claimTabs.ts` (new) | The page; the table; which claims are in which tab |
+| `ClaimsPage.tsx`, `ClaimTable.tsx` (new), `claimTabs.ts` (new) | The page; the table; which claims are in which tab. `ClaimsPage.tsx` is renamed from `QueuePage.tsx` |
 | `DispatchStrip.tsx` (new), `StartDispatch.tsx` | Takes over from `RunPanel.tsx` and `StatusCards.tsx`, which go; the form in a dialog |
 | `ClaimPage.tsx`, `DecisionPanel.tsx`, `SignOff.tsx` | The new order; sign-off within the decision |
 | `timeline.ts` (new), `Timeline.tsx` (new) | Steps into stages, with no rendering; showing them. `Activity.tsx` goes |
 | `ContextUsed.tsx` | Becomes the closed Sources panel |
 | `PerformancePage.tsx`, `EvaluationPage.tsx`, `measures.ts` | Renamed from `ScoreboardPage.tsx`; the five measures and their change |
-| `AgentPage.tsx` (new), `ImprovementPage.tsx`, `ConfigurationPage.tsx` | The tabs and what each holds |
+| `AgentHeader.tsx` (new), `ImprovementPage.tsx`, `VersionsPage.tsx` | The title and tabs, and what each tab holds. `VersionsPage.tsx` is renamed from `ConfigurationPage.tsx` |
 | `RoundPanel.tsx`, `RoundList.tsx`, `VersionChart.tsx` | Four steps; one line a round; two charts |
 | `SignInPage.tsx` | The split page |
 | `backend/tables.py`, `routers/usage.py`, `run_records.py`, `schemas.py` | `work_started`, its routes, and `working_since` on a run's claims |
@@ -233,14 +233,14 @@ Each phase leaves the dashboard working and consistent, so the work can stop aft
 
 ### Phase 2: the header, the pages and the Copilot
 
-- [ ] The navigation has Claims, Performance and Agent, and marks the right one on every address in decision 1
-- [ ] The menu shows the name and role, opens Settings, changes the appearance and signs out. It works by keyboard and closes on Escape
-- [ ] The header's size and place are the same with the Copilot open and closed, and nothing in it wraps at 1280 pixels
-- [ ] At 390 pixels wide, the header shows the logo, the pages, the Copilot button and the menu, and the page doesn't scroll sideways
-- [ ] With nothing remembered, the Copilot is open at 1440 pixels and closed at 1200. A choice made survives a reload
-- [ ] The Copilot's instructions and tools name the new pages, and `agent/tests/copilot/` checks for them
-- [ ] No page name that has gone is left in `dashboard/`, `agent/` or `e2e/`
-- [ ] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
+- [x] The navigation has Claims, Performance and Agent, and marks the right one on every address in decision 1
+- [x] The menu shows the name and role, opens Settings, changes the appearance and signs out. It works by keyboard and closes on Escape
+- [x] The header's size and place are the same with the Copilot open and closed, and nothing in it wraps at 1280 pixels
+- [x] At 390 pixels wide, the header shows the logo, the pages, the Copilot button and the menu, and the page doesn't scroll sideways
+- [x] With nothing remembered, the Copilot is open at 1440 pixels and closed at 1200. A choice made survives a reload
+- [x] The Copilot's instructions and tools name the new pages, and `agent/tests/copilot/` checks for them
+- [x] No page name that has gone is left in `dashboard/`, `agent/` or `e2e/`
+- [x] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
 
 ### Phase 3: the Claims page
 

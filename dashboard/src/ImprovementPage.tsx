@@ -6,11 +6,10 @@ import {
   type Recipe,
   type Round,
 } from "./api";
-import "./agent.css";
+import { AgentHeader } from "./AgentHeader";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { useHandler } from "./handler";
 import { Icon } from "./icons";
-import { PageHeader } from "./PageHeader";
 import { RecipeVersions } from "./RecipeVersions";
 import { RoundList } from "./RoundList";
 import { RoundPanel } from "./RoundPanel";
@@ -144,12 +143,9 @@ export function ImprovementPage() {
   const { loaded, failed, load } = useImprovement();
   const open = loaded?.rounds.find((r) => !ENDED.has(r.stage));
   const header = (
-    <PageHeader
-      title="Improvement"
-      purpose="Rounds in which the improver proposes better versions of the claim agent. You approve or reject each proposal, and the rule keeps a version only if it does better on the held-out set."
-    >
+    <AgentHeader tab="improvement">
       {loaded && <RoundActions open={open} onChange={load} />}
-    </PageHeader>
+    </AgentHeader>
   );
   if (!loaded)
     return (

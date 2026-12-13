@@ -136,7 +136,7 @@ def still_going(run_id: int) -> str:
     """What a wait that ran out of time says."""
     return (
         f"Run {run_id} is still going, and this stopped waiting for it. Follow a "
-        "dispatch on the Queue page and an evaluation on the Scoreboard page."
+        "dispatch on the Claims page and an evaluation on the Performance page."
     )
 
 
@@ -176,7 +176,7 @@ def held_out_measures(context: CopilotContext) -> tuple[dict[str, Any] | None, s
         return None, f"Evaluation {run_id} stopped early: {run['stop_reason']}."
     return (
         measures_of(context, run_id),
-        f"From evaluation {run_id} of the whole held-out set, on the Scoreboard page.",
+        f"From evaluation {run_id} of the whole held-out set, on the Performance page.",
     )
 
 

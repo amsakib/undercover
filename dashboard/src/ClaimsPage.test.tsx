@@ -8,7 +8,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { ClaimRow } from "./api";
-import { QueuePage } from "./QueuePage";
+import { ClaimsPage } from "./ClaimsPage";
 import { mockApi, ROW, RUN } from "./testApi";
 
 afterEach(() => {
@@ -34,7 +34,7 @@ function queue(): ClaimRow[] {
 }
 
 function table() {
-  return within(screen.getByRole("table", { name: "Claims queue" }));
+  return within(screen.getByRole("table", { name: "Claims" }));
 }
 
 function cards() {
@@ -43,7 +43,7 @@ function cards() {
 
 it("lists every claim with its customer, status and decision", async () => {
   mockApi({ "GET /api/claims": queue(), "GET /api/dispatches/latest": null });
-  render(<QueuePage />);
+  render(<ClaimsPage />);
   expect(await screen.findByText("CLM-1001")).toBeDefined();
   expect(table().getAllByRole("row")).toHaveLength(26);
   expect(table().getAllByText("Maya Patel")).toHaveLength(25);
@@ -61,7 +61,7 @@ it("lists every claim with its customer, status and decision", async () => {
 
 it("counts the claims in each status on the cards", async () => {
   mockApi({ "GET /api/claims": queue(), "GET /api/dispatches/latest": null });
-  render(<QueuePage />);
+  render(<ClaimsPage />);
   await screen.findByText("CLM-1001");
   expect(
     cards()
@@ -96,7 +96,7 @@ it("shows a claim's decision and payout", async () => {
     ],
     "GET /api/dispatches/latest": null,
   });
-  render(<QueuePage />);
+  render(<ClaimsPage />);
   const approved = within(await screen.findByRole("row", { name: /CLM-1001/ }));
   expect(approved.getByText("Approved")).toBeDefined();
   expect(approved.getByText("$380.00")).toBeDefined();
@@ -111,7 +111,7 @@ it("refreshes the queue", async () => {
     "GET /api/claims": [ROW],
     "GET /api/dispatches/latest": null,
   });
-  render(<QueuePage />);
+  render(<ClaimsPage />);
   await screen.findByText("CLM-1001");
   await act(() => vi.advanceTimersByTimeAsync(2000));
   expect(fetchMock.mock.calls.length).toBeGreaterThanOrEqual(2);
@@ -119,7 +119,7 @@ it("refreshes the queue", async () => {
 
 it("says when the backend is down", async () => {
   vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
-  render(<QueuePage />);
+  render(<ClaimsPage />);
   expect(
     await screen.findByText("The backend is not responding."),
   ).toBeDefined();
@@ -131,7 +131,7 @@ function runPanel() {
 
 it("shows the current dispatch's claims, cost and time", async () => {
   mockApi({ "GET /api/claims": [ROW], "GET /api/dispatches/latest": RUN });
-  render(<QueuePage />);
+  render(<ClaimsPage />);
   expect(
     await screen.findByRole("heading", { name: "Current dispatch" }),
   ).toBeDefined();
@@ -173,7 +173,7 @@ it("shows the summary of a finished dispatch", async () => {
       },
     },
   });
-  render(<QueuePage />);
+  render(<ClaimsPage />);
   expect(
     await screen.findByRole("heading", { name: "Last dispatch" }),
   ).toBeDefined();
@@ -201,7 +201,7 @@ it("says why a dispatch stopped", async () => {
       stop_reason: "The agent stopped answering",
     },
   });
-  render(<QueuePage />);
+  render(<ClaimsPage />);
   expect(
     await screen.findByText("Why it stopped: The agent stopped answering"),
   ).toBeDefined();
@@ -217,7 +217,7 @@ it("says when a dispatch had no claims", async () => {
       summary: { ...RUN.summary, in_progress: [] },
     },
   });
-  render(<QueuePage />);
+  render(<ClaimsPage />);
   expect(
     await screen.findByText("No claims were waiting or in progress."),
   ).toBeDefined();
@@ -229,7 +229,7 @@ it("says when no dispatch has run yet", async () => {
     "GET /api/claims": [{ ...ROW, status: "needs_handler" }],
     "GET /api/dispatches/latest": null,
   });
-  render(<QueuePage />);
+  render(<ClaimsPage />);
   expect(await screen.findByText("CLM-1001")).toBeDefined();
   expect(runPanel().getByText("No dispatch has run yet.")).toBeDefined();
   expect(table().getByText("Left for a handler")).toBeDefined();
@@ -249,7 +249,7 @@ it("says when the run cannot be read", async () => {
       ),
     ),
   );
-  render(<QueuePage />);
+  render(<ClaimsPage />);
   expect(
     await screen.findByText("The backend is not responding."),
   ).toBeDefined();
@@ -276,7 +276,7 @@ it("starts a dispatch with 3 claim agents by default, up to 25", async () => {
     "GET /api/dispatches/latest": null,
     "POST /api/dispatches/start": { status: "accepted" },
   });
-  render(<QueuePage />);
+  render(<ClaimsPage />);
   const input = await agentsInput();
   expect(input.value).toBe("3");
   expect(input.min).toBe("1");
@@ -302,7 +302,7 @@ it.each([
     "GET /api/dispatches/latest": null,
     "POST /api/dispatches/start": { status: "accepted" },
   });
-  render(<QueuePage />);
+  render(<ClaimsPage />);
   await agentsInput();
   const limit = startForm().getByRole("spinbutton", { name: /Claims to work/ });
   expect((limit as HTMLInputElement).value).toBe("5");
@@ -333,7 +333,7 @@ it.each([
       ? Promise.resolve(new Response(JSON.stringify({ detail }), { status }))
       : (answer?.(input, init) ?? Promise.reject(new Error("no route"))),
   );
-  render(<QueuePage />);
+  render(<ClaimsPage />);
   await agentsInput();
   fireEvent.click(startForm().getByRole("button", { name: "Start dispatch" }));
   expect(await startForm().findByText(detail)).toBeDefined();

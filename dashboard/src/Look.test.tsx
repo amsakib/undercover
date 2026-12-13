@@ -5,11 +5,11 @@ import type { RoundStage, RunStatus, Status, VersionStatus } from "./api";
 import { App } from "./App";
 import * as auth from "./auth";
 import { ClaimPage } from "./ClaimPage";
-import { ConfigurationPage } from "./ConfigurationPage";
+import { VersionsPage } from "./VersionsPage";
 import { EvaluationPage } from "./EvaluationPage";
 import { ImprovementPage } from "./ImprovementPage";
-import { QueuePage } from "./QueuePage";
-import { ScoreboardPage } from "./ScoreboardPage";
+import { ClaimsPage } from "./ClaimsPage";
+import { PerformancePage } from "./PerformancePage";
 import { SettingsPage } from "./SettingsPage";
 import {
   ClaimBadge,
@@ -18,7 +18,15 @@ import {
   RunBadge,
   VersionBadge,
 } from "./StatusBadge";
-import { CLAIM, DANA, mockApi, POLICY, renderAs, ROW } from "./testApi";
+import {
+  CLAIM,
+  DANA,
+  mockApi,
+  POLICY,
+  renderAs,
+  ROW,
+  windowWidth,
+} from "./testApi";
 
 vi.mock("./auth", () => ({
   accessToken: vi.fn(() => Promise.resolve("token")),
@@ -30,6 +38,7 @@ vi.mock("./auth", () => ({
 let changed: ((signedIn: boolean) => void) | undefined;
 
 beforeEach(() => {
+  windowWidth(1440);
   vi.mocked(auth.onSessionChange).mockImplementation((callback) => {
     changed = callback;
     return () => undefined;
@@ -43,12 +52,12 @@ afterEach(() => {
 });
 
 const PAGES: [string, ReactElement][] = [
-  ["Claims queue", <QueuePage key="queue" />],
+  ["Claims", <ClaimsPage key="claims" />],
   ["CLM-1001", <ClaimPage key="claim" claimId="CLM-1001" />],
-  ["Scoreboard", <ScoreboardPage key="scoreboard" />],
+  ["Performance", <PerformancePage key="performance" />],
   ["Evaluation 8", <EvaluationPage key="evaluation" runId={8} />],
-  ["Improvement", <ImprovementPage key="improvement" />],
-  ["Configuration", <ConfigurationPage key="configuration" />],
+  ["Agent", <ImprovementPage key="improvement" />],
+  ["Agent", <VersionsPage key="versions" />],
   ["Settings", <SettingsPage key="settings" />],
 ];
 
@@ -65,12 +74,13 @@ it.each(PAGES)(
 );
 
 it.each([
-  ["#/", "Queue"],
-  ["#/claims/CLM-1001", "Queue"],
-  ["#/scoreboard/8", "Scoreboard"],
-  ["#/improvement", "Improvement"],
-  ["#/configuration", "Configuration"],
-  ["#/settings", "Settings"],
+  ["#/", "Claims"],
+  ["#/claims/CLM-1001", "Claims"],
+  ["#/performance", "Performance"],
+  ["#/performance/8", "Performance"],
+  ["#/agent/improvement", "Agent"],
+  ["#/agent/versions", "Agent"],
+  ["#/settings", undefined],
 ])("the navigation marks %s as %s", async (hash, name) => {
   window.location.hash = hash;
   mockApi({
@@ -85,10 +95,9 @@ it.each([
   act(() => {
     changed?.(true);
   });
-  const nav = await screen.findByRole("navigation");
-  const marked = nav.querySelectorAll('[aria-current="page"]');
-  expect(marked).toHaveLength(1);
-  expect(marked[0].textContent).toBe(name);
+  const nav = await screen.findByRole("navigation", { name: "Pages" });
+  const marked = [...nav.querySelectorAll('[aria-current="page"]')];
+  expect(marked.map((page) => page.textContent)).toEqual(name ? [name] : []);
 });
 
 function badgeOf(element: ReactElement): [string, string] {
@@ -145,8 +154,8 @@ it("right-aligns money in tables, with its unit", async () => {
     "GET /api/claims": [ROW],
     "GET /api/dispatches/latest": null,
   });
-  renderAs(DANA, <QueuePage />);
-  const table = await screen.findByRole("table", { name: "Claims queue" });
+  renderAs(DANA, <ClaimsPage />);
+  const table = await screen.findByRole("table", { name: "Claims" });
   const cells = [...table.querySelectorAll("td")].filter((td) =>
     /[$%]/.test(td.textContent),
   );

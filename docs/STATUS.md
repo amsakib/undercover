@@ -5,6 +5,7 @@ The claims pilot from `docs/SPEC.md` is built, to the plan in `docs/PLAN.md`. Th
 ## A dashboard ready to show (`docs/PLAN_DASHBOARD.md`): in progress
 
 - **Phase 1, done.** The look in `docs/BRAND.md`: outlined panels, a lighter dark mode, five colors that each mean something, a status as a dot and a word, and a tinted tag only for a decision or a verdict. `colors.test.ts` reads the colors from `styles.css` and checks their contrast in light and dark. Each area's styles are in a file of its own. Icons come from Lucide through `icons.tsx`. Dates, model costs and model names are written one way, in `format.ts`.
+- **Phase 2, done.** Three pages in the navigation: Claims, Performance (the Scoreboard before) and Agent, with Improvement and Versions (the Configuration page before) as tabs. Settings is in the menu under the handler's name, with the appearance and Sign out. The header takes the full width and never moves; the Copilot sits below it, opened and closed by its button in the header, and starts closed at 1200 pixels or narrower. The Copilot's instructions and tools name the new pages. Every page fits a phone 390 pixels wide, with wide tables scrolling in their panels (`e2e/layout.spec.ts`).
 
 ## Limiting, stopping and resuming the agent's work (`docs/PLAN_DISPATCH.md`): done
 

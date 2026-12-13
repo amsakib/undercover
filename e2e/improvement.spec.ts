@@ -5,7 +5,7 @@ test("Dana starts a round, and approves its proposal after seeing its diff", asy
   page,
   agent,
 }) => {
-  await signIn(page, DANA, "/#/improvement");
+  await signIn(page, DANA, "/#/agent/improvement");
   await expect(page.getByText(/No rounds yet/)).toBeVisible();
   await page.getByRole("button", { name: "Start a round" }).click();
   const starting = page.getByRole("dialog", { name: "Start a round?" });

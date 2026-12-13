@@ -212,7 +212,7 @@ def test_the_instructions_say_who_its_for_and_the_criteria(
     assert "at least 70% of claims handled straight through" in text
     assert "at least 60% on the whole held-out set" in text
     assert "The approval limit is $1,000.00" in text
-    for page in ("Settings page", "Improvement page", "Configuration page"):
+    for page in ("Claims page", "Settings page", "Agent page"):
         assert page in text
     assert "{" not in text
 

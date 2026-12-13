@@ -5,11 +5,11 @@ import {
   type VersionDetail,
   type VersionRow,
 } from "./api";
+import { AgentHeader } from "./AgentHeader";
 import { DiffView } from "./DiffView";
 import { dateTime, duration, percent } from "./format";
 import { grade } from "./measures";
 import { ModelCost, ModelName } from "./ModelFigures";
-import { PageHeader } from "./PageHeader";
 import { VersionBadge } from "./StatusBadge";
 
 function Scores({ row }: Readonly<{ row: VersionRow }>) {
@@ -77,7 +77,7 @@ function VersionChange({ version }: Readonly<{ version: number }>) {
   );
 }
 
-export function ConfigurationPage() {
+export function VersionsPage() {
   const [configuration, setConfiguration] = useState<Configuration | null>(
     null,
   );
@@ -93,19 +93,14 @@ export function ConfigurationPage() {
       });
   }, []);
 
-  const header = (
-    <PageHeader
-      title="Configuration"
-      purpose="The claim agent's instructions, model and reasoning effort, in versions. A dispatch always uses the current version."
-    />
-  );
+  const header = <AgentHeader tab="versions" />;
   if (failed)
     return (
       <>
         {header}
         <p className="panel error">
-          The configuration didn&apos;t load. Check that the backend is running,
-          then refresh the page.
+          The versions didn&apos;t load. Check that the backend is running, then
+          refresh the page.
         </p>
       </>
     );
@@ -113,7 +108,7 @@ export function ConfigurationPage() {
     return (
       <>
         {header}
-        <p className="panel muted">Loading the configuration.</p>
+        <p className="panel muted">Loading the versions.</p>
       </>
     );
   const current = configuration.versions.find(

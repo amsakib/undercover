@@ -1,12 +1,12 @@
 import { expect } from "@playwright/test";
 import { askedFor, DANA, decide, signIn, test } from "./helpers";
 
-test("an evaluation started on the scoreboard shows its scores there", async ({
+test("an evaluation started on the Performance page shows its scores there", async ({
   page,
   agent,
 }) => {
   await signIn(page, DANA, "/");
-  await page.getByRole("link", { name: "Scoreboard" }).click();
+  await page.getByRole("link", { name: "Performance" }).click();
   const form = page.getByRole("form", { name: "Start an evaluation" });
   await form.getByRole("combobox", { name: "Set" }).selectOption("held_out");
   await form.getByRole("checkbox", { name: /five tiny claims/ }).check();

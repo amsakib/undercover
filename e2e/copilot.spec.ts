@@ -149,24 +149,3 @@ test("an action and a refusal show on their cards", async ({ page, agent }) => {
   const finished = await agent.post(`/api/runs/${String(run_id)}/finish`);
   expect(finished.ok()).toBe(true);
 });
-
-test("the sidebar collapses to a tab, and opens over a narrow page", async ({
-  page,
-}) => {
-  await signIn(page);
-  const beside = await page.getByRole("main").boundingBox();
-  const bar = await copilot(page).boundingBox();
-  expect(beside && bar && beside.x + beside.width <= bar.x).toBe(true);
-
-  await page.setViewportSize({ width: 900, height: 800 });
-  await expect
-    .poll(async () => (await page.getByRole("main").boundingBox())?.width)
-    .toBeGreaterThan(850);
-  await copilot(page)
-    .getByRole("button", { name: "Collapse the Copilot" })
-    .click();
-  await expect(copilot(page)).toHaveCount(0);
-  await page.reload();
-  await page.getByRole("button", { name: "Open the Copilot" }).click();
-  await expect(box(page)).toBeVisible();
-});

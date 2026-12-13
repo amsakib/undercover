@@ -7,7 +7,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { Configuration, VersionDetail, VersionRow } from "./api";
-import { ConfigurationPage } from "./ConfigurationPage";
+import { VersionsPage } from "./VersionsPage";
 import { mockApi } from "./testApi";
 
 afterEach(() => {
@@ -80,12 +80,12 @@ const DETAIL: VersionDetail = {
 
 it("shows the current version and every version with its scores", async () => {
   mockApi({ "GET /api/configuration": CONFIGURATION });
-  render(<ConfigurationPage />);
+  render(<VersionsPage />);
   expect(
     await screen.findByText("Version 2, the current version"),
   ).toBeDefined();
   expect(
-    screen.getByRole("heading", { level: 1, name: "Configuration" }),
+    screen.getByRole("heading", { level: 1, name: "Agent" }),
   ).toBeDefined();
   const rows = within(
     screen.getByRole("table", { name: "Versions" }),
@@ -104,7 +104,7 @@ it("shows what a version changed, with additions and removals marked", async () 
     "GET /api/configuration": CONFIGURATION,
     "GET /api/configuration/versions/2": DETAIL,
   });
-  render(<ConfigurationPage />);
+  render(<VersionsPage />);
   const rows = within(
     await screen.findByRole("table", { name: "Versions" }),
   ).getAllByRole("row");
@@ -130,7 +130,7 @@ it("says version 1 is the agent as it was", async () => {
     "GET /api/configuration": CONFIGURATION,
     "GET /api/configuration/versions/1": { ...V1, before: null, diff: [] },
   });
-  render(<ConfigurationPage />);
+  render(<VersionsPage />);
   const rows = within(
     await screen.findByRole("table", { name: "Versions" }),
   ).getAllByRole("row");
@@ -144,7 +144,7 @@ it("says version 1 is the agent as it was", async () => {
 
 it("says what to do when the configuration doesn't load", async () => {
   mockApi({});
-  render(<ConfigurationPage />);
+  render(<VersionsPage />);
   expect(
     await screen.findByText(/didn't load. Check that the backend/),
   ).toBeDefined();

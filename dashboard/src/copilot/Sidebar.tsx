@@ -64,13 +64,13 @@ function Top({
   listing,
   onNew,
   onList,
-  onCollapse,
+  onClose,
 }: Readonly<{
   busy: boolean;
   listing: boolean;
   onNew: () => void;
   onList: () => void;
-  onCollapse: () => void;
+  onClose: () => void;
 }>) {
   return (
     <header className="copilot-top">
@@ -94,9 +94,9 @@ function Top({
       <button
         type="button"
         className="quiet"
-        aria-label="Collapse the Copilot"
-        title="Collapse the Copilot"
-        onClick={onCollapse}
+        aria-label="Close the Copilot"
+        title="Close the Copilot"
+        onClick={onClose}
       >
         <Icon name="close" />
       </button>
@@ -144,8 +144,8 @@ function newest({ conversation, last, sending }: Chat): string {
 
 export function Sidebar({
   handler,
-  onCollapse,
-}: Readonly<{ handler: Handler; onCollapse: () => void }>) {
+  onClose,
+}: Readonly<{ handler: Handler; onClose: () => void }>) {
   const chat = useConversation(handler.handler_id);
   const [listing, setListing] = useState(false);
   const list = useNewestInView(listing ? "" : newest(chat));
@@ -165,7 +165,7 @@ export function Sidebar({
         onList={() => {
           setListing(!listing);
         }}
-        onCollapse={onCollapse}
+        onClose={onClose}
       />
       <div className="copilot-main" ref={list}>
         {listing ? (
@@ -187,24 +187,7 @@ export function Sidebar({
             return chat.send(message);
           }}
         />
-        <p className="muted">
-          Signed in as <strong>{handler.name}</strong>
-        </p>
       </footer>
     </aside>
-  );
-}
-
-export function CollapsedTab({ onOpen }: Readonly<{ onOpen: () => void }>) {
-  return (
-    <button
-      type="button"
-      className="copilot-tab"
-      aria-label="Open the Copilot"
-      title="Open the Copilot"
-      onClick={onOpen}
-    >
-      <Icon name="copilot" />
-    </button>
   );
 }

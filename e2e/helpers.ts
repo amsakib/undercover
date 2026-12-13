@@ -45,16 +45,21 @@ export async function askedFor(
   return sent[sent.length - 1];
 }
 
+/** The menu under the handler's name. */
+export function menu(page: Page) {
+  return page.getByRole("button", { name: /^Menu for/ });
+}
+
 export async function signIn(page: Page, email = DANA, path = "/") {
   await page.goto(path);
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await expect(menu(page)).toBeVisible();
 }
 
 export function queue(page: Page) {
-  return page.getByRole("table", { name: "Claims queue" });
+  return page.getByRole("table", { name: "Claims", exact: true });
 }
 
 function hospitalBill(amount: number) {

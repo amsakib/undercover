@@ -129,7 +129,7 @@ def test_all_waiting_ends_by_the_turns_18th_minute(dana, monkeypatch, clock):
     assert [s["status"] for s in turn["steps"]] == ["done"] * 3
     for text in texts:
         assert text.startswith(f"Run {run_id} is still going")
-        assert "Queue page" in text
+        assert "Claims page" in text
     assert clock.now - 1000.0 == waiting.ALL_WAITING_ENDS
 
 

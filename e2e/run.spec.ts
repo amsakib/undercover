@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import { askedFor, DANA, decide, signIn, test } from "./helpers";
 
-test("a dispatch started on the queue page shows its claims and summary", async ({
+test("a dispatch started on the Claims page shows its claims and summary", async ({
   page,
   agent,
 }) => {

@@ -69,7 +69,7 @@ function EvaluationRow({ run }: Readonly<{ run: EvaluationRun }>) {
   return (
     <tr>
       <td className="nowrap">
-        <a href={`#/scoreboard/${String(run.run_id)}`}>
+        <a href={`#/performance/${String(run.run_id)}`}>
           Evaluation {run.run_id}
         </a>
       </td>
@@ -94,7 +94,7 @@ function EvaluationRow({ run }: Readonly<{ run: EvaluationRun }>) {
   );
 }
 
-export function ScoreboardPage() {
+export function PerformancePage() {
   const [runs, setRuns] = useState<EvaluationRun[] | null>(null);
   const [error, setError] = useState(false);
 
@@ -120,7 +120,7 @@ export function ScoreboardPage() {
   return (
     <>
       <PageHeader
-        title="Scoreboard"
+        title="Performance"
         purpose="The agent against the handlers: each evaluation works a labelled set and scores the agent's decisions and explanations."
       />
       <section className="panel" aria-label="New evaluation">

@@ -9,7 +9,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import type { Evaluation, EvaluationRun } from "./api";
 import { ClaimPage } from "./ClaimPage";
 import { EvaluationPage } from "./EvaluationPage";
-import { ScoreboardPage } from "./ScoreboardPage";
+import { PerformancePage } from "./PerformancePage";
 import { CLAIM, mockApi, POLICY, RUN } from "./testApi";
 
 afterEach(() => {
@@ -58,7 +58,7 @@ const OLDER: EvaluationRun = {
 
 it("lists the evaluations newest first with every measure", async () => {
   mockApi({ "GET /api/evaluations": [NEWER, OLDER] });
-  render(<ScoreboardPage />);
+  render(<PerformancePage />);
   const table = within(
     await screen.findByRole("table", { name: "Evaluations" }),
   );
@@ -66,7 +66,7 @@ it("lists the evaluations newest first with every measure", async () => {
   expect(rows).toHaveLength(3);
   const newer = within(rows[1]);
   expect(newer.getByText("Evaluation 8").getAttribute("href")).toBe(
-    "#/scoreboard/8",
+    "#/performance/8",
   );
   expect(newer.getByText("Held-out set (tiny)")).toBeDefined();
   expect(newer.getByText("Stopped")).toBeDefined();
@@ -88,7 +88,7 @@ it("lists the evaluations newest first with every measure", async () => {
 
 it("says when no evaluation has run", async () => {
   mockApi({ "GET /api/evaluations": [] });
-  render(<ScoreboardPage />);
+  render(<PerformancePage />);
   expect(await screen.findByText("No evaluation has run yet.")).toBeDefined();
 });
 
@@ -97,7 +97,7 @@ it("starts an evaluation with the set, tiny and N", async () => {
     "GET /api/evaluations": [],
     "POST /api/evaluations/start": { status: "accepted" },
   });
-  render(<ScoreboardPage />);
+  render(<PerformancePage />);
   const form = within(
     screen.getByRole("form", { name: "Start an evaluation" }),
   );
@@ -252,14 +252,14 @@ it("shows no sign-off form on an evaluation's copy", async () => {
   ).toBeDefined();
   expect(
     screen.getByRole("link", { name: "evaluation 8" }).getAttribute("href"),
-  ).toBe("#/scoreboard/8");
+  ).toBe("#/performance/8");
   expect(screen.queryByRole("button", { name: /Sign off/ })).toBeNull();
 });
 
 it("shows the average grade and the judge's cost, or Not graded", async () => {
   const ungraded = { ...OLDER, measures: { ...MEASURES, grade: null } };
   mockApi({ "GET /api/evaluations": [NEWER, ungraded] });
-  render(<ScoreboardPage />);
+  render(<PerformancePage />);
   const table = within(
     await screen.findByRole("table", { name: "Evaluations" }),
   );
