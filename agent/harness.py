@@ -2,8 +2,9 @@
 
 The claim agent's graph is in `graph.py`. Its progress is saved after every
 step, so a claim that is stopped partway carries on from where it got to. There
-are two ways in: `work`, for the dispatcher and the command line, and
-`paused_work` then `resume`, for a claim paused until a handler answers.
+are three ways in: `work`, for the dispatcher and the command line; `paused_work`
+then `resume`, for a claim paused until a handler answers; and `stopped_work` then
+`resume_stopped`, for one a handler stopped and has resumed.
 """
 
 import contextvars
@@ -20,13 +21,14 @@ from langchain_core.runnables import RunnableConfig
 from langgraph.types import Command, StateSnapshot
 
 from agent import api, connections, context_tools, review, tools
-from agent.graph import ClaimGraph, claim_graph, first_input
+from agent.graph import ClaimGraph, Stopped, claim_graph, first_input
 from agent.steps import node_steps
 from agent.tools import ClaimContext
 
 REASON_LIMIT = 200
 PASSED_ON = (ModelRateLimitError, ModelTimeoutError)
 ANSWERED = ("decided", "sent_back")
+TO_TAKE = ("sent_back", "stopped")
 
 # Set when the agent is stopping, so a claim cut off by that isn't a failed attempt
 stopping = threading.Event()
@@ -53,7 +55,7 @@ def current_assignment() -> Assignment:
 
 
 class CannotResume(Exception):
-    """A claim isn't paused, or no handler has answered it yet."""
+    """A claim is neither paused with a handler's answer nor stopped."""
 
 
 @dataclass(frozen=True)
@@ -177,13 +179,17 @@ def attempt(claim_id: str, start: Callable[[], None]) -> str:
     A rate limit or timeout that outlasts the claim graph's retries is raised
     with the claim still in progress, so whoever retries carries it on from its
     last saved step as the same attempt. So is a claim cut off because the agent is
-    stopping, for the next dispatch. A claim that fails with any other error before
+    stopping, for the next dispatch. A claim a handler stopped waits as it is until
+    it's resumed. A claim that fails with any other error before
     its decision goes back in the queue and starts afresh next time. A claim with a
     decision stays in progress until it is paid.
     """
     try:
         start()
         reason = "the agent finished without recording a decision"
+    except Stopped:
+        api.record_stopped(claim_id)
+        return f"{claim_id} stopped by a handler, until it's resumed"
     except Exception as error:
         if stopping.is_set():
             return f"{claim_id} stays in progress, since the agent is stopping"
@@ -250,12 +256,12 @@ def work(
     claim_id: str, assignment: Assignment, llm: BaseChatModel | None = None
 ) -> str:
     """Work one claim to its assignment and report back in one line: a waiting
-    claim starts on a new thread, and one in progress or sent back carries on as
-    the same attempt. A claim the agent is resuming is left alone."""
+    claim starts on a new thread, and one in progress, sent back or stopped carries
+    on as the same attempt. A claim the agent is resuming is left alone."""
     claim = api.claim(claim_id)
     if claim["being_resumed"]:
         return f"{claim_id} is being resumed, so it is left alone"
-    if claim["status"] == "sent_back":
+    if claim["status"] in TO_TAKE:
         try:
             claim = api.take_claim(claim_id, "dispatch")
         except api.Refused as refusal:
@@ -264,6 +270,14 @@ def work(
     if begin is None:
         return f"{claim_id} is {claim['status']}, so there is nothing to work on"
     return attempt(claim_id, lambda: begin(ready(claim, assignment, llm)))
+
+
+def take_to_resume(claim_id: str) -> None:
+    """Take a claim for a resume, or CannotResume when something else has it."""
+    try:
+        api.take_claim(claim_id, "resume")
+    except api.Refused as refusal:
+        raise CannotResume(str(refusal)) from refusal
 
 
 def paused_work(claim_id: str, llm: BaseChatModel | None = None) -> ClaimWork:
@@ -277,10 +291,7 @@ def paused_work(claim_id: str, llm: BaseChatModel | None = None) -> ClaimWork:
     if claim["status"] not in ANSWERED:
         raise CannotResume(f"{claim_id} is {claim['status']}, so it can't be resumed")
     if claim["status"] == "sent_back":
-        try:
-            api.take_claim(claim_id, "resume")
-        except api.Refused as refusal:
-            raise CannotResume(str(refusal)) from refusal
+        take_to_resume(claim_id)
     return found
 
 
@@ -292,6 +303,23 @@ def resume(work: ClaimWork) -> str:
     return attempt(
         claim["claim_id"], lambda: run_graph(work, claim["thread_id"], answer)
     )
+
+
+def stopped_work(claim_id: str, llm: BaseChatModel | None = None) -> ClaimWork:
+    """A claim a handler stopped, taken and ready to carry on outside any run on the
+    current version; or CannotResume, with the reason."""
+    claim = api.claim(claim_id)
+    if claim["status"] != "stopped":
+        raise CannotResume(f"{claim_id} is {claim['status']}, not stopped")
+    found = ready(claim, current_assignment(), llm)
+    take_to_resume(claim_id)
+    return found
+
+
+def resume_stopped(work: ClaimWork) -> str:
+    """Carry a stopped claim on from its last saved step and report back in one
+    line."""
+    return attempt(work.claim["claim_id"], lambda: carry_on(work))
 
 
 def in_progress() -> list[dict[str, Any]]:

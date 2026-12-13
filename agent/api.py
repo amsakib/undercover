@@ -112,6 +112,14 @@ def record_claim_heartbeat(claim_id: str) -> None:
     request("POST", f"/claims/{claim_id}/heartbeat")
 
 
+def stop_asked(claim_id: str) -> bool:
+    return request("GET", f"/claims/{claim_id}/stop")["stop"]
+
+
+def record_stopped(claim_id: str) -> None:
+    request("POST", f"/claims/{claim_id}/stopped")
+
+
 def calculate_payout(claim_id: str, body: dict[str, Any]) -> dict[str, Any]:
     return request("POST", f"/claims/{claim_id}/payout", json=body)
 

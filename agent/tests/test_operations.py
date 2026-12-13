@@ -187,6 +187,13 @@ def a_claim(monkeypatch):
     return {"operation": "resume_claim", "claim_id": "CLM-1004"}
 
 
+def a_stopped_claim(monkeypatch):
+    api.start_claim("CLM-1004", "t")
+    api.request("POST", "/claims/CLM-1004/stop")
+    on_model(monkeypatch, stub)
+    return {"operation": "carry_claim_on", "claim_id": "CLM-1004"}
+
+
 @pytest.mark.parametrize(
     ("going", "working", "telling"),
     [
@@ -198,6 +205,11 @@ def a_claim(monkeypatch):
             (improver_api, "record_heartbeat"),
         ),
         (a_claim, (harness, "resume"), (api, "record_claim_heartbeat")),
+        (
+            a_stopped_claim,
+            (harness, "resume_stopped"),
+            (api, "record_claim_heartbeat"),
+        ),
     ],
 )
 def test_the_app_is_told_that_work_is_going_until_it_ends(

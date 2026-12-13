@@ -1,5 +1,8 @@
 """The claim agent's graph: its state, its nodes and the edges between them.
 
+Before each call to a model it asks the app whether a handler has stopped the claim,
+so a stop never comes between a decision and its payment.
+
 The graph first has the claim checked for hidden instructions, then the model
 decides it with its tools, and an approval up to the limit is paid. A payout
 over the limit, or a payment the Gateway refuses, pauses for a handler's
@@ -45,6 +48,10 @@ class ModelCallLimitExceeded(Exception):
     """A claim agent made more model calls than any claim should need."""
 
 
+class Stopped(Exception):
+    """A handler stopped the claim, so its work ends here until it's resumed."""
+
+
 class ClaimState(TypedDict):
     """What the claim agent's graph keeps for one claim."""
 
@@ -72,6 +79,12 @@ def first_input(claim_id: str, note: HumanMessage | None) -> ClaimState:
     }
 
 
+def stop_if_asked(context: ClaimContext) -> None:
+    """End the claim's work before its next model call if a handler stopped it."""
+    if api.stop_asked(context.claim_id):
+        raise Stopped(context.claim_id)
+
+
 def record_model_call(context: ClaimContext, reply: AIMessage) -> None:
     """Record one model call's tokens and its cost, with its run."""
     api.record_model_call(
@@ -89,7 +102,7 @@ def retryable(error: Exception) -> bool:
     if isinstance(error, ModelError):
         return error.is_retryable and not rate_limited(error)
     return not isinstance(
-        error, (api.Refused, ModelCallLimitExceeded, check.Unreadable)
+        error, (api.Refused, ModelCallLimitExceeded, Stopped, check.Unreadable)
     )
 
 
@@ -125,6 +138,7 @@ def check_claim(state: ClaimState, runtime: Runtime[ClaimContext]) -> dict[str, 
     context = runtime.context
     screening = check.screen(
         tools.claim_text(api.claim(context.claim_id)),
+        lambda: stop_if_asked(context),
         lambda reply: record_model_call(context, reply),
     )
     found = {"check": check.summary(screening)}
@@ -220,6 +234,7 @@ def claim_graph(
 
     def agent(state: ClaimState, runtime: Runtime[ClaimContext]) -> dict[str, Any]:
         """Call the model with the conversation so far, recording its cost."""
+        stop_if_asked(runtime.context)
         if state["model_calls"] >= MAX_MODEL_CALLS:
             raise ModelCallLimitExceeded(f"over {MAX_MODEL_CALLS} model calls")
         reply = model_with_tools.invoke([system, *state["messages"]])

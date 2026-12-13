@@ -265,9 +265,9 @@ def test_the_note_is_in_neither_the_claim_the_model_reads_nor_the_check(
     screened = []
     real = check.screen
 
-    def screen(text, record):
+    def screen(text, *hooks):
         screened.append(text)
-        return real(text, record)
+        return real(text, *hooks)
 
     monkeypatch.setattr(check, "screen", screen)
     api.take_claim("CLM-1001", "dispatch")

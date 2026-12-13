@@ -152,9 +152,9 @@ def test_both_routes_give_the_same_claim_text_that_the_check_screens(
     screened = []
     real_screen = check.screen
 
-    def screen(text, record):
+    def screen(text, *hooks):
         screened.append(text)
-        return real_screen(text, record)
+        return real_screen(text, *hooks)
 
     monkeypatch.setattr(check, "screen", screen)
     work("CLM-1001", stub(call("get_claim"), decision("decline", 0)))

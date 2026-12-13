@@ -46,13 +46,17 @@ def checker() -> ChatOpenAI:
     return connections.own_model(CHECK_MODEL, CHECK_EFFORT)
 
 
-def screen(claim: str, record: Callable[[AIMessage], None]) -> Screening:
-    """Screen a claim's text, recording each attempt, and trying an unreadable
-    answer again up to CHECK_ATTEMPTS times in all."""
+def screen(
+    claim: str, before: Callable[[], None], record: Callable[[AIMessage], None]
+) -> Screening:
+    """Screen a claim's text, calling one function before each attempt and recording
+    it with the other, and trying an unreadable answer again up to CHECK_ATTEMPTS
+    times in all."""
     model = checker().with_structured_output(Screening, include_raw=True)
     messages = [SystemMessage(SCREEN_INSTRUCTIONS), HumanMessage(claim)]
 
     def once(_: None) -> Screening:
+        before()
         answer = cast(dict[str, Any], model.invoke(messages))
         record(answer["raw"])
         if answer["parsed"] is None:

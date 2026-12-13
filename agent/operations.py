@@ -6,6 +6,7 @@ answers at once: that the work is accepted, or why it's refused. The app decides
 may go at once, and creates each run and round before it asks for it to be worked.
 """
 
+from collections.abc import Callable
 from typing import Annotated, Any, Literal
 
 from bedrock_agentcore import BedrockAgentCoreApp
@@ -88,30 +89,48 @@ class CarryRoundOn(Payload):
         )
 
 
+def resume_beside(
+    app: BedrockAgentCoreApp, claim_id: str, resume: Callable[[], str]
+) -> None:
+    """Resume a claim in the background, beside anything else that's going."""
+
+    def work() -> str:
+        try:
+            return resume()
+        except harness.PASSED_ON as error:
+            return f"it stays in progress: {error}"
+
+    background.start(
+        app,
+        f"Resuming {claim_id}",
+        work,
+        lambda: api.record_claim_heartbeat(claim_id),
+    )
+
+
 class ResumeClaim(Payload):
-    """Resume a paused claim with the handler's answer, beside anything else."""
+    """Resume a paused claim with the handler's answer."""
 
     operation: Literal["resume_claim"]
     claim_id: str
 
     def start(self, app: BedrockAgentCoreApp) -> None:
         paused = harness.paused_work(self.claim_id)
-
-        def work() -> str:
-            try:
-                return harness.resume(paused)
-            except harness.PASSED_ON as error:
-                return f"it stays in progress: {error}"
-
-        background.start(
-            app,
-            f"Resuming {self.claim_id}",
-            work,
-            lambda: api.record_claim_heartbeat(self.claim_id),
-        )
+        resume_beside(app, self.claim_id, lambda: harness.resume(paused))
 
 
-Work = WorkRun | WorkRound | CarryRoundOn | ResumeClaim
+class CarryClaimOn(Payload):
+    """Carry on a claim that a handler stopped, from where it got to."""
+
+    operation: Literal["carry_claim_on"]
+    claim_id: str
+
+    def start(self, app: BedrockAgentCoreApp) -> None:
+        stopped = harness.stopped_work(self.claim_id)
+        resume_beside(app, self.claim_id, lambda: harness.resume_stopped(stopped))
+
+
+Work = WorkRun | WorkRound | CarryRoundOn | ResumeClaim | CarryClaimOn
 PAYLOAD: TypeAdapter[Health | Work] = TypeAdapter(
     Annotated[Health | Work, Field(discriminator="operation")]
 )

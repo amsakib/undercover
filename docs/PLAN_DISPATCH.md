@@ -127,16 +127,16 @@ Useful by itself, so it goes first.
 
 All with stub models.
 
-- [ ] A stop asked for during a model call lets that call's tools finish, then makes no further model call
-- [ ] A stop asked for between rate-limit retries: the next retry makes no model call
-- [ ] A stop asked for while `record_decision` runs leaves one decision, paid once, and the claim `decided`
-- [ ] A stopped claim, resumed, has the same thread and attempts, repeats no tool call, and is decided once
-- [ ] The same holds when it's resumed on a new graph over the same checkpointer, as after a restart
-- [ ] A claim stopped before it read a handler's send-back note gets the note when resumed
-- [ ] Stopping a dispatch of 5 at 2 at once, after the first is decided: that one stands, those going become `stopped`, the rest stay `waiting`, and the run ends `stopped`. Resuming decides the others, none twice
-- [ ] Stopping one claim in a dispatch leaves the others going and the run `finished`
-- [ ] Evaluations and rounds behave as before: their tests pass unchanged
-- [ ] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
+- [x] A stop asked for during a model call lets that call's tools finish, then makes no further model call
+- [x] A stop asked for between rate-limit retries: the next retry makes no model call
+- [x] A stop asked for while `record_decision` runs leaves one decision, paid once, and the claim `decided`
+- [x] A stopped claim, resumed, has the same thread and attempts, repeats no tool call, and is decided once
+- [x] The same holds when it's resumed on a new graph over the same checkpointer, as after a restart
+- [x] A claim stopped before it read a handler's send-back note gets the note when resumed
+- [x] Stopping a dispatch of 5 at 2 at once, after the first is decided: that one stands, those going become `stopped`, the rest stay `waiting`, and the run ends `stopped`. Resuming decides the others, none twice
+- [x] Stopping one claim in a dispatch leaves the others going and the run `finished`
+- [x] Evaluations and rounds behave as before: their tests pass unchanged
+- [x] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
 
 ### Phase 4: the dashboard
 
