@@ -112,6 +112,11 @@
   color: var(--amber-text);
 }
 
+.signoff .primary {
+  max-width: 100%;
+  white-space: normal;
+}
+
 .signoff summary {
   width: max-content;
   font-size: var(--small);

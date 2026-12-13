@@ -4,6 +4,7 @@ import { EVAL_SET_LABELS, modelName } from "./format";
 import { MeasureCards } from "./MeasureCards";
 import { measure, OTHER_MEASURES } from "./measures";
 import { PageHeader } from "./PageHeader";
+import { PageState } from "./PageState";
 import "./performance.css";
 import { ScoredClaims } from "./ScoredClaims";
 import { RunBadge } from "./StatusBadge";
@@ -37,12 +38,12 @@ export function EvaluationPage({ runId }: Readonly<{ runId: number }>) {
           purpose="One evaluation's measures, and each claim beside the handler's answer."
         />
         {missing ? (
-          <section className="panel">
-            <p>There is no evaluation {runId}.</p>
+          <PageState kind="problem">
+            There is no evaluation {runId}.{" "}
             <a href="#/performance">Back to performance</a>
-          </section>
+          </PageState>
         ) : (
-          <p className="panel muted">Loading the evaluation.</p>
+          <PageState kind="loading">Loading the evaluation.</PageState>
         )}
       </>
     );

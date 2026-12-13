@@ -185,7 +185,7 @@ Stop `npm run dev` on your laptop first. Supabase's free plan allows 15 connecti
 
 1. **The app.** Open its address and sign in as Dana Whitfield. You see the same claims as before.
 2. **The key.** Open `/api/claims/CLM-1901` on the app's address in your browser. It's refused: "Please sign in or send a valid X-API-Key".
-3. **The agent.** On the Scoreboard, tick **Only its five tiny claims** and start an evaluation. It makes about 35 model requests. The page should show your free model and a **Model cost** of $0.0000. A dispatch works your real queue: 5 claims unless you change **Claims to work**, or every waiting claim with the box cleared.
+3. **The agent.** On the Performance page, choose **New evaluation**, tick **Only its five tiny claims** and start it. It makes about 35 model requests. The page should show your free model and a **Cost per claim** of $0.00. A dispatch works your real queue: 5 claims unless you change **Claims to work**, or every waiting claim with the box cleared.
 4. **The Copilot.** In the sidebar, ask "What needs me?", then "Why does CLM-... need me?" about a claim it names. If a payout is waiting, ask it to sign off on that claim and confirm on the card. That really records the payment in your database.
 5. **Saved conversations.** On the Copilot's **Deploys** page, choose **Manual Deploy**, then **Restart service**. Wait for the Step 5 script to say ready, reload the dashboard, and carry on from **Earlier conversations**.
 

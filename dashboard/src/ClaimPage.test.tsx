@@ -128,7 +128,7 @@ it("shows an approved claim that is not paid yet", async () => {
 it("says when there is no such claim", async () => {
   mockApi({});
   render(<ClaimPage claimId="CLM-0000" />);
-  expect(await screen.findByText("There is no claim CLM-0000.")).toBeDefined();
+  expect(await screen.findByText(/^Claim CLM-0000 didn't load/)).toBeDefined();
 });
 
 function step(

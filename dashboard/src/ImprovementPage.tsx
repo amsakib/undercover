@@ -9,6 +9,7 @@ import {
 import { AgentHeader } from "./AgentHeader";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { useHandler } from "./handler";
+import { PageState } from "./PageState";
 import { Icon } from "./icons";
 import { RecipeVersions } from "./RecipeVersions";
 import { RoundList } from "./RoundList";
@@ -152,12 +153,12 @@ export function ImprovementPage() {
       <>
         {header}
         {failed ? (
-          <p className="panel error">
+          <PageState kind="problem">
             The rounds didn&apos;t load. Check that the backend is running, then
             refresh the page.
-          </p>
+          </PageState>
         ) : (
-          <p className="panel muted">Loading the rounds.</p>
+          <PageState kind="loading">Loading the rounds.</PageState>
         )}
       </>
     );
@@ -166,10 +167,10 @@ export function ImprovementPage() {
     <>
       {header}
       {failed && (
-        <p className="panel error" role="status">
+        <PageState kind="problem">
           The page couldn&apos;t refresh. It shows what it last loaded and tries
           again every few seconds.
-        </p>
+        </PageState>
       )}
       {open ? (
         <RoundPanel round={open} onChange={load} />

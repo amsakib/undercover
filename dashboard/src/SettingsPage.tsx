@@ -8,6 +8,7 @@ import {
 import { ConfirmDialog } from "./ConfirmDialog";
 import { dateTime, money } from "./format";
 import { useHandler } from "./handler";
+import { PageState } from "./PageState";
 import { ModelName } from "./ModelFigures";
 import { PageHeader } from "./PageHeader";
 import "./settings.css";
@@ -315,13 +316,13 @@ export function SettingsPage() {
         purpose="The platform's settings, which every part of UnderCover reads, and the models the claim agent may use."
       />
       {failed && (
-        <p className="panel error">
+        <PageState kind="problem">
           The settings didn&apos;t load. Check that the backend is running, then
           refresh the page.
-        </p>
+        </PageState>
       )}
       {!failed && !record && (
-        <p className="panel muted">Loading the settings.</p>
+        <PageState kind="loading">Loading the settings.</PageState>
       )}
       {record && (
         <>

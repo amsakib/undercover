@@ -4,6 +4,7 @@ import { onSessionChange, signOut } from "./auth";
 import { rememberSidebar, sidebarIsOpen } from "./copilot/remembered";
 import { Sidebar } from "./copilot/Sidebar";
 import { HandlerContext } from "./handler";
+import { PageState } from "./PageState";
 import { Header } from "./Header";
 import { SettingsPage } from "./SettingsPage";
 import { SignInPage } from "./SignInPage";
@@ -83,7 +84,7 @@ export function App() {
     setOpen(chosen);
   };
   if (session.state === "checking")
-    return <p className="panel signin">Checking who is signed in.</p>;
+    return <PageState kind="loading">Checking who is signed in.</PageState>;
   if (session.state === "signed_out")
     return <SignInPage notice={session.notice} />;
   const { handler } = session;

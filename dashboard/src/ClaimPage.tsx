@@ -14,6 +14,7 @@ import { ClaimPanel, PolicyPanel } from "./ClaimDetails";
 import { DecisionPanel } from "./DecisionPanel";
 import { date, money } from "./format";
 import { PageHeader } from "./PageHeader";
+import { PageState } from "./PageState";
 import { SentBack } from "./SentBack";
 import { Sources } from "./Sources";
 import { ClaimBadge } from "./StatusBadge";
@@ -131,9 +132,11 @@ export function ClaimPage({ claimId }: Readonly<{ claimId: string }>) {
           title={claimId}
           purpose="The claim, its decision and the agent's work on it."
         />
-        <p className="panel muted">
-          {missing ? `There is no claim ${claimId}.` : `Loading ${claimId}.`}
-        </p>
+        <PageState kind={missing ? "problem" : "loading"}>
+          {missing
+            ? `Claim ${claimId} didn't load. Check its id, and that the backend is running.`
+            : `Loading ${claimId}.`}
+        </PageState>
       </>
     );
 

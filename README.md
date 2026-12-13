@@ -11,7 +11,7 @@ UnderCover Travel Insurance is a fictional insurer. Its claims handlers used to 
 - **Keeps humans in control.** Payouts over the approval limit ($1,000 by default) wait for a senior handler, who can sign off or send the claim back with a note.
 - **Survives restarts.** Agent progress is checkpointed in Postgres, a waiting approval can be resumed later, and nothing is decided or paid twice.
 - **Defends against prompt injection.** A second model reads each claim for hidden instructions before the claim agent sees it.
-- **Measures itself.** Evaluations run against two labelled claim sets, a judge model grades the explanations, and a scoreboard compares versions.
+- **Measures itself.** Evaluations run against two labelled claim sets, a judge model grades the explanations, and the Performance page compares evaluations.
 - **Improves with approval.** An improver agent proposes changes to the claim agent's configuration. A handler approves each one, and code keeps it or rolls it back based on a held-out set.
 - **Has a Copilot.** A chat sidebar on every page looks things up, starts work and signs off payouts as the signed-in handler, only after they confirm.
 

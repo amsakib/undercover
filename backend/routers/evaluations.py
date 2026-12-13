@@ -1,4 +1,4 @@
-"""Evaluations started on the Scoreboard, and every evaluation's scores."""
+"""Evaluations started on the Performance page, and every evaluation's scores."""
 
 from typing import Any
 

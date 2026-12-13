@@ -1,6 +1,37 @@
 import { useState, type SyntheticEvent } from "react";
 import { signIn } from "./auth";
+import { Icon, type IconName } from "./icons";
 import "./signin.css";
+
+const PROMISES: [IconName, string][] = [
+  ["agent", "Decides routine claims"],
+  ["waiting", "Waits for a person's sign-off"],
+  ["approve", "Improves with approval"],
+];
+
+/** What UnderCover is, for someone who sees it for the first time. */
+function Pitch() {
+  return (
+    <section className="signin-pitch" aria-label="About UnderCover">
+      <p className="brand">
+        UnderCover <span className="tagline">Claims</span>
+      </p>
+      <div>
+        <h2>
+          AI agents decide travel claims. People stay in charge of the money.
+        </h2>
+        <ul>
+          {PROMISES.map(([icon, promise]) => (
+            <li key={promise}>
+              <Icon name={icon} size={20} />
+              {promise}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
 
 export function SignInPage({ notice }: Readonly<{ notice: string }>) {
   const [email, setEmail] = useState("");
@@ -25,10 +56,8 @@ export function SignInPage({ notice }: Readonly<{ notice: string }>) {
 
   return (
     <main className="signin">
-      <form className="panel signin-form" onSubmit={submit}>
-        <p className="brand">
-          UnderCover <span className="tagline">Claims</span>
-        </p>
+      <Pitch />
+      <form className="signin-form" onSubmit={submit}>
         <h1>Sign in</h1>
         <p className="muted">
           Sign in with your UnderCover email and password.

@@ -9,6 +9,7 @@ import {
 import { EVAL_SET_LABELS } from "./format";
 import { ModelName } from "./ModelFigures";
 import { PageHeader } from "./PageHeader";
+import { PageState } from "./PageState";
 import { StartDialog } from "./StartDialog";
 import { RunBadge } from "./StatusBadge";
 import { MeasureCards } from "./MeasureCards";
@@ -179,20 +180,28 @@ export function PerformancePage() {
       >
         <StartEvaluation onStarted={load} />
       </PageHeader>
+      {error && (
+        <PageState kind="problem">
+          The backend is not responding. Check that it is running. The page
+          tries again every few seconds.
+        </PageState>
+      )}
+      {!runs && !error && (
+        <PageState kind="loading">Loading the evaluations.</PageState>
+      )}
       {runs && <Latest runs={runs} />}
-      <section className="panel" aria-label="Evaluations">
-        <h2>Evaluations</h2>
-        {!runs &&
-          (error ? (
-            <p className="error">The backend is not responding.</p>
-          ) : (
-            <p className="muted">Loading the evaluations.</p>
-          ))}
-        {runs?.length === 0 && (
-          <p className="muted">No evaluation has run yet.</p>
-        )}
-        {runs && runs.length > 0 && <Evaluations runs={runs} />}
-      </section>
+      {runs && (
+        <section className="panel" aria-label="Evaluations">
+          <h2>Evaluations</h2>
+          {runs.length === 0 && (
+            <p className="muted">
+              No evaluation has run yet. Start one to see how the agent does
+              against the handlers.
+            </p>
+          )}
+          {runs.length > 0 && <Evaluations runs={runs} />}
+        </section>
+      )}
     </>
   );
 }

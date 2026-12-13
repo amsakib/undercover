@@ -6,8 +6,9 @@ import {
   type VersionRow,
 } from "./api";
 import { AgentHeader } from "./AgentHeader";
+import { PageState } from "./PageState";
 import { DiffView } from "./DiffView";
-import { dateTime, duration, percent } from "./format";
+import { day, duration, percent } from "./format";
 import { Instructions } from "./Instructions";
 import { grade } from "./measures";
 import { ModelCost, ModelName } from "./ModelFigures";
@@ -114,9 +115,7 @@ function VersionTable({
             <td>
               {row.approved_by_name ?? row.proposed_by}
               {row.approved_at && (
-                <div className="muted small nowrap">
-                  {dateTime(row.approved_at)}
-                </div>
+                <div className="muted small nowrap">{day(row.approved_at)}</div>
               )}
             </td>
             <td className="num">
@@ -172,17 +171,17 @@ export function VersionsPage() {
     return (
       <>
         {header}
-        <p className="panel error">
+        <PageState kind="problem">
           The versions didn&apos;t load. Check that the backend is running, then
           refresh the page.
-        </p>
+        </PageState>
       </>
     );
   if (!configuration)
     return (
       <>
         {header}
-        <p className="panel muted">Loading the versions.</p>
+        <PageState kind="loading">Loading the versions.</PageState>
       </>
     );
   const current = configuration.versions.find(

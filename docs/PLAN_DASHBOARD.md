@@ -214,7 +214,7 @@ Recruiters may open the live link on a phone, so every page fits a screen 390 pi
 | `roundSteps.ts`, `Instructions.tsx` (new) | Which of the four steps a round is in; an agent's instructions as formatted text |
 | `AgentHeader.tsx` (new), `ImprovementPage.tsx`, `VersionsPage.tsx` | The title and tabs, and what each tab holds. `VersionsPage.tsx` is renamed from `ConfigurationPage.tsx` |
 | `RoundPanel.tsx`, `RoundList.tsx`, `VersionChart.tsx` | Four steps; one line a round; two charts |
-| `SignInPage.tsx` | The split page |
+| `SignInPage.tsx`, `PageState.tsx` (new) | The split page; loading, or why a page can't show |
 | `backend/tables.py`, `usage_records.py` (new), `routers/usage.py`, `run_records.py`, `claim_records.py` | `work_started`, its routes, and `working_since` on a run's claims |
 | `agent/api.py`, `harness.py` | Saying that work has started |
 | `agent/copilot/instructions.md`, `tools.py` | The pages' new names |
@@ -287,14 +287,14 @@ Each phase leaves the dashboard working and consistent, so the work can stop aft
 
 ### Phase 6: signing in, the documents and a last look
 
-- [ ] The sign-in page has the form on one side. The other says "AI agents decide travel claims. People stay in charge of the money.", with three lines: decides routine claims, waits for a person's sign-off, improves with approval
-- [ ] Empty, loading and error states on every page follow the new look
-- [ ] `docs/SPEC.md` (the page names, the tabs, Sources and the measures' places), `docs/CODE_STANDARDS.md` (the module list), `docs/TECH_STACK.md`, `docs/STATUS.md` and the docs that send readers to a renamed page are up to date. Earlier plans stay as they were
-- [ ] Every page is checked in light and dark, with the Copilot open and closed, at 1440 by 900 and 1280 by 800, through the Playwright MCP server on the end-to-end stand-ins
-- [ ] At 390 pixels wide, no page scrolls sideways
-- [ ] `npm run check` passes
+- [x] The sign-in page has the form on one side. The other says "AI agents decide travel claims. People stay in charge of the money.", with three lines: decides routine claims, waits for a person's sign-off, improves with approval
+- [x] Empty, loading and error states on every page follow the new look
+- [x] `docs/SPEC.md` (the page names, the tabs, Sources and the measures' places), `docs/CODE_STANDARDS.md` (the module list), `docs/TECH_STACK.md`, `docs/STATUS.md` and the docs that send readers to a renamed page are up to date. Earlier plans stay as they were
+- [x] Every page is checked in light and dark, with the Copilot open and closed, at 1440 by 900 and 1280 by 800, through the Playwright MCP server on the end-to-end stand-ins. Done with Playwright scripts in place of the MCP server
+- [x] At 390 pixels wide, no page scrolls sideways
+- [x] `npm run check` passes
 - [ ] **Live, on the free model in `.env`, with no reseed.** You sign in by hand. One dispatch of at most 5 claims: the time counts up on claims in progress, and one claim's timeline fills in while it's worked
-- [ ] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
+- [x] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
 
 One commit at the end of each phase. Nothing is pushed or deployed.
 

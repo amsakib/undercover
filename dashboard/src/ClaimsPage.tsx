@@ -6,6 +6,7 @@ import { CLAIM_TABS, tabOf, type ClaimTab } from "./claimTabs";
 import { DispatchStrip } from "./DispatchStrip";
 import { HeldPayouts } from "./HeldPayouts";
 import { PageHeader } from "./PageHeader";
+import { PageState } from "./PageState";
 import { StartDispatch } from "./StartDispatch";
 
 function Tabs({
@@ -116,15 +117,15 @@ export function ClaimsPage() {
       >
         <StartDispatch onStarted={load} />
       </PageHeader>
-      {!loaded && failed && (
-        <section className="panel error">
-          <p>The backend is not responding.</p>
-          <p>
-            Check that it is running. The page tries again every few seconds.
-          </p>
-        </section>
+      {failed && (
+        <PageState kind="problem">
+          The backend is not responding. Check that it is running. The page
+          tries again every few seconds.
+        </PageState>
       )}
-      {!loaded && !failed && <p className="panel muted">Loading the claims.</p>}
+      {!loaded && !failed && (
+        <PageState kind="loading">Loading the claims.</PageState>
+      )}
       {loaded && (
         <>
           <HeldPayouts claims={loaded.claims} />

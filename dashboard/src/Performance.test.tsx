@@ -83,7 +83,7 @@ it("lists the evaluations newest first with their measures", async () => {
 it("says when no evaluation has run", async () => {
   mockApi({ "GET /api/evaluations": [] });
   render(<PerformancePage />);
-  expect(await screen.findByText("No evaluation has run yet.")).toBeDefined();
+  expect(await screen.findByText(/^No evaluation has run yet/)).toBeDefined();
 });
 
 it("starts an evaluation with the set, tiny and N", async () => {

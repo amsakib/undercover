@@ -266,7 +266,7 @@ it.each([
   vi.stubGlobal("fetch", vi.fn(answer));
   render(<ClaimsPage />);
   expect(
-    await screen.findByText("The backend is not responding."),
+    await screen.findByText(/^The backend is not responding/),
   ).toBeDefined();
 });
 
