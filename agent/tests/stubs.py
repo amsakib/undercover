@@ -1,12 +1,15 @@
 """Scripted models and helpers for the agent's tests. No test calls a model."""
 
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from itertools import repeat
 from typing import Any
 
+from botocore.exceptions import ClientError
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, HumanMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
+from langgraph.store.base import BaseStore, PutOp, SearchItem, SearchOp
 from sqlalchemy import delete
 
 from agent import api, check, connections, harness, tools
@@ -17,6 +20,7 @@ from backend.tests import records
 
 USAGE = {"input_tokens": 1000, "output_tokens": 50, "total_tokens": 1050}
 COST = 0.002
+DOWN = ClientError({"Error": {"Code": "ServiceUnavailable", "Message": "down"}}, "Op")
 
 
 class StubModel(BaseChatModel):
@@ -47,6 +51,46 @@ class StubModel(BaseChatModel):
             }
         )
         return ChatResult(generations=[ChatGeneration(message=message)])
+
+
+class StandInStore(BaseStore):
+    """AgentCore Memory as the graph sees it: it keeps the events put, and
+    answers every search with the memories it was given, each with its
+    namespaces."""
+
+    def __init__(self, memories=(), down=False):
+        self.events = []
+        self.searches = []
+        self.memories = list(memories)
+        self.down = down
+
+    def batch(self, ops):
+        if self.down:
+            raise DOWN
+        results = []
+        for op in ops:
+            if isinstance(op, PutOp):
+                self.events.append((op.namespace, (op.value or {})["message"]))
+                results.append(None)
+            elif isinstance(op, SearchOp):
+                self.searches.append((op.namespace_prefix, op.query, op.limit))
+                results.append([self.item(op, m) for m in self.memories])
+        return results
+
+    async def abatch(self, ops):
+        return self.batch(ops)
+
+    @staticmethod
+    def item(op, memory):
+        text, namespace = memory
+        now = datetime.now(UTC)
+        return SearchItem(
+            namespace=op.namespace_prefix,
+            key=text,
+            value={"content": text, "namespaces": [namespace]},
+            created_at=now,
+            updated_at=now,
+        )
 
 
 def stub(*replies):

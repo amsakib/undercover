@@ -55,6 +55,10 @@ def evaluations(sign_in: SecretStr) -> list[dict[str, Any]]:
     return request(sign_in, "GET", "/evaluations")
 
 
+def run(sign_in: SecretStr, run_id: int) -> dict[str, Any]:
+    return request(sign_in, "GET", f"/runs/{run_id}")
+
+
 def settings(sign_in: SecretStr) -> dict[str, Any]:
     return request(sign_in, "GET", "/settings")["settings"]
 

@@ -2,15 +2,18 @@
 does it: a handler sends a message, and reads how the turn ended."""
 
 import time
+from collections.abc import Callable
 from typing import Any
 
 from starlette.testclient import TestClient
 
 from agent import connections
-from agent.copilot import entrypoint
+from agent.copilot import entrypoint, waiting
 from agent.tests.stubs import StubModel, stub
 from backend import agent_transport
+from backend.db import engine
 from backend.main import app
+from backend.run_records import stop_run
 from backend.tests.copilot import answer, ask, turns_of
 from backend.tests.records import decide
 from backend.tests.tokens import AGENT_KEY, agent_headers, headers
@@ -98,3 +101,31 @@ def held(claim_id: str = "CLM-1008", payout: float = 2240.0) -> dict[str, Any]:
 def tool_answers(messages: list[Any]) -> list[str]:
     """The text of each tool answer the model was shown."""
     return [m.text for m in messages if m.type == "tool"]
+
+
+class Clock:
+    """The clock that waiting goes by, moved on by each sleep, with what happens at a
+    given sleep."""
+
+    def __init__(self, monkeypatch: Any) -> None:
+        self.now = 1000.0
+        self.sleeps: list[float] = []
+        self.then: dict[int, Callable[[], object]] = {}
+        monkeypatch.setattr(waiting, "clock", lambda: self.now)
+        monkeypatch.setattr(waiting, "sleep", self.sleep)
+
+    def sleep(self, seconds: float) -> None:
+        self.now += seconds
+        self.sleeps.append(seconds)
+        self.then.pop(len(self.sleeps), lambda: None)()
+
+
+def finish(agents: TestClient, run_id: int) -> None:
+    """End a run as the agent does."""
+    agents.post(f"/api/runs/{run_id}/finish")
+
+
+def stop(run_id: int, reason: str) -> None:
+    """Stop a run partway."""
+    with engine().begin() as conn:
+        stop_run(conn, run_id, reason)

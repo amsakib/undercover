@@ -3,16 +3,14 @@ saved after a decision, what is never saved, and a search kept to the claim's
 customer."""
 
 import logging
-from datetime import UTC, datetime
 
 import pytest
-from botocore.exceptions import ClientError
 from langchain_core.messages import AIMessage, HumanMessage
-from langgraph.store.base import BaseStore, PutOp, SearchItem, SearchOp
 from langgraph_checkpoint_aws import AgentCoreMemoryStore
 
 from agent import connections, harness, tools
 from agent.tests.stubs import (
+    StandInStore,
     approval,
     assignment,
     call,
@@ -27,48 +25,6 @@ from agent.tests.stubs import (
     work,
 )
 from backend.tests.records import new_evaluation
-
-DOWN = ClientError({"Error": {"Code": "ServiceUnavailable", "Message": "down"}}, "Op")
-
-
-class StandInStore(BaseStore):
-    """AgentCore Memory as the graph sees it: it keeps the events put, and
-    answers every search with the memories it was given, each with its
-    namespaces."""
-
-    def __init__(self, memories=(), down=False):
-        self.events = []
-        self.searches = []
-        self.memories = list(memories)
-        self.down = down
-
-    def batch(self, ops):
-        if self.down:
-            raise DOWN
-        results = []
-        for op in ops:
-            if isinstance(op, PutOp):
-                self.events.append((op.namespace, (op.value or {})["message"]))
-                results.append(None)
-            elif isinstance(op, SearchOp):
-                self.searches.append((op.namespace_prefix, op.query, op.limit))
-                results.append([self.item(op, m) for m in self.memories])
-        return results
-
-    async def abatch(self, ops):
-        return self.batch(ops)
-
-    @staticmethod
-    def item(op, memory):
-        text, namespace = memory
-        now = datetime.now(UTC)
-        return SearchItem(
-            namespace=op.namespace_prefix,
-            key=text,
-            value={"content": text, "namespaces": [namespace]},
-            created_at=now,
-            updated_at=now,
-        )
 
 
 @pytest.fixture

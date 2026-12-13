@@ -19,7 +19,7 @@ from pydantic import SecretStr
 
 from agent import connections
 from agent.context_tools import chosen_route
-from agent.copilot import api
+from agent.copilot import api, waiting
 from agent.copilot.cards import TurnOver
 from agent.copilot.graph import (
     MAX_MODEL_CALLS,
@@ -27,6 +27,7 @@ from agent.copilot.graph import (
     copilot_graph,
     waiting_sign_offs,
 )
+from agent.copilot.memory import COPILOT_MEMORY
 from agent.copilot.tools import CopilotContext
 from agent.graph import ModelCallLimitExceeded
 
@@ -80,10 +81,13 @@ def prepare(sign_in: SecretStr, conversation_id: str, turn_id: int) -> Turn:
         route=chosen_route(),
         sign_in=sign_in,
         handler=api.signed_in(sign_in),
+        conversation_id=conversation_id,
         turn_id=turn_id,
+        started=waiting.clock(),
     )
     llm = connections.own_model(COPILOT_MODEL, COPILOT_EFFORT)
-    graph = copilot_graph(llm, instructions_for(context))
+    store = connections.memory_store(COPILOT_MEMORY)
+    graph = copilot_graph(llm, instructions_for(context), store)
     return Turn(context, graph, {"configurable": {"thread_id": conversation_id}})
 
 
@@ -165,7 +169,12 @@ def work(turn: Turn, message: str) -> str:
     def inputs(saved: StateSnapshot) -> dict[str, Any]:
         earlier = left_unanswered(saved.values.get("messages", []))
         messages = [*earlier, HumanMessage(message)]
-        return {"messages": messages, "model_calls": 0, "cost": 0.0}
+        return {
+            "messages": messages,
+            "model_calls": 0,
+            "cost": 0.0,
+            "recalled": "",
+        }
 
     return run(turn, inputs)
 

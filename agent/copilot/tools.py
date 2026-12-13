@@ -1,8 +1,9 @@
 """The Copilot's own tools, each acting as the handler it's working for.
 
-The lookups read what the dashboard shows. The actions do what its buttons do, when
-the handler asks for it. A sign-off pays, so its tool only checks it and prepares the
-card for the handler to confirm; the graph signs off once they have.
+The lookups read what the dashboard shows, or wait for the agent's work to end. The
+actions do what its buttons do, when the handler asks for it. A sign-off pays, so its
+tool only checks it and prepares the card for the handler to confirm; the graph signs
+off once they have.
 """
 
 import json
@@ -14,7 +15,7 @@ from pydantic import SecretStr
 
 from agent.api import Refused
 from agent.context_tools import CONTEXT_TOOLS, ToolContext
-from agent.copilot import api
+from agent.copilot import api, criteria, waiting
 from agent.copilot.needs import needs_a_handler
 
 STEP_TEXT_LIMIT = 400
@@ -37,11 +38,14 @@ Kind = Literal["claims", "customers", "work", "context", "memory", "action"]
 @dataclass
 class CopilotContext(ToolContext):
     """The handler the Copilot is working for, their sign-in, which is never saved or
-    shown, and the turn."""
+    shown, and the conversation's turn, with when it started on the clock that
+    waiting goes by."""
 
     sign_in: SecretStr = field(repr=False)
     handler: dict[str, Any]
+    conversation_id: str
     turn_id: int
+    started: float
 
 
 def pick(record: dict[str, Any], *names: str) -> dict[str, Any]:
@@ -120,6 +124,68 @@ def list_evaluations(runtime: ToolRuntime[CopilotContext]) -> str:
     found = api.evaluations(runtime.context.sign_in)
     fields = (*RUN_FIELDS, "eval_set", "tiny", "measures")
     return as_text([pick(run, *fields) for run in found])
+
+
+def measures_of(context: CopilotContext, run_id: int) -> dict[str, Any]:
+    """An evaluation's measures, read from the list, which has no handler's decision."""
+    found = api.evaluations(context.sign_in)
+    return next(run["measures"] for run in found if run["run_id"] == run_id)
+
+
+def still_going(run_id: int) -> str:
+    """What a wait that ran out of time says."""
+    return (
+        f"Run {run_id} is still going, and this stopped waiting for it. Follow a "
+        "dispatch on the Queue page and an evaluation on the Scoreboard page."
+    )
+
+
+@tool
+def wait_for_run(run_id: int, runtime: ToolRuntime[CopilotContext]) -> str:
+    """Wait for a dispatch or an evaluation to end, by the run_id it was started with,
+    and get how it went: after a dispatch, its summary and what needs a handler, and
+    after an evaluation, its measures. Call it once. It may take 15 minutes."""
+    context = runtime.context
+    kind = api.run(context.sign_in, run_id)["kind"]
+    run = waiting.ended_run(context.sign_in, run_id, context.started)
+    if run is None:
+        return still_going(run_id)
+    went = pick(run, *RUN_FIELDS)
+    if kind == "evaluation":
+        return as_text(went | {"measures": measures_of(context, run_id)})
+    needs = needs_a_handler(api.claims(context.sign_in))
+    return as_text(went | {"summary": run["summary"], "needs_a_handler": needs})
+
+
+def held_out_measures(context: CopilotContext) -> tuple[dict[str, Any] | None, str]:
+    """Evaluate the whole held-out set, and return its measures with what became of the
+    evaluation, or no measures when it was refused, stopped or is still going."""
+    concurrency = agents_at_once(context, None)
+    asked = {"concurrency": concurrency, "eval_set": "held_out", "tiny": False}
+    try:
+        run_id = api.start_evaluation(context.sign_in, asked)["run_id"]
+    except Refused as refusal:
+        return None, f"The evaluation wasn't started: {refusal.reason}."
+    run = waiting.ended_run(context.sign_in, run_id, context.started)
+    if run is None:
+        return None, still_going(run_id)
+    if run["status"] != "finished":
+        return None, f"Evaluation {run_id} stopped early: {run['stop_reason']}."
+    return (
+        measures_of(context, run_id),
+        f"From evaluation {run_id} of the whole held-out set, on the Scoreboard page.",
+    )
+
+
+@tool
+def check_success_criteria(runtime: ToolRuntime[CopilotContext]) -> str:
+    """Check the three success criteria we agreed. This starts an evaluation of the
+    whole held-out set itself, waits for it, which may take 15 minutes, and returns the
+    finished table, to give the handler as it is."""
+    context = runtime.context
+    measures, evaluation = held_out_measures(context)
+    targets = api.success_criteria(context.sign_in)
+    return criteria.report(targets, measures, evaluation)
 
 
 @tool
@@ -223,11 +289,19 @@ def sign_off(context: CopilotContext, asked: dict[str, Any]) -> str:
 TOOLS_BY_KIND: dict[Kind, list[Any]] = {
     "claims": [get_queue, get_claim, get_claim_steps],
     "customers": [find_customers, get_customer, get_policy],
-    "work": [get_latest_dispatch, list_evaluations, get_settings],
+    "work": [
+        get_latest_dispatch,
+        list_evaluations,
+        get_settings,
+        wait_for_run,
+        check_success_criteria,
+    ],
     "context": CONTEXT_TOOLS,
     "action": [start_dispatch, start_evaluation, send_back_claim, sign_off_claim],
 }
 COPILOT_TOOLS = [tool for tools in TOOLS_BY_KIND.values() for tool in tools]
+RECALL = "recall"
 KINDS: dict[str, Kind] = {
-    tool.name: kind for kind, tools in TOOLS_BY_KIND.items() for tool in tools
+    RECALL: "memory",
+    **{tool.name: kind for kind, tools in TOOLS_BY_KIND.items() for tool in tools},
 }

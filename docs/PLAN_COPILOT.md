@@ -244,19 +244,19 @@ Success criteria:
 
 Success criteria:
 
-- [ ] Test: `wait_for_run` waits on the run it's given, not the latest, with no model call meanwhile, and carries on through a failed check
-- [ ] Test: what needs a handler after a dispatch is the held payouts with their amounts, the claims referred or left for a handler, and the claims sent back and not yet worked
-- [ ] Test: after 15 minutes it stops and says the work is still going and where to follow it. A second wait ends by the turn's 18th minute
-- [ ] Test: the success criteria come from that evaluation's measures, Settings and the app's count. With none paid over the limit, the third is met and says why
-- [ ] Test: with an evaluation that fails, stops partway, is still going or is refused, the first two have no figures and the reason, and the third is still reported
-- [ ] Test: the evaluation it starts is the whole held-out set, with the claim agents in Settings
-- [ ] Test: a criterion exactly on its target is met
-- [ ] Test: each turn first looks up that handler's preferences and facts with their message. What it finds shows as a card and reaches the model
-- [ ] Test: after a turn, exactly the handler's message and the answer are saved, under the handler's id and the conversation's. A turn that pauses saves once, after the answer. A failed turn saves nothing
-- [ ] Test: the namespaces come from the app's answer to who is signed in, whatever name is in the message, and one handler's search never reaches another's
-- [ ] Test: with no memory setting there is no card and no save. With a Memory that can't be reached, the turn still finishes and the card says the lookup failed
-- [ ] `npm run check` passes with `.env` moved out of the way
-- [ ] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
+- [x] Test: `wait_for_run` waits on the run it's given, not the latest, with no model call meanwhile, and carries on through a failed check
+- [x] Test: what needs a handler after a dispatch is the held payouts with their amounts, the claims referred or left for a handler, and the claims sent back and not yet worked
+- [x] Test: after 15 minutes it stops and says the work is still going and where to follow it. A second wait ends by the turn's 18th minute
+- [x] Test: the success criteria come from that evaluation's measures, Settings and the app's count. With none paid over the limit, the third is met and says why
+- [x] Test: with an evaluation that fails, stops partway, is still going or is refused, the first two have no figures and the reason, and the third is still reported
+- [x] Test: the evaluation it starts is the whole held-out set, with the claim agents in Settings
+- [x] Test: a criterion exactly on its target is met
+- [x] Test: each turn first looks up that handler's preferences and facts with their message. What it finds shows as a card and reaches the model
+- [x] Test: after a turn, exactly the handler's message and the answer are saved, under the handler's id and the conversation's. A turn that pauses saves once, after the answer. A failed turn saves nothing
+- [x] Test: the namespaces come from the app's answer to who is signed in, whatever name is in the message, and one handler's search never reaches another's
+- [x] Test: with no memory setting there is no card and no save. With a Memory that can't be reached, the turn still finishes and the card says the lookup failed
+- [x] `npm run check` passes with `.env` moved out of the way
+- [x] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
 
 ## Phase 5: The sidebar
 

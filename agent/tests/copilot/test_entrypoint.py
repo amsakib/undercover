@@ -23,7 +23,7 @@ from agent.tests.copilot.playing import (
     scripted,
     work_ended,
 )
-from agent.tests.stubs import call
+from agent.tests.stubs import StandInStore, call
 from backend.db import engine
 from backend.main import app
 from backend.tables import metadata
@@ -142,7 +142,8 @@ def all_saved():
 
 
 def test_the_sign_in_is_never_saved_or_logged(monkeypatch, caplog, capfd):
-    sign_in = token()
+    sign_in, store = token(), StandInStore()
+    monkeypatch.setattr(connections, "memory_store", lambda setting: store)
     dana = TestClient(app, headers={"Authorization": f"Bearer {sign_in}"})
     held()
     lookup = call("get_claim", {"claim_id": "CLM-9999"})
@@ -157,8 +158,10 @@ def test_the_sign_in_is_never_saved_or_logged(monkeypatch, caplog, capfd):
             "agent.copilot.api.signed_in", lambda sign_in: {"name": "Dana"}
         )
         assert asked(dana, "And?", conversation_id)[1]["status"] == "failed"
-    saved, logged = all_saved(), caplog.text + "".join(capfd.readouterr())
+    saved = all_saved() + str(store.events) + str(store.searches)
+    logged = caplog.text + "".join(capfd.readouterr())
     assert "CLM-1008" in saved
+    assert len(store.events) == 2
     assert "failed" in logged
     signature = sign_in.rsplit(".", 1)[-1]
     for secret in (sign_in, signature):
