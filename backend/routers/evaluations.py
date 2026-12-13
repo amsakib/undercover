@@ -22,14 +22,14 @@ router = APIRouter(prefix="/api/evaluations")
     operation_id="start_evaluation",
     dependencies=[Handler],
 )
-def start_evaluation(start: EvaluationStart, conn: DB) -> dict[str, str]:
+def start_evaluation(start: EvaluationStart, conn: DB) -> dict[str, Any]:
     """Start an evaluation with N claim agents at once, on a labelled set, whole or
-    only its tiny claims, unless something is going."""
+    only its tiny claims, unless something is going, and say which run it is."""
     make_way(conn)
     run_id = create_evaluation(conn, current_version(conn), start, None)
     conn.commit()
     send_run(conn, run_id)
-    return {"status": "accepted"}
+    return {"status": "accepted", "run_id": run_id}
 
 
 @router.get("", operation_id="list_evaluations", dependencies=[Handler])

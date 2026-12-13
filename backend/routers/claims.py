@@ -10,13 +10,14 @@ from backend.claim_records import (
     add_step,
     claim_record,
     claim_row,
+    queue,
     require_status,
     set_claim,
 )
 from backend.db import DB
 from backend.round_records import spending
 from backend.schemas import ClaimStart, Release, Step
-from backend.tables import claims, customers, decisions, runs, steps
+from backend.tables import claims, runs, steps
 
 MAX_ATTEMPTS = 2
 
@@ -45,37 +46,7 @@ def list_claims(conn: DB) -> list[dict[str, Any]]:
     """List the claims queue in order, without evaluations' copies: each claim's
     status, the customer's name for the handlers, and the decision once there is
     one."""
-    rows = conn.execute(
-        select(
-            claims.c.status,
-            claims.c.attempts,
-            claims.c.thread_id,
-            claims.c.data,
-            customers.c.data.label("customer"),
-            decisions.c.decision,
-            decisions.c.payout,
-        )
-        .join(customers, customers.c.customer_id == claims.c.customer_id)
-        .outerjoin(decisions, decisions.c.claim_id == claims.c.claim_id)
-        .where(claims.c.evaluation_id.is_(None))
-        .order_by(claims.c.position)
-    )
-    fields = ("claim_id", "claim_type", "summary", "submitted_on", "amount_claimed")
-    return [
-        {k: row.data[k] for k in fields}
-        | {
-            "customer_name": row.customer["name"],
-            "status": row.status,
-            "attempts": row.attempts,
-            "thread_id": row.thread_id,
-            "decision": (
-                {"decision": row.decision, "payout": row.payout}
-                if row.decision
-                else None
-            ),
-        }
-        for row in rows
-    ]
+    return queue(conn)
 
 
 @router.get("/{claim_id}", operation_id="get_claim", dependencies=[AgentOrHandler])

@@ -194,20 +194,20 @@ Success criteria:
 
 Success criteria:
 
-- [ ] Test: `find_customers` finds a customer by part of their name in any case. `get_customer` returns who they are, their policies, their earlier claims and their claims in the queue, without evaluations' copies
-- [ ] Test: both starts return their `run_id`, a handler can read that run with `get_run`, and the answer holds none of our handlers' decisions
-- [ ] Test: the success criteria read gives the targets and both counts, with none paid over the limit, with one signed off, and after the limit has been changed. Evaluations' copies are never counted
-- [ ] Test: starting a conversation titles it with its first question, and a handler's list is newest first and holds only their own
-- [ ] Test: another handler gets a 404 for reading a conversation, sending to it, answering its confirmation and recording its steps
-- [ ] Test: a second message is refused (409) while a turn works and while one waits. Two messages at the same moment start one turn
-- [ ] Test: two answers to one confirmation at the same moment give one 202 and one 409
-- [ ] Test: a turn is shown as stopped 20 minutes after it started, or after its confirmation was answered, and never while it waits. Its later steps are refused and a new message goes ahead
-- [ ] Test: a message the Copilot doesn't take becomes a failed turn with the reason, and an answer it doesn't take leaves the card waiting
-- [ ] Test: a turn's time leaves out the wait for a confirmation
-- [ ] Test: every new route needs a signed-in handler and refuses the agent's key alone, and the agent's API document still has its six operations
-- [ ] Test: the sign-in is in no table and no log line after a message and an answer
-- [ ] `npm run check` passes with `.env` moved out of the way
-- [ ] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
+- [x] Test: `find_customers` finds a customer by part of their name in any case. `get_customer` returns who they are, their policies, their earlier claims and their claims in the queue, without evaluations' copies
+- [x] Test: both starts return their `run_id`, a handler can read that run with `get_run`, and the answer holds none of our handlers' decisions
+- [x] Test: the success criteria read gives the targets and both counts, with none paid over the limit, with one signed off, and after the limit has been changed. Evaluations' copies are never counted
+- [x] Test: starting a conversation titles it with its first question, and a handler's list is newest first and holds only their own
+- [x] Test: another handler gets a 404 for reading a conversation, sending to it, answering its confirmation and recording its steps
+- [x] Test: a second message is refused (409) while a turn works and while one waits. Two messages at the same moment start one turn
+- [x] Test: two answers to one confirmation at the same moment give one 202 and one 409
+- [x] Test: a turn is shown as stopped 20 minutes after it started, or after its confirmation was answered, and never while it waits. Its later steps are refused and a new message goes ahead
+- [x] Test: a message the Copilot doesn't take becomes a failed turn with the reason, and an answer it doesn't take leaves the card waiting
+- [x] Test: a turn's time leaves out the wait for a confirmation
+- [x] Test: every new route needs a signed-in handler and refuses the agent's key alone, and the agent's API document still has its six operations
+- [x] Test: the sign-in is in no table and no log line after a message and an answer
+- [x] `npm run check` passes with `.env` moved out of the way
+- [x] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
 
 ## Phase 3: The Copilot
 

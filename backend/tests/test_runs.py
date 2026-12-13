@@ -1,4 +1,10 @@
+import pytest
+from fastapi.testclient import TestClient
+
+from backend import agent_transport
+from backend.main import app
 from backend.tests.records import decide, new_dispatch, new_round
+from backend.tests.tokens import headers
 
 
 def release(client, claim_id):
@@ -130,3 +136,25 @@ def test_the_run_settings(client):
         "max_concurrency": 25,
         "default_concurrency": 3,
     }
+
+
+@pytest.mark.parametrize(
+    ("path", "body"),
+    [
+        ("/api/dispatches/start", {"concurrency": 3}),
+        (
+            "/api/evaluations/start",
+            {"concurrency": 3, "eval_set": "held_out", "tiny": True},
+        ),
+    ],
+)
+def test_a_handler_follows_the_run_a_start_names(monkeypatch, path, body):
+    monkeypatch.setattr(agent_transport, "send", lambda payload: None)
+    handler = TestClient(app, headers=headers())
+    run_id = handler.post(path, json=body).json()["run_id"]
+    run = handler.get(f"/api/runs/{run_id}").json()
+    assert (run["run_id"], run["status"]) == (run_id, "running")
+    assert run["claims"]
+    for claim in run["claims"]:
+        assert not {"handler", "right", "mistake_cost"} & set(claim)
+    assert TestClient(app).get(f"/api/runs/{run_id}").status_code == 401

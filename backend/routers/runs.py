@@ -6,7 +6,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException
 from sqlalchemy import func, select, update
 
-from backend.auth import AgentKey, Handler
+from backend.auth import AgentKey, AgentOrHandler, Handler
 from backend.clock import now
 from backend.db import DB
 from backend.evaluation_records import grade_evaluation
@@ -31,13 +31,14 @@ router = APIRouter(prefix="/api")
     operation_id="start_dispatch",
     dependencies=[Handler],
 )
-def start_dispatch(start: DispatchStart, conn: DB) -> dict[str, str]:
-    """Start a dispatch with N claim agents at once, unless something is going."""
+def start_dispatch(start: DispatchStart, conn: DB) -> dict[str, Any]:
+    """Start a dispatch with N claim agents at once, unless something is going, and
+    say which run it is."""
     make_way(conn)
     run_id = create_dispatch(conn, start.concurrency)
     conn.commit()
     send_run(conn, run_id)
-    return {"status": "accepted"}
+    return {"status": "accepted", "run_id": run_id}
 
 
 @router.get(
@@ -61,7 +62,7 @@ def get_run_settings() -> dict[str, int]:
     }
 
 
-@router.get("/runs/{run_id}", operation_id="get_run", dependencies=[AgentKey])
+@router.get("/runs/{run_id}", operation_id="get_run", dependencies=[AgentOrHandler])
 def get_run(run_id: int, conn: DB) -> dict[str, Any]:
     """Get one run with its claims, its model cost and time, and its summary."""
     return run_record(conn, run_id)

@@ -191,3 +191,52 @@ class RoundModelCall(BaseModel):
     input_tokens: int = Field(ge=0)
     output_tokens: int = Field(ge=0)
     cost: float = Field(ge=0)
+
+
+class Message(BaseModel):
+    message: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)
+    ]
+
+
+class ConfirmationAnswer(BaseModel):
+    step_id: int
+    confirmed: bool
+
+
+class TurnStep(BaseModel):
+    tool: str = Field(min_length=1)
+    kind: Literal["claims", "customers", "work", "context", "memory", "action"]
+    input: str
+    arguments: dict[str, Any]
+
+
+class TurnStepEnd(BaseModel):
+    status: Literal["done", "refused", "failed"]
+    result: str
+    detail: dict[str, Any] | None
+
+
+class Spent(BaseModel):
+    model_calls: int = Field(ge=0)
+    cost: float = Field(ge=0)
+
+
+class TurnAnswer(Spent):
+    answer: str
+
+
+class TurnFailure(Spent):
+    reason: str = Field(min_length=1)
+
+
+class SignOffCard(BaseModel):
+    claim_id: str
+    customer: str
+    amount: float
+    reason: str
+
+
+class TurnPause(Spent):
+    step_id: int
+    card: SignOffCard

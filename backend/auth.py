@@ -39,6 +39,9 @@ def jwks_client() -> jwt.PyJWKClient:
     )
 
 
+SignIn = Annotated[HTTPAuthorizationCredentials, Depends(bearer)]
+
+
 def email_in(token: str) -> str:
     """The email in a valid token, or a 401."""
     try:
@@ -49,9 +52,7 @@ def email_in(token: str) -> str:
     return claims["email"]
 
 
-def signed_in(
-    credentials: Annotated[HTTPAuthorizationCredentials, Depends(bearer)], conn: DB
-) -> dict[str, Any]:
+def signed_in(credentials: SignIn, conn: DB) -> dict[str, Any]:
     """The signed-in handler, or a 401."""
     email = email_in(credentials.credentials)
     handler = conn.scalar(select(handlers.c.data).where(handlers.c.email == email))

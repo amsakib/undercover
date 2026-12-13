@@ -13,6 +13,8 @@ from backend.routers import (
     agent_api,
     claims,
     configuration,
+    conversations,
+    customers,
     decisions,
     evaluations,
     handlers,
@@ -23,6 +25,8 @@ from backend.routers import (
     runs,
     sent_back,
     settings,
+    success_criteria,
+    turns,
     usage,
 )
 
@@ -33,6 +37,8 @@ for module in (
     agent_api,
     claims,
     configuration,
+    conversations,
+    customers,
     decisions,
     evaluations,
     handlers,
@@ -43,6 +49,8 @@ for module in (
     runs,
     sent_back,
     settings,
+    success_criteria,
+    turns,
     usage,
 ):
     app.include_router(module.router)

@@ -251,6 +251,47 @@ work_lock = Table(
     Column("lock_id", Integer, primary_key=True, autoincrement=False),
     Column("taken_at", Text),
 )
+conversations = Table(
+    "conversations",
+    metadata,
+    Column("conversation_id", Text, primary_key=True),
+    Column("handler_id", Text),
+    Column("title", Text),
+    Column("started_at", Text),
+    Column("asked_at", Text),
+)
+turns = Table(
+    "turns",
+    metadata,
+    Column("turn_id", Integer, primary_key=True, autoincrement=True),
+    Column("conversation_id", Text),
+    Column("message", Text),
+    Column("status", Text),
+    Column("started_at", Text),
+    Column("working_since", Text),
+    Column("seconds", Float),
+    Column("answer", Text),
+    Column("reason", Text),
+    Column("model_calls", Integer),
+    Column("cost", Float),
+    Column("confirming", Integer),
+    Column("card", JSON),
+)
+turn_steps = Table(
+    "turn_steps",
+    metadata,
+    Column("step_id", Integer, primary_key=True, autoincrement=True),
+    Column("turn_id", Integer),
+    Column("tool", Text),
+    Column("kind", Text),
+    Column("input", Text),
+    Column("arguments", JSON),
+    Column("status", Text),
+    Column("result", Text),
+    Column("detail", JSON),
+    Column("started_at", Text),
+    Column("seconds", Float),
+)
 round_decisions = Table(
     "round_decisions",
     metadata,

@@ -1,5 +1,6 @@
-"""Reading and changing one claim's record: its status, its steps, and the
-claim in full with its decision, its payment and the decisions sent back."""
+"""Reading and changing claims' records: the queue, and one claim's status, its
+steps, and the claim in full with its decision, its payment and the decisions sent
+back."""
 
 from typing import Any
 
@@ -7,8 +8,17 @@ from fastapi import HTTPException
 from sqlalchemy import Connection, Label, Row, Table, insert, select, update
 
 from backend.clock import heard_recently, now
-from backend.tables import claims, decisions, payments, sent_back_decisions, steps
+from backend.tables import (
+    claims,
+    customers,
+    decisions,
+    payments,
+    sent_back_decisions,
+    steps,
+)
 from backend.version_records import handler_names
+
+QUEUE_FIELDS = ("claim_id", "claim_type", "summary", "submitted_on", "amount_claimed")
 
 
 def claim_row(conn: Connection, claim_id: str) -> Row[*tuple[Any, ...]]:
@@ -130,6 +140,43 @@ def claim_record(conn: Connection, claim_id: str) -> dict[str, Any]:
         "sent_back": sent_back(conn, claim_id),
         "being_resumed": being_resumed(row.status, row.resume_heard_at),
     }
+
+
+def queue(conn: Connection, customer_id: str | None = None) -> list[dict[str, Any]]:
+    """The claims queue in order, or one customer's claims in it, without
+    evaluations' copies."""
+    query = (
+        select(
+            claims.c.status,
+            claims.c.attempts,
+            claims.c.thread_id,
+            claims.c.data,
+            customers.c.data.label("customer"),
+            decisions.c.decision,
+            decisions.c.payout,
+        )
+        .join(customers, customers.c.customer_id == claims.c.customer_id)
+        .outerjoin(decisions, decisions.c.claim_id == claims.c.claim_id)
+        .where(claims.c.evaluation_id.is_(None))
+        .order_by(claims.c.position)
+    )
+    if customer_id is not None:
+        query = query.where(claims.c.customer_id == customer_id)
+    return [
+        {k: row.data[k] for k in QUEUE_FIELDS}
+        | {
+            "customer_name": row.customer["name"],
+            "status": row.status,
+            "attempts": row.attempts,
+            "thread_id": row.thread_id,
+            "decision": (
+                {"decision": row.decision, "payout": row.payout}
+                if row.decision
+                else None
+            ),
+        }
+        for row in conn.execute(query)
+    ]
 
 
 def refuse_a_copy(conn: Connection, claim_id: str) -> None:
