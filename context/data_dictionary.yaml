@@ -82,7 +82,7 @@ records:
         personal: true
       - field: status
         meaning: Where the claim stands in the queue.
-        values: [waiting, in_progress, waiting_for_sign_off, decided, left_for_handler]
+        values: [waiting, in_progress, waiting_for_sign_off, sent_back, stopped, decided, left_for_handler]
         personal: false
       - field: thread_id
         meaning: The thread where the agent's progress on the claim is saved, empty until work starts.

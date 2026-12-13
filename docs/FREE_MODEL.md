@@ -79,10 +79,12 @@ The free route in `labs/week3day4_lab2free.ipynb` needs no code change. Add `MOD
 
 ## Checking that it's free
 
-1. On the Scoreboard, start an evaluation with **Only its five tiny claims** ticked. The box is unticked by default, and a dispatch from the queue page takes every waiting claim: 26 after a fresh seed.
+1. On the Scoreboard, start an evaluation with **Only its five tiny claims** ticked. The box is unticked by default. A dispatch from the queue page works 5 claims unless you change **Claims to work**; with the box cleared it takes every waiting claim, 26 after a fresh seed.
 2. The evaluation's page shows its model, which should be the free one. This confirms the app's setting.
 3. Each claim's **Model cost** there should be $0.0000. It includes the check, so this confirms the agent's setting too.
 4. OpenRouter's activity page lists every request with its model and cost, the judge's included.
+
+To save the day's requests, **Stop dispatch** on the queue page ends a run before its next model calls, and **Resume dispatch** works the claims it left, on another day if need be. Five claims take about 35 requests.
 
 On the laptop, `uv run -m agent CLM-1001` works a single claim, with the app and the context layer running. It first carries on with any claims still in progress.
 

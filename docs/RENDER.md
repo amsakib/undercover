@@ -185,7 +185,7 @@ Stop `npm run dev` on your laptop first. Supabase's free plan allows 15 connecti
 
 1. **The app.** Open its address and sign in as Dana Whitfield. You see the same claims as before.
 2. **The key.** Open `/api/claims/CLM-1901` on the app's address in your browser. It's refused: "Please sign in or send a valid X-API-Key".
-3. **The agent.** On the Scoreboard, tick **Only its five tiny claims** and start an evaluation. It makes about 35 model requests. The page should show your free model and a **Model cost** of $0.0000. Don't start a dispatch as a test: it takes every waiting claim.
+3. **The agent.** On the Scoreboard, tick **Only its five tiny claims** and start an evaluation. It makes about 35 model requests. The page should show your free model and a **Model cost** of $0.0000. A dispatch works your real queue: 5 claims unless you change **Claims to work**, or every waiting claim with the box cleared.
 4. **The Copilot.** In the sidebar, ask "What needs me?", then "Why does CLM-... need me?" about a claim it names. If a payout is waiting, ask it to sign off on that claim and confirm on the card. That really records the payment in your database.
 5. **Saved conversations.** On the Copilot's **Deploys** page, choose **Manual Deploy**, then **Restart service**. Wait for the Step 5 script to say ready, reload the dashboard, and carry on from **Earlier conversations**.
 
@@ -215,7 +215,7 @@ Change plain settings in `render.yaml`. Change secrets on the service's **Enviro
 | Sign-in fails on a page that otherwise loads | A `VITE_` value is wrong. Correct it and rebuild |
 | The app's build stops on the Node version | Add `NODE_VERSION` with the value `26` to the app, and deploy again |
 | The agent restarts partway through a run, or the logs say out of memory | Start runs with fewer claim agents at once. Each free service has 512 MB |
-| "A dispatch is running" or "An evaluation is running" after the agent was cut off | Wait five minutes and start again. The app then counts the old run as stopped |
+| "A dispatch is running" or "An evaluation is running" after the agent was cut off | Wait five minutes and start again, or stop the dispatch. The app then counts the old run as stopped, and **Resume dispatch** works the claims it left |
 | "Authentication error" from Langfuse in the logs | Expected. The service has no Langfuse keys, so it runs without tracing |
 
 ## To remove it from Render

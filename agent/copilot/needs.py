@@ -5,8 +5,8 @@ from typing import Any
 
 def needs_a_handler(claims: list[dict[str, Any]]) -> dict[str, Any]:
     """The queue's claims that need a handler: the payouts held for a sign-off with
-    their amounts, the claims referred or left for a handler, and the claims sent back
-    that the agent hasn't worked yet."""
+    their amounts, the claims referred or left for a handler, the claims a handler
+    stopped, and the claims sent back that the agent hasn't worked yet."""
 
     def named(claim: dict[str, Any]) -> dict[str, Any]:
         return {k: claim[k] for k in ("claim_id", "customer_name", "summary")}
@@ -25,6 +25,7 @@ def needs_a_handler(claims: list[dict[str, Any]]) -> dict[str, Any]:
         "left_for_a_handler": [
             named(c) for c in claims if c["status"] == "needs_handler"
         ],
+        "stopped_until_resumed": [named(c) for c in claims if c["status"] == "stopped"],
         "sent_back_not_worked_yet": [
             named(c) for c in claims if c["status"] == "sent_back"
         ],
@@ -45,6 +46,7 @@ def where_things_stand(claims: list[dict[str, Any]]) -> str:
             f"- Held for a sign-off, and not paid: {'; '.join(held) or 'none'}",
             f"- Referred by the agent: {ids('referred')}",
             f"- Left for a handler: {ids('left_for_a_handler')}",
+            f"- Stopped by a handler until resumed: {ids('stopped_until_resumed')}",
             f"- Sent back and not worked yet: {ids('sent_back_not_worked_yet')}",
         ]
     )

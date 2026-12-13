@@ -59,6 +59,8 @@ def test_the_queue_with_what_needs_a_handler(dana, agents, monkeypatch):
     records.decide(agents, "CLM-1002", "refer", 0)
     records.decide(agents, "CLM-1003", payout=1250.0)
     agents.post("/api/claims/CLM-1003/send-back", json={"note": "Look again."})
+    agents.post("/api/claims/CLM-1004/start", json={"thread_id": "t"})
+    agents.post("/api/claims/CLM-1004/stop")
     queue = found(dana, monkeypatch, "get_queue")
     claims = shown(dana, "/claims")
     assert queue["claims"] == [without(c, "thread_id") for c in claims]
@@ -68,6 +70,7 @@ def test_the_queue_with_what_needs_a_handler(dana, agents, monkeypatch):
     assert [c["claim_id"] for c in needs["referred"]] == ["CLM-1002"]
     sent_back = needs["sent_back_not_worked_yet"]
     assert [c["claim_id"] for c in sent_back] == ["CLM-1003"]
+    assert [c["claim_id"] for c in needs["stopped_until_resumed"]] == ["CLM-1004"]
     assert needs["left_for_a_handler"] == []
 
 
