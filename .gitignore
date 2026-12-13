@@ -50,19 +50,11 @@ agentcore/aws-targets.json
 *.zip
 lambda_package/
 
-# What the AgentCore CLI makes as it runs the Week 3 Day 4 Lab 1's project
-labs/undercoverlab/agentcore/.cli/
-labs/undercoverlab/agentcore/.cache/
-labs/undercoverlab/agentcore/aws-targets.json
-
 # Local databases and data
 *.db
 *.sqlite
 *.sqlite3
 qdrant_data/
-
-# Claims desks made by the Week 1 Day 5 labs
-labs/*_desk/
 
 # Claude Code's local settings
 .claude/settings.local.json

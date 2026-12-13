@@ -1,8 +1,8 @@
 # Deploying UnderCover on Render
 
-This puts the whole product on Render's free plan in one go: the app, the claim agent and the Copilot. It combines the free-route notebooks `labs/week3day2_lab2free.ipynb`, `labs/week3day4_lab2free.ipynb` and `labs/week3day5_lab1free.ipynb`, which build it up over three days. `labs/week3day2_lab1free.ipynb` is about guardrails and deploys nothing; its check is already in the agent.
+This puts the whole product on Render's free plan in one go: the app, the claim agent and the Copilot.
 
-In place of three forms, you use one `render.yaml` file, which Render calls a Blueprint. No product code changes.
+It uses one `render.yaml` file, which Render calls a Blueprint. No product code changes.
 
 | Service | What runs in it | Health check |
 |---|---|---|
@@ -102,10 +102,10 @@ services:
         sync: false
 ```
 
-Four choices in it differ from the notebooks or matter later:
+Four choices in it matter later:
 
 - **The names** make the addresses, so the services can point at each other from the first deploy. All three were unused on 2026-12-13. If you change a name, change it in the addresses too, with no `/` at the end.
-- **`region: singapore`** is Render's closest to your Supabase project, which is in Tokyo. The notebooks suggest Virginia, for a database in us-east-1. A service's region can't be changed later.
+- **`region: singapore`** suits a Supabase project in Asia. Pick the Render region closest to your database. A service's region can't be changed later.
 - **`MODEL_NAME`** must be on all three. Without it the claim agent, the check and the improver use a paid model.
 - **`WEB_CONCURRENCY: "1"`** keeps each service to one process. Render can set this itself, and a second process would double the memory and the database connections.
 
@@ -136,7 +136,6 @@ The file holds no secrets. `sync: false` makes Render ask you for each one.
    | `OPENROUTER_API_KEY` | never | yes | yes |
 
    - Use `DATABASE_URL` exactly as in `.env`: the session pooler, on port 5432. Don't use the address made for Lambda, on port 6543.
-   - `.env` has two `OPENROUTER_API_KEY` lines. Use the one that isn't commented out.
 4. Check that all three services are listed as free, then choose **Deploy Blueprint**.
 
 The first builds take several minutes. The order they finish in doesn't matter.
@@ -192,14 +191,6 @@ Stop `npm run dev` on your laptop first. Supabase's free plan allows 15 connecti
 
 OpenRouter allows 50 free requests a day, or 1,000 once you have bought credit.
 
-## Step 7: Remove what's left on AWS
-
-Do this once Step 6 works. Nothing on Render depends on AWS.
-
-Run `labs/week3day5_lab2.ipynb` from the top, including its `agentcore` commands in the terminal. It deletes for good the runtimes, the Gateway, both Memories, the Lambda functions, the credentials and the CDK bootstrap. What the Memories learned about customers and handlers goes with them. Supabase isn't touched.
-
-Finish with its Part 6: each line of the first check should say `none`.
-
 ## Deploying a change later
 
 `autoDeployTrigger: "off"` means a push doesn't deploy new code, which saves your 500 free build minutes a month. To deploy, open each service that changed and choose **Manual Deploy**, then **Deploy latest commit**:
@@ -240,4 +231,4 @@ On 2026-12-13, on a laptop, from a clean copy of `main`:
 - `render.yaml` is valid against Render's published schema.
 - Idle memory was about 270 MB for the agent with its context layer, 240 MB for the Copilot with its own, and 110 MB for the app. Memory during a run wasn't measured.
 
-Nothing was deployed to Render, so its build, its speed on a free instance (a tenth of a CPU) and the steps in its dashboard come from the notebooks and Render's documentation: [Blueprints](https://render.com/docs/infrastructure-as-code), [the Blueprint file](https://render.com/docs/blueprint-spec), [free instances](https://render.com/docs/free), [environment variables](https://render.com/docs/configure-environment-variables).
+Nothing was deployed to Render, so its build, its speed on a free instance (a tenth of a CPU) and the steps in its dashboard come from Render's documentation: [Blueprints](https://render.com/docs/infrastructure-as-code), [the Blueprint file](https://render.com/docs/blueprint-spec), [free instances](https://render.com/docs/free), [environment variables](https://render.com/docs/configure-environment-variables).
