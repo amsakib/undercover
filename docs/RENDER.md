@@ -6,9 +6,9 @@ It uses one `render.yaml` file, which Render calls a Blueprint. No product code 
 
 | Service | What runs in it | Health check |
 |---|---|---|
-| `undercover-fde-app` | The backend and the dashboard | `/api/health` |
-| `undercover-fde-agent` | The claim agent and the improver, with the context layer beside them | `/ping` |
-| `undercover-fde-copilot` | The Copilot, with a context layer of its own | `/ping` |
+| `undercover-app` | The backend and the dashboard | `/api/health` |
+| `undercover-agent` | The claim agent and the improver, with the context layer beside them | `/ping` |
+| `undercover-copilot` | The Copilot, with a context layer of its own | `/ping` |
 
 Supabase stays as it is, with your existing claims, decisions and sign-ins. The Gateway, its Policy and both Memories exist only on AWS. Without them the agents call the app directly and work without a memory, and the app still holds payouts over the approval limit for sign-off.
 
@@ -24,7 +24,7 @@ Save this as `render.yaml` in the root of the repository:
 ```yaml
 services:
   - type: web
-    name: undercover-fde-app
+    name: undercover-app
     runtime: python
     plan: free
     region: singapore
@@ -39,9 +39,9 @@ services:
       - key: MODEL_NAME
         value: nvidia/nemotron-3.5-super-vl:free
       - key: UNDERCOVER_AGENT
-        value: https://undercover-fde-agent.onrender.com
+        value: https://undercover-agent-qd1q.onrender.com
       - key: UNDERCOVER_COPILOT
-        value: https://undercover-fde-copilot.onrender.com
+        value: https://undercover-copilot-w6u1.onrender.com
       - key: DATABASE_URL
         sync: false
       - key: VITE_SUPABASE_URL
@@ -52,7 +52,7 @@ services:
         sync: false
 
   - type: web
-    name: undercover-fde-agent
+    name: undercover-agent
     runtime: python
     plan: free
     region: singapore
@@ -69,7 +69,7 @@ services:
       - key: MODEL_REQUESTS_PER_MINUTE
         value: "18"
       - key: UNDERCOVER_API
-        value: https://undercover-fde-app.onrender.com
+        value: https://undercover-app.onrender.com
       - key: DATABASE_URL
         sync: false
       - key: OPENROUTER_API_KEY
@@ -78,7 +78,7 @@ services:
         sync: false
 
   - type: web
-    name: undercover-fde-copilot
+    name: undercover-copilot
     runtime: python
     plan: free
     region: singapore
@@ -95,7 +95,7 @@ services:
       - key: MODEL_REQUESTS_PER_MINUTE
         value: "18"
       - key: UNDERCOVER_API
-        value: https://undercover-fde-app.onrender.com
+        value: https://undercover-app.onrender.com
       - key: DATABASE_URL
         sync: false
       - key: OPENROUTER_API_KEY
@@ -104,7 +104,7 @@ services:
 
 Four choices in it matter later:
 
-- **The names** make the addresses, so the services can point at each other from the first deploy. All three were unused on 2026-12-13. If you change a name, change it in the addresses too, with no `/` at the end.
+- **The names** make the addresses, so the services can point at each other. Render adds a suffix when a name is taken, as it did here for the agent (`-qd1q`) and the Copilot (`-w6u1`). A new deployment will get different addresses, so check them in Step 4. Write each one with no `/` at the end.
 - **`region: singapore`** suits a Supabase project in Asia. Pick the Render region closest to your database. A service's region can't be changed later.
 - **`MODEL_NAME`** must be on all three. Without it the claim agent, the check and the improver use a paid model.
 - **`WEB_CONCURRENCY: "1"`** keeps each service to one process. Render can set this itself, and a second process would double the memory and the database connections.
@@ -142,9 +142,9 @@ The first builds take several minutes. The order they finish in doesn't matter.
 
 ## Step 4: Check the addresses
 
-Open each service in the dashboard and look at its `onrender.com` address. If all three match `render.yaml`, go on to Step 5.
+Open each service in the dashboard and look at its `onrender.com` address. If each one matches the address the other services use for it in `render.yaml`, go on to Step 5.
 
-If Render added a suffix because a name was taken, put the real addresses in `render.yaml` and push:
+If one differs, for example because Render added a suffix to a taken name, put the real addresses in `render.yaml` and push:
 
 - in the app: `UNDERCOVER_AGENT` and `UNDERCOVER_COPILOT`
 - in the agent and the Copilot: `UNDERCOVER_API`
@@ -158,9 +158,9 @@ A free service stops after 15 minutes with no incoming request, and takes about 
 Run this in a terminal, and leave it running while you work:
 
 ```bash
-APP=https://undercover-fde-app.onrender.com
-AGENT=https://undercover-fde-agent.onrender.com
-COPILOT=https://undercover-fde-copilot.onrender.com
+APP=https://undercover-app.onrender.com
+AGENT=https://undercover-agent-qd1q.onrender.com
+COPILOT=https://undercover-copilot-w6u1.onrender.com
 
 health() { curl -s -m 120 -X POST "$1/invocations" -H "Content-Type: application/json" -d '{"operation":"health"}'; }
 
@@ -231,4 +231,4 @@ On 2026-12-13, on a laptop, from a clean copy of `main`:
 - `render.yaml` is valid against Render's published schema.
 - Idle memory was about 270 MB for the agent with its context layer, 240 MB for the Copilot with its own, and 110 MB for the app. Memory during a run wasn't measured.
 
-Nothing was deployed to Render, so its build, its speed on a free instance (a tenth of a CPU) and the steps in its dashboard come from Render's documentation: [Blueprints](https://render.com/docs/infrastructure-as-code), [the Blueprint file](https://render.com/docs/blueprint-spec), [free instances](https://render.com/docs/free), [environment variables](https://render.com/docs/configure-environment-variables).
+On 2026-12-14, the three deployed services answered their health checks at the addresses above. Nothing else was checked on Render, so its build, its speed on a free instance (a tenth of a CPU) and the steps in its dashboard come from Render's documentation: [Blueprints](https://render.com/docs/infrastructure-as-code), [the Blueprint file](https://render.com/docs/blueprint-spec), [free instances](https://render.com/docs/free), [environment variables](https://render.com/docs/configure-environment-variables).
