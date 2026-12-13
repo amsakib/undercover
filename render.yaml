@@ -15,9 +15,9 @@ services:
       - key: MODEL_NAME
         value: nvidia/nemotron-3.5-super-vl:free
       - key: UNDERCOVER_AGENT
-        value: https://undercover-agent.onrender.com
+        value: https://undercover-agent-qd1q.onrender.com
       - key: UNDERCOVER_COPILOT
-        value: https://undercover-copilot.onrender.com
+        value: https://undercover-copilot-w6u1.onrender.com
       - key: DATABASE_URL
         sync: false
       - key: VITE_SUPABASE_URL
