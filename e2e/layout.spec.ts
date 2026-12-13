@@ -127,3 +127,23 @@ test("a phone shows a claim with its status and action", async ({
     ratio: 1,
   });
 });
+
+test("a laptop shows a held claim's decision and its answer without scrolling", async ({
+  page,
+  agent,
+}) => {
+  await decide(agent, "CLM-1014", "approve", 1250);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page);
+  await page.goto("/#/claims/CLM-1014");
+  await expect(copilot(page)).toBeVisible();
+  const decision = page.getByRole("region", { name: "Decision", exact: true });
+  const timeline = page.getByRole("region", { name: "Timeline" });
+  for (const shown of [
+    page.getByRole("heading", { level: 1 }),
+    decision.getByText("$1,250.00", { exact: true }).first(),
+    decision.getByRole("button", { name: /^Sign off/ }),
+    timeline.locator(".entry").first(),
+  ])
+    await expect(shown).toBeInViewport({ ratio: 1 });
+});

@@ -1,4 +1,5 @@
 import type { Step } from "./api";
+import { clock } from "./format";
 
 const KIND_LABELS: Record<
   Exclude<Step["kind"], "refusal" | "sent_back">,
@@ -14,10 +15,6 @@ const KIND_LABELS: Record<
   stopped: "Stopped",
   error: "Problem",
 };
-
-function time(at: string): string {
-  return new Date(at).toLocaleTimeString("en-US", { hour12: false });
-}
 
 function kindLabel(step: Step): string {
   if (step.kind === "refusal") return `Refused by ${step.detail.by}`;
@@ -76,31 +73,14 @@ function StepText({ step }: Readonly<{ step: Step }>) {
   }
 }
 
-export function Activity({
-  steps,
-  working,
-}: Readonly<{ steps: Step[]; working: boolean }>) {
+/** One step of the agent's work, as it was recorded. */
+export function RecordedStep({ step }: Readonly<{ step: Step }>) {
   return (
-    <section className="panel">
-      <div className="panel-head">
-        <h2>Agent activity</h2>
-        {working && <span className="muted">Working</span>}
-      </div>
-      {steps.length === 0 ? (
-        <p className="muted">The agent has not worked on this claim yet.</p>
-      ) : (
-        <ol className="steps">
-          {steps.map((step) => (
-            <li key={step.step_id} className={`step step-${step.kind}`}>
-              <span className="step-meta">
-                <span className="figure">{time(step.at)}</span>{" "}
-                {kindLabel(step)}
-              </span>
-              <StepText step={step} />
-            </li>
-          ))}
-        </ol>
-      )}
-    </section>
+    <li className={`step step-${step.kind}`}>
+      <span className="step-meta">
+        <span className="figure">{clock(step.at)}</span> {kindLabel(step)}
+      </span>
+      <StepText step={step} />
+    </li>
   );
 }

@@ -46,12 +46,14 @@ test("a claim shows what the agent looked up, by file", async ({
     });
   }
   await signIn(page, DANA, "/#/claims/CLM-1010");
+  await page.getByRole("heading", { name: "Sources" }).click();
   const panel = page.getByRole("region", { name: "claims_manual.md" });
   await expect(panel.getByRole("listitem")).toHaveText([
     "Claims manual 9. Repeat claims",
     "Claims manual 14. Decision records",
   ]);
   await expect(panel).toContainText("Claims operations");
+  await page.getByText("Checked the rules").click();
   await expect(page.getByText(/\d Looked up$/)).toHaveCount(3);
 });
 

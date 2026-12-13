@@ -1,6 +1,9 @@
+import type { ReactNode } from "react";
 import type { Claim, Decision } from "./api";
 import { dateTime, money } from "./format";
+import { SignOff } from "./SignOff";
 import { DecisionBadge } from "./StatusBadge";
+import { signedOffBy } from "./stages";
 
 function Calculation({ decision }: Readonly<{ decision: Decision }>) {
   return (
@@ -22,12 +25,18 @@ function Calculation({ decision }: Readonly<{ decision: Decision }>) {
 }
 
 /** A decision's complete record: the payout, the reason, the section, the
- * calculation, and who decided it and when. */
-export function DecisionRecord({ decision }: Readonly<{ decision: Decision }>) {
+ * calculation, and who decided it and when. Anything to answer follows the reason. */
+export function DecisionRecord({
+  decision,
+  children,
+}: Readonly<{ decision: Decision; children?: ReactNode }>) {
   return (
     <>
-      <p className="payout">{money(decision.payout)}</p>
+      {decision.decision === "approve" && (
+        <p className="payout">{money(decision.payout)}</p>
+      )}
       <p>{decision.reason}</p>
+      {children}
       <p className="muted">Relied on: {decision.section}</p>
       {decision.calculation.length > 0 && <Calculation decision={decision} />}
       <p className="muted">
@@ -38,41 +47,58 @@ export function DecisionRecord({ decision }: Readonly<{ decision: Decision }>) {
   );
 }
 
-export function DecisionPanel({ claim }: Readonly<{ claim: Claim }>) {
-  const { decision, payment } = claim;
-  if (!decision) {
-    return (
-      <section className="panel">
-        <h2>Decision</h2>
-        <p className="muted">
-          {claim.sent_back.length > 0
-            ? "The last decision was sent back, and the agent has not decided the claim again yet."
-            : "The agent has not decided this claim yet."}
-        </p>
-      </section>
-    );
-  }
+function Undecided({ claim }: Readonly<{ claim: Claim }>) {
   return (
     <section className="panel">
+      <h2>Decision</h2>
+      <p className="muted">
+        {claim.sent_back.length > 0
+          ? "The last decision was sent back, and the agent has not decided the claim again yet."
+          : "The agent has not decided this claim yet."}
+      </p>
+    </section>
+  );
+}
+
+function Payment({ claim }: Readonly<{ claim: Claim }>) {
+  const { decision, payment } = claim;
+  if (payment)
+    return (
+      <p className="muted">
+        Paid {money(payment.amount)} by {payment.paid_by} on{" "}
+        {dateTime(payment.paid_at)}
+      </p>
+    );
+  return decision?.decision === "approve" ? (
+    <p className="muted">Not paid yet</p>
+  ) : null;
+}
+
+/** The agent's decision, with a handler's answer to it when it needs one. */
+export function DecisionPanel({
+  claim,
+  onAnswered,
+}: Readonly<{ claim: Claim; onAnswered: (claim: Claim) => void }>) {
+  const { decision } = claim;
+  if (!decision) return <Undecided claim={claim} />;
+  const held =
+    claim.status === "awaiting_signoff" && claim.evaluation_id === null;
+  return (
+    <section className="panel" aria-label="Decision">
       <div className="panel-head">
         <h2>Decision</h2>
         <DecisionBadge decision={decision.decision} />
       </div>
-      <DecisionRecord decision={decision} />
-      {decision.signed_off_by && decision.signed_off_at && (
+      <DecisionRecord decision={decision}>
+        {held && <SignOff claim={claim} onAnswered={onAnswered} />}
+      </DecisionRecord>
+      {decision.signed_off_at && (
         <p className="muted">
-          Signed off by {decision.signed_off_by} on{" "}
+          Signed off by {signedOffBy(claim)} on{" "}
           {dateTime(decision.signed_off_at)}
         </p>
       )}
-      {payment ? (
-        <p className="muted">
-          Paid {money(payment.amount)} by {payment.paid_by} on{" "}
-          {dateTime(payment.paid_at)}
-        </p>
-      ) : (
-        decision.decision === "approve" && <p className="muted">Not paid yet</p>
-      )}
+      <Payment claim={claim} />
     </section>
   );
 }

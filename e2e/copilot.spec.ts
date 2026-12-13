@@ -53,7 +53,7 @@ test("a lookup shows each card before the turn ends, then a formatted answer", a
 
   await table.getByRole("link", { name: "CLM-1009" }).click();
   await expect(
-    page.getByRole("heading", { level: 1, name: "CLM-1009" }),
+    page.getByRole("main").getByText("CLM-1009", { exact: true }),
   ).toBeVisible();
   await expect(box(page)).toBeEnabled();
 });

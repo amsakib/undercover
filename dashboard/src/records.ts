@@ -133,6 +133,18 @@ export interface MemorySearch {
   memories: string[];
 }
 
+/** The agent's time and model cost on a claim so far. */
+export interface ClaimWork {
+  working_since: string | null;
+  seconds: number;
+  cost: number;
+}
+
+export interface Customer {
+  customer_id: string;
+  name: string;
+}
+
 interface StepBase {
   step_id: number;
   text: string;

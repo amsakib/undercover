@@ -68,10 +68,14 @@ it("shows the agent's steps in order", async () => {
   });
   render(<ClaimPage claimId="CLM-1001" />);
   expect(await screen.findByText("Reading the claim.")).toBeDefined();
-  const items = screen.getAllByRole("listitem").map((li) => li.textContent);
+  const entry = screen.getByText("Read the claim").closest("li");
+  const items = [...(entry?.querySelectorAll("li") ?? [])].map(
+    (li) => li.textContent,
+  );
   expect(items[0]).toMatch(/\d\d:00:01 Agent/);
   expect(items[1]).toContain("Tool call");
   expect(items[2]).toContain("Result");
+  expect(entry?.querySelector("details")?.open).toBe(false);
   expect(screen.getByText("get_claim")).toBeDefined();
 });
 
@@ -137,7 +141,9 @@ it("lets Dana sign off a payout over the limit, which pays it", async () => {
       name: "Sign off $1,250.00 as Dana Whitfield",
     }),
   );
-  expect(await screen.findByText(/^Signed off by HND-01 on/)).toBeDefined();
+  expect(
+    await screen.findByText(/^Signed off by Dana Whitfield on/),
+  ).toBeDefined();
   expect(
     screen.getByText(/^Paid \$1,250\.00 by Dana Whitfield on/),
   ).toBeDefined();
@@ -155,9 +161,9 @@ it("says the approval limit asked for the sign-off", async () => {
   });
   renderAs(DANA, <ClaimPage claimId="CLM-1001" />);
   expect(
-    await screen.findByText(/which is over the limit it may pay alone/),
+    await screen.findByText(/over the limit the agent may pay alone/),
   ).toBeDefined();
-  expect(screen.queryByText(/the Gateway refused/)).toBeNull();
+  expect(screen.queryByText(/The Gateway refused/)).toBeNull();
 });
 
 it("says when the Gateway refused the payment", async () => {
@@ -177,10 +183,12 @@ it("says when the Gateway refused the payment", async () => {
   renderAs(DANA, <ClaimPage claimId="CLM-1001" />);
   expect(
     await screen.findByText(
-      /the Gateway refused the payment: Refused by the Gateway: Tool Execution Denied\./,
+      /The Gateway refused the payment: Refused by the Gateway: Tool Execution Denied\./,
     ),
   ).toBeDefined();
-  expect(screen.queryByText(/over the limit it may pay alone/)).toBeNull();
+  expect(
+    screen.queryByText(/over the limit the agent may pay alone/),
+  ).toBeNull();
 });
 
 it("tells Marcus why he can't sign off, with the button disabled", async () => {
@@ -295,7 +303,7 @@ it("shows each kind of step, with refusals standing out", async () => {
   expect(
     screen.getByText("Maya Patel claimed a trip delay in Lisbon."),
   ).toBeDefined();
-  expect(screen.getByText("Saved to memory")).toBeDefined();
+  expect(screen.getAllByText("Saved to memory")).toHaveLength(2);
   const app = screen.getByText("Refused by the app").closest("li");
   expect(app?.className).toContain("step-refusal");
   expect(app?.textContent).toContain("Claims manual section 14");
@@ -314,4 +322,45 @@ it("says when a lookup found nothing", async () => {
   });
   render(<ClaimPage claimId="CLM-1001" />);
   expect(await screen.findByText("found nothing")).toBeDefined();
+});
+
+it("keeps an opened stage open as the page polls", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const routes: Record<string, unknown> = {
+    "GET /api/claims/CLM-1001": { ...CLAIM, status: "in_progress" },
+    "GET /api/policies/POL-2001": POLICY,
+    "GET /api/claims/CLM-1001/steps": STEPS,
+    "GET /api/claims/CLM-1001/work": {
+      working_since: null,
+      seconds: 0,
+      cost: 0,
+    },
+  };
+  mockApi(routes);
+  render(<ClaimPage claimId="CLM-1001" />);
+  const stage = (await screen.findByText("Read the claim")).closest("details");
+  if (!stage) throw new Error("The stage doesn't open");
+  stage.open = true;
+  routes["GET /api/claims/CLM-1001/steps"] = [
+    ...STEPS,
+    { ...LOOKUP, step_id: 4, at: "2026-11-26T10:00:04+00:00" },
+  ];
+  await act(() => vi.advanceTimersByTimeAsync(2000));
+  expect(await screen.findByText("Checked the rules")).toBeDefined();
+  expect(screen.getByText("Read the claim").closest("details")).toBe(stage);
+  expect(stage.open).toBe(true);
+});
+
+it("gives the date again when the day changes", async () => {
+  mockApi({
+    "GET /api/claims/CLM-1001": CLAIM,
+    "GET /api/policies/POL-2001": POLICY,
+    "GET /api/claims/CLM-1001/steps": [
+      ...STEPS,
+      { ...LOOKUP, step_id: 4, at: "2026-11-28T10:00:00+00:00" },
+    ],
+  });
+  render(<ClaimPage claimId="CLM-1001" />);
+  expect(await screen.findByText("Nov 26, 2026")).toBeDefined();
+  expect(screen.getByText("Nov 28, 2026")).toBeDefined();
 });

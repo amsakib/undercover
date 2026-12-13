@@ -4,7 +4,7 @@ import { Icon, type IconName } from "./icons";
 
 /** Blue is the agent working, amber a person needed, green and red how something
  * ended, and grey nothing to look at. */
-type Tone = "blue" | "amber" | "green" | "red" | "grey";
+export type Tone = "blue" | "amber" | "green" | "red" | "grey";
 
 /** A dot and a word. The dot pulses while the agent works. */
 function StatusWord({

@@ -207,8 +207,8 @@ Recruiters may open the live link on a phone, so every page fits a screen 390 pi
 | `DispatchStrip.tsx` (new), `StartDispatch.tsx` | Takes over from `RunPanel.tsx` and `StatusCards.tsx`, which go; the form in a dialog |
 | `HeldPayouts.tsx`, `StartDialog.tsx`, `RunningTime.tsx`, `records.ts` (new) | The banner; a page's main button with its dialog; a time that counts up; the records' types, out of `api.ts` |
 | `ClaimPage.tsx`, `DecisionPanel.tsx`, `SignOff.tsx` | The new order; sign-off within the decision |
-| `timeline.ts` (new), `Timeline.tsx` (new) | Steps into stages, with no rendering; showing them. `Activity.tsx` goes |
-| `ContextUsed.tsx` | Becomes the closed Sources panel |
+| `stages.ts` (new), `Timeline.tsx`, `RecordedStep.tsx` (new), `ClaimDetails.tsx` (new) | Steps into stages, with no rendering; showing them, renamed from `Activity.tsx`; one step; the claim and the policy. `stages.ts` is not `timeline.ts`, which Windows and macOS can't tell from `Timeline.tsx` |
+| `Sources.tsx` | The closed Sources panel, renamed from `ContextUsed.tsx` |
 | `PerformancePage.tsx`, `EvaluationPage.tsx`, `measures.ts` | Renamed from `ScoreboardPage.tsx`; the five measures and their change |
 | `AgentHeader.tsx` (new), `ImprovementPage.tsx`, `VersionsPage.tsx` | The title and tabs, and what each tab holds. `VersionsPage.tsx` is renamed from `ConfigurationPage.tsx` |
 | `RoundPanel.tsx`, `RoundList.tsx`, `VersionChart.tsx` | Four steps; one line a round; two charts |
@@ -261,15 +261,15 @@ Each phase leaves the dashboard working and consistent, so the work can stop aft
 
 ### Phase 4: the claim page
 
-- [ ] Tests of `timeline.ts` cover every kind of step, names with and without the Gateway's prefix, a return to an earlier stage, a claim sent back and decided again, and one stopped and resumed
-- [ ] Every recorded step can be reached from the timeline: none is dropped
-- [ ] A refusal, a problem and a flagged security check are open and red without a click
-- [ ] A claim signed off by Dana ends with who signed off, the payment and the times
-- [ ] Sources lists each file once, with its system, owner and review date
-- [ ] At 1440 by 900 with the Copilot open, a held claim shows its title, its payout, the Sign off button and the start of the timeline without scrolling
-- [ ] An opened stage stays open when the page polls
-- [ ] Signing off and sending back work as before, for Dana and for a handler who can't
-- [ ] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
+- [x] Tests of `stages.ts` cover every kind of step, names with and without the Gateway's prefix, a return to an earlier stage, a claim sent back and decided again, and one stopped and resumed
+- [x] Every recorded step can be reached from the timeline: none is dropped
+- [x] A refusal, a problem and a flagged security check are open and red without a click
+- [x] A claim signed off by Dana ends with who signed off, the payment and the times
+- [x] Sources lists each file once, with its system, owner and review date
+- [x] At 1440 by 900 with the Copilot open, a held claim shows its title, its payout, the Sign off button and the start of the timeline without scrolling
+- [x] An opened stage stays open when the page polls
+- [x] Signing off and sending back work as before, for Dana and for a handler who can't
+- [x] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
 
 ### Phase 5: Performance and Agent
 

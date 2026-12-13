@@ -35,11 +35,17 @@ test("a decided claim shows the decision, reasons and steps", async ({
   await expect(row).toContainText("Declined");
   await row.getByRole("link").click();
   await expect(page.getByText("Reasons for CLM-1003.")).toBeVisible();
-  await expect(page.getByText("Declined", { exact: true })).toBeVisible();
+  await expect(
+    page
+      .getByRole("region", { name: "Decision", exact: true })
+      .getByText("Declined"),
+  ).toBeVisible();
   await expect(
     page.getByText("Relied on: Section 5. Baggage and Personal Effects"),
   ).toBeVisible();
-  await expect(page.getByText("Working on CLM-1003.")).toBeVisible();
+  const timeline = page.getByRole("region", { name: "Timeline" });
+  await timeline.getByText("Agent", { exact: true }).first().click();
+  await expect(timeline.getByText("Working on CLM-1003.")).toBeVisible();
   await page.goBack();
   await expect(
     page.getByRole("heading", { level: 1, name: "Claims" }),
@@ -67,11 +73,15 @@ test("a sign-off on the dashboard pays and tells the agent's service", async ({
   await page
     .getByRole("button", { name: "Sign off $1,250.00 as Dana Whitfield" })
     .click();
-  await expect(page.getByText(/^Signed off by HND-01 on/)).toBeVisible();
+  await expect(
+    page.getByText(/^Signed off by Dana Whitfield on/),
+  ).toBeVisible();
   await expect(
     page.getByText(/^Paid \$1,250\.00 by Dana Whitfield on/),
   ).toBeVisible();
-  await expect(page.getByText("Decided", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Timeline" }).locator(".entry-title"),
+  ).toHaveText(["Agent", "Decided", "Signed off", "Paid"]);
 
   await expect
     .poll(() => payloads(request))
@@ -91,6 +101,7 @@ test("sending a claim back shows the old decision, the note and the new status",
   await signIn(page, DANA, "/#/claims/CLM-1006");
   const note = "The receipt covers two nights, but the delay was one.";
   const send = page.getByRole("button", { name: "Send back" });
+  await page.getByText("Or send it back with a note").click();
   await expect(send).toBeDisabled();
   await page.getByRole("textbox", { name: "Note to the agent" }).fill(note);
   await send.click();
@@ -100,7 +111,9 @@ test("sending a claim back shows the old decision, the note and the new status",
   await expect(sentBack).toContainText("Sent back by Dana Whitfield");
   await expect(sentBack).toContainText("$1,250.00");
   await expect(sentBack).toContainText("Reasons for CLM-1006.");
-  await expect(page.getByText("Sent back", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("Sent back", { exact: true }).first(),
+  ).toBeVisible();
   await expect(page.getByText(/the next dispatch will/)).toBeVisible();
   await expect
     .poll(() => payloads(request))

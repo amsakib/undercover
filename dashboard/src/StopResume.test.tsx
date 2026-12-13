@@ -54,7 +54,7 @@ async function claimPage(claim: Claim, routes: Record<string, unknown> = {}) {
   };
   const fetchMock = mockApi(shown);
   render(<ClaimPage claimId="CLM-1001" />);
-  await screen.findByRole("heading", { name: "Agent activity" });
+  await screen.findByRole("heading", { name: "Timeline" });
   return { fetchMock, shown };
 }
 

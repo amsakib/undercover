@@ -24,6 +24,16 @@ export function dateTime(iso: string): string {
   });
 }
 
+/** A time on a 24-hour clock, such as 09:05:02. */
+export function clock(iso: string): string {
+  return new Date(iso).toLocaleTimeString("en-US", { hourCycle: "h23" });
+}
+
+/** The day a moment falls on, where the reader is. */
+export function day(iso: string): string {
+  return new Date(iso).toLocaleDateString("en-US", { dateStyle: "medium" });
+}
+
 export function time(iso: string): string {
   return new Date(iso).toLocaleTimeString("en-US", {
     hour: "numeric",

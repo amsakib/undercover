@@ -249,6 +249,10 @@ main {
   margin-bottom: 0.75rem;
 }
 
+.panel-head h2 {
+  margin: 0;
+}
+
 .heading-with-badge {
   display: flex;
   align-items: center;

@@ -20,11 +20,17 @@ function byFile(steps: Step[]): Map<string, FileUsed> {
   return found;
 }
 
-export function ContextUsed({ steps }: Readonly<{ steps: Step[] }>) {
+/** The context layer's files that the agent relied on, closed until opened. */
+export function Sources({ steps }: Readonly<{ steps: Step[] }>) {
   const files = [...byFile(steps)];
   return (
-    <section className="panel">
-      <h2>Context used</h2>
+    <details className="panel sources">
+      <summary>
+        <h2>Sources</h2>
+        <span className="muted">
+          {files.length} {files.length === 1 ? "file" : "files"}
+        </span>
+      </summary>
       {files.length === 0 ? (
         <p className="muted">
           The agent has not looked anything up in the context layer yet.
@@ -45,6 +51,6 @@ export function ContextUsed({ steps }: Readonly<{ steps: Step[] }>) {
           </section>
         ))
       )}
-    </section>
+    </details>
   );
 }

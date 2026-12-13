@@ -32,6 +32,34 @@ it("shows a claim before the agent decides it", async () => {
   expect(screen.getByText("Maya Patel")).toBeDefined();
 });
 
+it("is titled with the claim's summary, and whose it is under it", async () => {
+  mockApi({
+    ...routes(CLAIM),
+    "GET /api/customers/CUS-3001": {
+      customer_id: "CUS-3001",
+      name: "Maya Patel",
+    },
+    "GET /api/claims/CLM-1001/work": {
+      working_since: null,
+      seconds: 75,
+      cost: 0.02,
+    },
+  });
+  render(<ClaimPage claimId="CLM-1001" />);
+  const title = await screen.findByRole("heading", { level: 1 });
+  expect(title.textContent).toBe("Flight home canceled");
+  expect(
+    await screen.findByText(
+      (_, element) =>
+        element?.textContent ===
+        "Maya Patel · CLM-1001 · $420.00 claimed · Incident Jun 18, 2026 · Submitted Jun 24, 2026",
+    ),
+  ).toBeDefined();
+  const timeline = await screen.findByRole("region", { name: "Timeline" });
+  await within(timeline).findByText(/1m 15s/);
+  expect(timeline.textContent).toContain("1m 15s · $0.02");
+});
+
 it("shows the decision, its reasons and the payment", async () => {
   mockApi(
     routes({
@@ -60,8 +88,9 @@ it("shows the decision, its reasons and the payment", async () => {
     }),
   );
   render(<ClaimPage claimId="CLM-1001" />);
-  expect(await screen.findByText("Approved")).toBeDefined();
-  expect(screen.getByText("$1,250.00")).toBeDefined();
+  const panel = within(await screen.findByRole("region", { name: "Decision" }));
+  expect(panel.getByText("Approved")).toBeDefined();
+  expect(panel.getByText("$1,250.00")).toBeDefined();
   expect(screen.getByText("The delay is covered.")).toBeDefined();
   expect(screen.getByText("Relied on: Section 3. Trip Delay")).toBeDefined();
   expect(
@@ -147,8 +176,10 @@ it("lists what the agent looked up once each, by file with its source", async ()
   );
   render(<ClaimPage claimId="CLM-1001" />);
   const panel = (
-    await screen.findByRole("heading", { name: "Context used" })
-  ).closest("section");
+    await screen.findByRole("heading", { name: "Sources" })
+  ).closest("details");
+  expect(panel?.open).toBe(false);
+  expect(panel?.textContent).toMatch(/^Sources3 files/);
   const files = within(panel ?? document.body).getAllByRole("heading", {
     level: 3,
   });
@@ -261,9 +292,10 @@ it("shows a claim left for a handler and its problems", async () => {
   render(<ClaimPage claimId="CLM-1001" />);
   expect(await screen.findByText("Left for a handler")).toBeDefined();
   expect(screen.getByText("Failed 2 times")).toBeDefined();
-  expect(await screen.findByText("Problem")).toBeDefined();
+  expect(await screen.findAllByText("Problem")).toHaveLength(2);
   const error = screen.getByText("RuntimeError: the model broke");
   expect(error.closest("li")?.className).toContain("step-error");
+  expect(error.closest("details")?.open).toBe(true);
 });
 
 it("shows a claim that failed once", async () => {
@@ -286,7 +318,7 @@ it("shows the security check first and its referral's reason", async () => {
           section: "Security check",
           decided_at: "2026-11-26T10:00:00+00:00",
           calculation: [],
-          decided_by: "UnderCover Agent, version 1",
+          decided_by: "Security check",
           manual_version: "2026.2",
           signed_off_by: null,
           signed_off_at: null,
@@ -306,6 +338,11 @@ it("shows the security check first and its referral's reason", async () => {
   );
   render(<ClaimPage claimId="CLM-1001" />);
   expect(await screen.findByText(reason)).toBeDefined();
-  expect(screen.getByText("Security check")).toBeDefined();
-  expect(screen.getByText(`Instructions found. ${reason}`)).toBeDefined();
+  const timeline = within(screen.getByRole("region", { name: "Timeline" }));
+  const check = (
+    await timeline.findByText("Security check", { selector: ".entry-title" })
+  ).closest("li");
+  expect(check?.className).toContain("tone-red");
+  expect(check?.querySelector("details")?.open).toBe(true);
+  expect(check?.textContent).toContain(`Instructions found. ${reason}`);
 });

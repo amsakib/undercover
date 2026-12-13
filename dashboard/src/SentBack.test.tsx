@@ -159,6 +159,7 @@ it("shows each decision sent back beside the current one, and the step", async (
   const step = (await screen.findByText("Sent back by Dana Whitfield")).closest(
     "li",
   );
+  expect(step?.closest("details")?.open).toBe(true);
   expect(step?.textContent).toContain(NOTE);
 });
 
@@ -185,6 +186,6 @@ it("refreshes a claim sent back until the agent decides it", async () => {
     decision: { ...APPROVAL, decision: "decline", payout: 0, calculation: [] },
   };
   await act(() => vi.advanceTimersByTimeAsync(2000));
-  expect(await screen.findByText("Declined")).toBeDefined();
+  expect(await screen.findAllByText("Declined")).toHaveLength(2);
   expect(screen.queryByText(/the next dispatch will/)).toBeNull();
 });

@@ -4,7 +4,7 @@ export function PageHeader({
   title,
   purpose,
   children,
-}: Readonly<{ title: ReactNode; purpose: string; children?: ReactNode }>) {
+}: Readonly<{ title: ReactNode; purpose: ReactNode; children?: ReactNode }>) {
   return (
     <header className="page-header">
       <div>
