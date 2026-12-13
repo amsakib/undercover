@@ -1,11 +1,19 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, POLL_MS, type EvalSet, type EvaluationRun } from "./api";
+import {
+  api,
+  POLL_MS,
+  type EvalSet,
+  type EvaluationRun,
+  type Measures,
+} from "./api";
 import { EVAL_SET_LABELS } from "./format";
 import { ModelName } from "./ModelFigures";
 import { PageHeader } from "./PageHeader";
 import { StartDialog } from "./StartDialog";
 import { RunBadge } from "./StatusBadge";
-import { MEASURES, measure } from "./measures";
+import { MeasureCards } from "./MeasureCards";
+import { measure, previousRun } from "./measures";
+import "./performance.css";
 import { useStart } from "./useStart";
 
 function StartEvaluation({ onStarted }: Readonly<{ onStarted: () => void }>) {
@@ -49,6 +57,45 @@ function StartEvaluation({ onStarted }: Readonly<{ onStarted: () => void }>) {
   );
 }
 
+function setName(run: EvaluationRun): string {
+  return `${EVAL_SET_LABELS[run.eval_set]}${run.tiny ? " (tiny)" : ""}`;
+}
+
+/** The latest finished evaluation, against the one before it on the same claims. */
+function Latest({ runs }: Readonly<{ runs: EvaluationRun[] }>) {
+  const finished = runs.filter((run) => run.status === "finished");
+  const run = finished.toSorted((a, b) => b.run_id - a.run_id).at(0);
+  if (!run) return null;
+  const before = previousRun(run, runs);
+  return (
+    <section className="panel" aria-label="Latest evaluation">
+      <div className="panel-head">
+        <h2>
+          <a href={`#/performance/${String(run.run_id)}`}>
+            Evaluation {run.run_id}
+          </a>
+        </h2>
+        <span className="muted">
+          {setName(run)}
+          {before
+            ? `, compared with evaluation ${String(before.run_id)}`
+            : ", the first to finish on these claims"}
+        </span>
+      </div>
+      <MeasureCards measures={run.measures} before={before?.measures} />
+    </section>
+  );
+}
+
+const COLUMNS: { key: keyof Measures; label: string }[] = [
+  { key: "accuracy", label: "Accuracy" },
+  { key: "straight_through", label: "Straight through" },
+  { key: "cost_of_mistakes", label: "Cost of mistakes" },
+  { key: "grade", label: "Grade" },
+  { key: "cost_per_claim", label: "Cost per claim" },
+  { key: "seconds_per_claim", label: "Time per claim" },
+];
+
 function EvaluationRow({ run }: Readonly<{ run: EvaluationRun }>) {
   return (
     <tr>
@@ -56,25 +103,47 @@ function EvaluationRow({ run }: Readonly<{ run: EvaluationRun }>) {
         <a href={`#/performance/${String(run.run_id)}`}>
           Evaluation {run.run_id}
         </a>
+        <div className="muted small">{setName(run)}</div>
       </td>
-      <td className="nowrap">
-        {EVAL_SET_LABELS[run.eval_set]}
-        {run.tiny && " (tiny)"}
-      </td>
-      <td className="num">{run.concurrency}</td>
       <td>
-        <ModelName id={run.model} />{" "}
-        <span className="muted">{run.reasoning_effort}</span>
+        <ModelName id={run.model} />
+        <div className="muted small">{run.reasoning_effort} effort</div>
       </td>
       <td>
         <RunBadge status={run.status} />
       </td>
-      {MEASURES.map(({ key }) => (
+      {COLUMNS.map(({ key }) => (
         <td key={key} className="num">
           {measure(run.measures, key)}
         </td>
       ))}
     </tr>
+  );
+}
+
+function Evaluations({ runs }: Readonly<{ runs: EvaluationRun[] }>) {
+  return (
+    <div className="table-wrap">
+      <table className="evaluations" aria-label="Evaluations">
+        <thead>
+          <tr>
+            <th>Evaluation</th>
+            <th>Model</th>
+            <th>Status</th>
+            {COLUMNS.map(({ key, label }) => (
+              <th key={key} className="num">
+                {label}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {runs.map((run) => (
+            <EvaluationRow key={run.run_id} run={run} />
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -110,39 +179,19 @@ export function PerformancePage() {
       >
         <StartEvaluation onStarted={load} />
       </PageHeader>
+      {runs && <Latest runs={runs} />}
       <section className="panel" aria-label="Evaluations">
         <h2>Evaluations</h2>
-        {error && !runs && (
-          <p className="error">The backend is not responding.</p>
-        )}
+        {!runs &&
+          (error ? (
+            <p className="error">The backend is not responding.</p>
+          ) : (
+            <p className="muted">Loading the evaluations.</p>
+          ))}
         {runs?.length === 0 && (
           <p className="muted">No evaluation has run yet.</p>
         )}
-        {runs && runs.length > 0 && (
-          <div className="table-wrap">
-            <table aria-label="Evaluations">
-              <thead>
-                <tr>
-                  <th>Evaluation</th>
-                  <th>Set</th>
-                  <th className="num">N</th>
-                  <th>Model</th>
-                  <th>Status</th>
-                  {MEASURES.map(({ key, label }) => (
-                    <th key={key} className="num">
-                      {label}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {runs.map((run) => (
-                  <EvaluationRow key={run.run_id} run={run} />
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+        {runs && runs.length > 0 && <Evaluations runs={runs} />}
       </section>
     </>
   );

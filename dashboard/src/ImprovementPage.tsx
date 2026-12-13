@@ -184,7 +184,7 @@ export function ImprovementPage() {
         </section>
       )}
       <section className="panel">
-        <h2>Held-out scores of each version</h2>
+        <h2>Each version on claims it has never seen</h2>
         <VersionChart versions={configuration.versions} />
       </section>
       {rounds.length > 0 && (

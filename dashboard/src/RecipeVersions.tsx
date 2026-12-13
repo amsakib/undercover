@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, type Recipe, type RecipeDetail } from "./api";
 import { DiffView } from "./DiffView";
 import { dateTime } from "./format";
+import { Instructions } from "./Instructions";
 
 function RecipeChange({ version }: Readonly<{ version: number }>) {
   const [detail, setDetail] = useState<RecipeDetail | null>(null);
@@ -25,7 +26,7 @@ function RecipeChange({ version }: Readonly<{ version: number }>) {
     );
   if (!detail)
     return <p className="muted">Loading recipe version {version}.</p>;
-  if (version === 1) return <pre className="instructions">{detail.text}</pre>;
+  if (version === 1) return <Instructions text={detail.text} />;
   return (
     <>
       <p>{detail.reason}</p>
@@ -63,7 +64,7 @@ export function RecipeVersions({ recipes }: Readonly<{ recipes: Recipe[] }>) {
                     : recipe.proposed_by}
                 </td>
                 <td>{recipe.reason}</td>
-                <td>
+                <td className="num">
                   <button
                     type="button"
                     onClick={() => {

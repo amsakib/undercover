@@ -8,6 +8,7 @@ import {
 import { AgentHeader } from "./AgentHeader";
 import { DiffView } from "./DiffView";
 import { dateTime, duration, percent } from "./format";
+import { Instructions } from "./Instructions";
 import { grade } from "./measures";
 import { ModelCost, ModelName } from "./ModelFigures";
 import { VersionBadge } from "./StatusBadge";
@@ -77,6 +78,79 @@ function VersionChange({ version }: Readonly<{ version: number }>) {
   );
 }
 
+function VersionTable({
+  versions,
+  onShow,
+}: Readonly<{ versions: VersionRow[]; onShow: (version: number) => void }>) {
+  return (
+    <table aria-label="Versions">
+      <thead>
+        <tr>
+          <th>Version</th>
+          <th>Status</th>
+          <th className="num">Held-out accuracy</th>
+          <th className="num">Grade</th>
+          <th className="num">Cost per claim</th>
+          <th className="num">Time per claim</th>
+          <th>Approved by</th>
+          <th>
+            <span className="sr-only">Changes</span>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {versions.map((row) => (
+          <tr key={row.version}>
+            <td className="nowrap">
+              <strong>Version {row.version}</strong>
+              <div className="muted small">
+                <ModelName id={row.model} /> at {row.reasoning_effort}
+              </div>
+            </td>
+            <td>
+              <VersionBadge status={row.status} />
+            </td>
+            <Scores row={row} />
+            <td>
+              {row.approved_by_name ?? row.proposed_by}
+              {row.approved_at && (
+                <div className="muted small nowrap">
+                  {dateTime(row.approved_at)}
+                </div>
+              )}
+            </td>
+            <td className="num">
+              <button
+                type="button"
+                onClick={() => {
+                  onShow(row.version);
+                }}
+              >
+                Show changes
+              </button>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+/** The current version's instructions, closed until opened. */
+function Current({ version }: Readonly<{ version: VersionRow }>) {
+  return (
+    <details className="panel closed-panel">
+      <summary>
+        <h2>Version {version.version}, the current version</h2>
+        <span className="muted">
+          <ModelName id={version.model} /> at {version.reasoning_effort}
+        </span>
+      </summary>
+      <Instructions text={version.instructions} />
+    </details>
+  );
+}
+
 export function VersionsPage() {
   const [configuration, setConfiguration] = useState<Configuration | null>(
     null,
@@ -117,69 +191,14 @@ export function VersionsPage() {
   return (
     <>
       {header}
-      {current && (
-        <section className="panel" aria-label="Current version">
-          <div className="panel-head">
-            <h2>Version {current.version}, the current version</h2>
-            <span>
-              <ModelName id={current.model} /> at {current.reasoning_effort}
-            </span>
-          </div>
-          <pre className="instructions">{current.instructions}</pre>
-        </section>
-      )}
       <section className="panel">
         <h2>Every version</h2>
         <div className="table-wrap">
-          <table aria-label="Versions">
-            <thead>
-              <tr>
-                <th>Version</th>
-                <th>Status</th>
-                <th>Model</th>
-                <th className="num">Held-out accuracy</th>
-                <th className="num">Grade</th>
-                <th className="num">Cost per claim</th>
-                <th className="num">Time per claim</th>
-                <th>Approved by</th>
-                <th>
-                  <span className="sr-only">Changes</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {configuration.versions.map((row) => (
-                <tr key={row.version}>
-                  <td className="figure">{row.version}</td>
-                  <td>
-                    <VersionBadge status={row.status} />
-                  </td>
-                  <td>
-                    <ModelName id={row.model} /> at {row.reasoning_effort}
-                  </td>
-                  <Scores row={row} />
-                  <td>
-                    {row.approved_by_name && row.approved_at
-                      ? `${row.approved_by_name}, ${dateTime(row.approved_at)}`
-                      : row.proposed_by}
-                  </td>
-                  <td>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShown(row.version);
-                      }}
-                    >
-                      Show changes
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <VersionTable versions={configuration.versions} onShow={setShown} />
         </div>
       </section>
       {shown !== null && <VersionChange key={shown} version={shown} />}
+      {current && <Current version={current} />}
     </>
   );
 }

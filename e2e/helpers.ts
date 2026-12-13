@@ -58,6 +58,29 @@ export async function signIn(page: Page, email = DANA, path = "/") {
   await expect(menu(page)).toBeVisible();
 }
 
+/** Check that no table is cut off at 1440 pixels with the Copilot open, or at 1280
+ * with it closed. */
+export async function expectWholeTables(page: Page) {
+  const copilot = page.getByRole("button", { name: "Copilot", exact: true });
+  const bar = page.getByRole("complementary", { name: "Copilot" });
+  for (const [width, open] of [
+    [1440, 1],
+    [1280, 0],
+  ]) {
+    await page.setViewportSize({ width, height: 900 });
+    if ((await bar.count()) !== open) await copilot.click();
+    await expect(bar).toHaveCount(open);
+    const hidden = await page
+      .getByRole("main")
+      .locator(".table-wrap")
+      .evaluateAll((wraps) =>
+        wraps.map((wrap) => wrap.scrollWidth - wrap.clientWidth),
+      );
+    expect(hidden.length).toBeGreaterThan(0);
+    expect(Math.max(...hidden)).toBeLessThanOrEqual(0);
+  }
+}
+
 export function queue(page: Page) {
   return page.getByRole("table", { name: "Claims", exact: true });
 }

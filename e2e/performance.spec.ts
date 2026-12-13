@@ -1,5 +1,13 @@
 import { expect } from "@playwright/test";
-import { askedFor, DANA, decide, openDialog, signIn, test } from "./helpers";
+import {
+  askedFor,
+  DANA,
+  decide,
+  expectWholeTables,
+  openDialog,
+  signIn,
+  test,
+} from "./helpers";
 
 test("an evaluation started on the Performance page shows its scores there", async ({
   page,
@@ -32,17 +40,23 @@ test("an evaluation started on the Performance page shows its scores there", asy
   await expect(row).toContainText("40%");
   // Two claims graded B 1.85 by the judge's stand-in, three undecided ones F 0
   await expect(row).toContainText("0.74 of 3");
-  await expect(row).toContainText("under $0.01");
+  await expectWholeTables(page);
   await row.getByRole("link", { name: `Evaluation ${id}` }).click();
 
   await expect(
     page.getByRole("heading", { name: `Evaluation ${id}` }),
   ).toBeVisible();
+  await expect(page.getByRole("region", { name: "Scores" })).toContainText(
+    "Judge cost under $0.01",
+  );
   const miss = page.getByRole("row", { name: new RegExp(`E${id}-CLM-1112`) });
   await expect(miss).toContainText("Miss");
   await expect(miss).toContainText("$1,500.00");
-  await expect(miss).toContainText("B 1.85");
-  await expect(miss).toContainText("YesNo");
+  await miss.getByRole("button", { name: /^Details/ }).click();
+  const details = page.locator(".claim-details");
+  await expect(details).toContainText(`Reasons for E${id}-CLM-1112.`);
+  await expect(details).toContainText("B 1.85");
+  await expectWholeTables(page);
   await miss.getByRole("link", { name: `E${id}-CLM-1112` }).click();
   await expect(page.getByText(`Reasons for E${id}-CLM-1112.`)).toBeVisible();
   await expect(page.getByText(/Nobody signs off an evaluation/)).toBeVisible();

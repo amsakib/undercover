@@ -58,7 +58,7 @@ const OLDER: EvaluationRun = {
   measures: { ...MEASURES, accuracy: 1 },
 };
 
-it("lists the evaluations newest first with every measure", async () => {
+it("lists the evaluations newest first with their measures", async () => {
   mockApi({ "GET /api/evaluations": [NEWER, OLDER] });
   render(<PerformancePage />);
   const table = within(
@@ -72,15 +72,7 @@ it("lists the evaluations newest first with every measure", async () => {
   );
   expect(newer.getByText("Held-out set (tiny)")).toBeDefined();
   expect(newer.getByText("Stopped")).toBeDefined();
-  for (const shown of [
-    "60%",
-    "40%",
-    "$1,850.00",
-    "80%",
-    "$0.01",
-    "20s",
-    "1m 0s",
-  ])
+  for (const shown of ["40%", "$1,850.00", "80%", "$0.01", "20s"])
     expect(newer.getByText(shown)).toBeDefined();
   const older = within(rows[2]);
   expect(older.getByText("Evaluation set")).toBeDefined();
@@ -188,7 +180,12 @@ const EVALUATION: Evaluation = {
   ],
 };
 
-it("shows an evaluation's claims beside the handlers', with the misses marked", async () => {
+async function scoredRows() {
+  const table = await screen.findByRole("table", { name: "Evaluation claims" });
+  return within(table).getAllByRole("row");
+}
+
+it("opens an evaluation on its misses, beside the handlers' answers", async () => {
   mockApi({ "GET /api/evaluations/8": EVALUATION });
   render(<EvaluationPage runId={8} />);
   expect(
@@ -197,16 +194,9 @@ it("shows an evaluation's claims beside the handlers', with the misses marked", 
   expect(
     screen.getByText("Why it stopped: The agent stopped answering"),
   ).toBeDefined();
-  expect(
-    within(screen.getByRole("list", { name: "Measures" })).getByText(
-      "$1,850.00",
-    ),
-  ).toBeDefined();
-  const rows = within(
-    screen.getByRole("table", { name: "Evaluation claims" }),
-  ).getAllByRole("row");
-  expect(rows).toHaveLength(4);
-  const miss = rows[2];
+  const misses = await scoredRows();
+  expect(misses).toHaveLength(2);
+  const miss = misses[1];
   expect(miss.className).toBe("miss");
   expect(within(miss).getByText("Miss")).toBeDefined();
   expect(within(miss).getByText("Declined")).toBeDefined();
@@ -215,8 +205,43 @@ it("shows an evaluation's claims beside the handlers', with the misses marked", 
   expect(within(miss).getByText("E8-CLM-1112").getAttribute("href")).toBe(
     "#/claims/E8-CLM-1112",
   );
-  expect(rows[1].className).toBe("");
-  expect(within(rows[3]).getByText("undecided")).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "All claims 3" }));
+  const all = await scoredRows();
+  expect(all).toHaveLength(4);
+  expect(all[1].className).toBe("");
+  expect(within(all[3]).getByText("undecided")).toBeDefined();
+});
+
+it("opens an evaluation with no misses on all its claims", async () => {
+  mockApi({
+    "GET /api/evaluations/8": { ...EVALUATION, claims: [SCORED_CLAIM] },
+  });
+  render(<EvaluationPage runId={8} />);
+  expect(await scoredRows()).toHaveLength(2);
+  fireEvent.click(screen.getByRole("button", { name: "Misses 0" }));
+  expect(screen.getByText("The agent got every claim right.")).toBeDefined();
+});
+
+it("shows every measure on the evaluation's page", async () => {
+  mockApi({ "GET /api/evaluations/8": EVALUATION });
+  render(<EvaluationPage runId={8} />);
+  const scores = await screen.findByRole("region", { name: "Scores" });
+  expect(
+    within(scores)
+      .getAllByRole("listitem")
+      .map((li) => li.textContent),
+  ).toEqual([
+    "Accuracy40%",
+    "Straight through80%",
+    "Cost of mistakes$1,850.00",
+    "Explanation grade1.85 of 3",
+    "Model cost per claim$0.01",
+    "Decision accuracy 60%",
+    "Time per claim 20s",
+    "Run time 1m 0s",
+    "Judge cost under $0.01",
+  ]);
+  expect(screen.getByText(/5 at once/)).toBeDefined();
 });
 
 it("says when there is no such evaluation", async () => {
@@ -261,29 +286,94 @@ it("shows no sign-off form on an evaluation's copy", async () => {
   expect(screen.queryByRole("button", { name: /Sign off/ })).toBeNull();
 });
 
-it("shows the average grade and the judge's cost, or Not graded", async () => {
+it("shows the grade, or Not graded", async () => {
   const ungraded = { ...OLDER, measures: { ...MEASURES, grade: null } };
   mockApi({ "GET /api/evaluations": [NEWER, ungraded] });
   render(<PerformancePage />);
   const table = within(
     await screen.findByRole("table", { name: "Evaluations" }),
   );
-  expect(table.getByText("Average grade")).toBeDefined();
-  expect(table.getByText("Judge cost")).toBeDefined();
   expect(table.getByText("1.85 of 3")).toBeDefined();
   expect(table.getByText("Not graded")).toBeDefined();
-  expect(table.getAllByText("under $0.01")).toHaveLength(2);
 });
 
-it("shows each claim's grade and its two checks as Yes or No", async () => {
+it("compares the latest finished evaluation with the one before it", async () => {
+  const latest: EvaluationRun = {
+    ...OLDER,
+    run_id: 9,
+    measures: {
+      ...MEASURES,
+      accuracy: 0.48,
+      cost_of_mistakes: 1400,
+      straight_through: 0.7,
+    },
+  };
+  mockApi({
+    "GET /api/evaluations": [
+      { ...NEWER, run_id: 10 },
+      latest,
+      { ...OLDER, run_id: 8, tiny: true },
+      { ...OLDER, measures: MEASURES },
+    ],
+  });
+  render(<PerformancePage />);
+  const panel = await screen.findByRole("region", {
+    name: "Latest evaluation",
+  });
+  expect(panel.textContent).toContain(
+    "Evaluation set, compared with evaluation 7",
+  );
+  const items = within(panel)
+    .getAllByRole("listitem")
+    .map((li) => li.textContent);
+  expect(items).toEqual([
+    "Accuracy48%+8 points, better",
+    "Straight through70%−10 points, worse",
+    "Cost of mistakes$1,400.00−$450.00, better",
+    "Explanation grade1.85 of 3No change",
+    "Model cost per claim$0.01No change",
+  ]);
+});
+
+it("compares the first evaluation of a set and size with nothing", async () => {
+  mockApi({ "GET /api/evaluations": [NEWER, OLDER] });
+  render(<PerformancePage />);
+  const panel = await screen.findByRole("region", {
+    name: "Latest evaluation",
+  });
+  expect(panel.textContent).toContain("the first to finish on these claims");
+  expect(panel.querySelectorAll(".measure-change")).toHaveLength(0);
+});
+
+it("opens a claim to its reasons, grade, time and cost", async () => {
   mockApi({ "GET /api/evaluations/8": EVALUATION });
   render(<EvaluationPage runId={8} />);
-  const rows = within(
-    await screen.findByRole("table", { name: "Evaluation claims" }),
-  ).getAllByRole("row");
-  const cells = within(rows[1]).getAllByRole("cell");
-  expect(cells.at(-3)?.textContent).toBe("A 2.60");
-  expect(cells.at(-2)?.textContent).toBe("Yes");
-  expect(cells.at(-1)?.textContent).toBe("No");
-  expect(rows[2].textContent).toContain("Not graded");
+  await scoredRows();
+  fireEvent.click(screen.getByRole("button", { name: "All claims 3" }));
+  for (const id of ["E8-CLM-1104", "E8-CLM-1112"])
+    fireEvent.click(screen.getByRole("button", { name: `Details of ${id}` }));
+  const rows = await scoredRows();
+  expect(rows).toHaveLength(6);
+  const facts = (row: HTMLElement) =>
+    [...row.querySelectorAll("dd")].map((dd) => dd.textContent);
+  expect(facts(rows[2])).toEqual([
+    "Covered.",
+    "Covered.",
+    "A 2.60",
+    "Yes",
+    "No",
+    "40s",
+    "$0.01",
+  ]);
+  expect(facts(rows[4])).toEqual([
+    "Not covered.",
+    "Covered.",
+    "Not graded",
+    "40s",
+    "$0.01",
+  ]);
+  fireEvent.click(
+    screen.getByRole("button", { name: "Details of E8-CLM-1104" }),
+  );
+  expect(await scoredRows()).toHaveLength(5);
 });

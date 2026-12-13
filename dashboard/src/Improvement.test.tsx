@@ -170,37 +170,77 @@ function routes(rounds: Round[], extra: Record<string, unknown> = {}) {
 }
 
 const STAGES: [RoundStage, number, string][] = [
-  ["first_evaluations", 2, "First evaluations 2 of 3"],
-  ["improver_working", 0, "The improver working"],
-  ["awaiting_change", 0, "A change waiting for approval"],
-  ["evaluating", 3, "Evaluations 3 of 3"],
-  ["verdict", 0, "The verdict"],
-  ["awaiting_recipe", 0, "A recipe waiting for approval"],
+  ["first_evaluations", 2, "EvaluateEvaluation 2 of 3"],
+  ["improver_working", 0, "ProposeThe improver is working"],
+  ["awaiting_change", 0, "Your approvalWaiting for a handler"],
+  ["evaluating", 3, "VerdictEvaluation 3 of 3"],
+  ["verdict", 0, "VerdictWorking it out"],
 ];
+
+async function steps() {
+  const stepper = await screen.findByRole("list", {
+    name: "Where the round has got to",
+  });
+  return within(stepper).getAllByRole("listitem");
+}
 
 it.each(STAGES)("shows the %s stage", async (stage, progress, text) => {
   routes([round({ stage, progress })]);
   renderAs(DANA, <ImprovementPage />);
-  const stepper = await screen.findByRole("list", {
-    name: "Where the round has got to",
-  });
-  const here = within(stepper)
-    .getAllByRole("listitem")
-    .find((li) => li.getAttribute("aria-current") === "step");
-  expect(here?.textContent).toBe(text);
+  const found = await steps();
+  expect(found).toHaveLength(4);
+  const here = found.filter((li) => li.getAttribute("aria-current") === "step");
+  expect(here.map((li) => li.textContent)).toEqual([text]);
+});
+
+const RECIPE_ROUND = {
+  version_tried: 2,
+  verdict: "kept",
+  why: "accuracy improved",
+} as const;
+
+it("shows a recipe after the four steps, under its own heading", async () => {
+  routes([
+    round({
+      ...RECIPE_ROUND,
+      stage: "awaiting_recipe",
+      proposal: {
+        kind: "recipe",
+        recipe: "## Recipe 3",
+        reason: "Look at the misses first.",
+        diff: [{ kind: "added", text: "Look at the misses first." }],
+      },
+    }),
+  ]);
+  renderAs(DANA, <ImprovementPage />);
+  for (const step of await steps()) expect(step.className).toBe("step-done");
+  expect(
+    screen.getByText(/^Version 2: kept\. accuracy improved/),
+  ).toBeDefined();
+  expect(
+    screen.getByRole("heading", { name: "The improver proposes a new recipe" }),
+  ).toBeDefined();
+  expect(screen.getByRole("button", { name: "Approve" })).toBeDefined();
+});
+
+it("says when the improver works on its recipe", async () => {
+  routes([round({ ...RECIPE_ROUND, stage: "improver_working" })]);
+  renderAs(DANA, <ImprovementPage />);
+  for (const step of await steps()) expect(step.className).toBe("step-done");
+  expect(screen.getByText(/now looking at its own recipe/)).toBeDefined();
 });
 
 it("keeps its layout as it polls", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   const fetchMock = routes([round({ stage: "evaluating", progress: 1 })]);
   renderAs(DANA, <ImprovementPage />);
-  await screen.findByText("Evaluations 1 of 3");
+  await screen.findByText("Evaluation 1 of 3");
   const panel = screen.getByRole("region", { name: "The open round" });
   routes([round({ stage: "evaluating", progress: 2 })]);
   await act(async () => {
     await vi.advanceTimersByTimeAsync(2100);
   });
-  expect(await screen.findByText("Evaluations 2 of 3")).toBeDefined();
+  expect(await screen.findByText("Evaluation 2 of 3")).toBeDefined();
   expect(screen.getByRole("region", { name: "The open round" })).toBe(panel);
   expect(screen.queryByText("Loading the rounds.")).toBeNull();
   expect(fetchMock).toHaveBeenCalled();
@@ -420,20 +460,40 @@ it("lists the rounds newest first with what each found", async () => {
   expect(items[1].textContent).toContain("Nothing tried");
 });
 
-it("charts the accuracy and grade of each version", async () => {
+it("charts the accuracy and the grade of each version, each on its own axis", async () => {
   routes([]);
   renderAs(DANA, <ImprovementPage />);
-  const chart = await screen.findByRole("img", {
-    name: "Held-out accuracy and grade of each version",
+  const chart = (name: RegExp) => screen.findByRole("img", { name });
+  const accuracy = await chart(/^Accuracy of each version/);
+  const grades = await chart(/^Explanation grade of each version/);
+  for (const each of [accuracy, grades]) {
+    expect(each.querySelectorAll(".dot")).toHaveLength(3);
+    // Versions 1 and 2 were kept, and 3 was rolled back
+    expect(each.querySelectorAll(".chart-line")).toHaveLength(1);
+    expect(each.querySelectorAll(".status-rolled_back .dot")).toHaveLength(1);
+  }
+  expect(accuracy.textContent).toContain("Version 2, current: 76%");
+  expect(accuracy.textContent).toContain("v2 current");
+  expect(grades.textContent).toContain("Version 3, rolled back: 1.80 of 3");
+  const key = accuracy.closest("figure")?.querySelector("figcaption");
+  expect(key?.textContent.trim()).toBe("Kept Rolled back");
+  const rows = within(
+    screen.getByRole("table", { name: "Versions on the charts" }),
+  ).getAllByRole("row");
+  expect(rows[3].textContent).toBe("Version 3Rolled back60%1.80 of 3");
+});
+
+it("charts a version being tried off the line", async () => {
+  routes([], {
+    "GET /api/configuration": {
+      current: 1,
+      versions: [versionRow(2, "tried", 0.7), versionRow(1, "current", 0.64)],
+    },
   });
-  expect(chart.querySelectorAll("circle")).toHaveLength(3);
-  expect(chart.querySelectorAll("rect")).toHaveLength(3);
-  expect(chart.textContent).toContain("Version 2 accuracy 76%");
-  expect(chart.textContent).toContain("Version 3 grade 1.80 of 3");
-  expect(chart.textContent).toContain("v2 current");
-  const legend = chart.closest("figure")?.querySelector("figcaption");
-  expect(legend?.textContent).toContain("Kept");
-  expect(legend?.textContent).toContain("Rolled back");
+  renderAs(DANA, <ImprovementPage />);
+  const accuracy = await screen.findByRole("img", { name: /^Accuracy/ });
+  expect(accuracy.querySelectorAll(".chart-line")).toHaveLength(0);
+  expect(accuracy.querySelectorAll(".status-tried .dot")).toHaveLength(1);
 });
 
 it("opens a recipe version to its diff", async () => {

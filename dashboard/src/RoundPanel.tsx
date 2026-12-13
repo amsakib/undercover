@@ -1,46 +1,44 @@
 import { useState } from "react";
-import { api, type Round, type RoundStage } from "./api";
+import { api, type Round } from "./api";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { DiffView } from "./DiffView";
 import { ModelName } from "./ModelFigures";
 import { useHandler } from "./handler";
+import { Icon } from "./icons";
+import { roundSteps } from "./roundSteps";
 
-const STEPS: { stages: RoundStage[]; label: string; counted?: boolean }[] = [
-  { stages: ["first_evaluations"], label: "First evaluations", counted: true },
-  { stages: ["improver_working"], label: "The improver working" },
-  { stages: ["awaiting_change"], label: "A change waiting for approval" },
-  { stages: ["evaluating"], label: "Evaluations", counted: true },
-  { stages: ["verdict"], label: "The verdict" },
-  { stages: ["awaiting_recipe"], label: "A recipe waiting for approval" },
-  { stages: ["finished", "stopped"], label: "Finished" },
-];
-
-function stepLabel(round: Round, step: (typeof STEPS)[number]): string {
-  if (step.stages.includes("stopped") && round.stage === "stopped")
-    return "Stopped";
-  if (!step.counted || !step.stages.includes(round.stage)) return step.label;
-  return `${step.label} ${String(round.progress)} of ${String(round.evaluation_sets.length)}`;
-}
-
-export function Stepper({ round }: Readonly<{ round: Round }>) {
-  const at = STEPS.findIndex((s) => s.stages.includes(round.stage));
+/** Where a round has got to, in its four steps. */
+function Stepper({ round }: Readonly<{ round: Round }>) {
+  const tone = round.stage === "awaiting_change" ? "amber" : "blue";
   return (
     <ol className="stepper" aria-label="Where the round has got to">
-      {STEPS.map((step, i) => {
-        let state = "step-ahead";
-        if (i < at) state = "step-done";
-        if (i === at) state = "step-here";
-        return (
-          <li
-            key={step.label}
-            className={state}
-            aria-current={i === at ? "step" : undefined}
-          >
-            {stepLabel(round, step)}
-          </li>
-        );
-      })}
+      {roundSteps(round).map(({ label, state, note }) => (
+        <li
+          key={label}
+          className={
+            state === "here" ? `step-here tone-${tone}` : `step-${state}`
+          }
+          aria-current={state === "here" ? "step" : undefined}
+        >
+          <strong>{label}</strong>
+          {state === "done" && <span className="sr-only">Done</span>}
+          {note && <span>{note}</span>}
+        </li>
+      ))}
     </ol>
+  );
+}
+
+/** What a round decided about the version it tried, with the recipe to come. */
+function Verdict({ round }: Readonly<{ round: Round }>) {
+  if (round.verdict === null) return null;
+  return (
+    <p>
+      Version {round.version_tried}:{" "}
+      {round.verdict === "kept" ? "kept" : "rolled back"}. {round.why}
+      {round.stage === "improver_working" &&
+        ". The improver is now looking at its own recipe."}
+    </p>
   );
 }
 
@@ -100,7 +98,7 @@ function Decide({
 
   return (
     <>
-      <div className="actions">
+      <div className="actions decide">
         <button
           type="button"
           className="primary"
@@ -109,6 +107,7 @@ function Decide({
             setAsking("approve");
           }}
         >
+          <Icon name="approve" />
           Approve
         </button>
         <button
@@ -118,10 +117,11 @@ function Decide({
             setAsking("reject");
           }}
         >
+          <Icon name="decline" />
           Reject
         </button>
+        {refused && <span className="muted">{refused}.</span>}
       </div>
-      {refused && <p className="muted">{refused}.</p>}
       {problem && (
         <p className="error" role="alert">
           {problem}
@@ -187,6 +187,7 @@ export function RoundPanel({
         </span>
       </div>
       <Stepper round={round} />
+      <Verdict round={round} />
       {waiting && (
         <>
           <Proposal round={round} />

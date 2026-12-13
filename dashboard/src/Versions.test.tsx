@@ -87,6 +87,15 @@ it("shows the current version and every version with its scores", async () => {
   expect(
     screen.getByRole("heading", { level: 1, name: "Agent" }),
   ).toBeDefined();
+  const open = screen
+    .getByText(/Refer a claim over \$5,000\./)
+    .closest("details");
+  expect(open?.open).toBe(false);
+  expect(
+    within(open ?? document.body).getByRole("heading", {
+      name: "UnderCover Agent",
+    }),
+  ).toBeDefined();
   const rows = within(
     screen.getByRole("table", { name: "Versions" }),
   ).getAllByRole("row");

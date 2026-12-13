@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { askedFor, DANA, signIn, test } from "./helpers";
+import { askedFor, DANA, expectWholeTables, signIn, test } from "./helpers";
 
 test("Dana starts a round, and approves its proposal after seeing its diff", async ({
   page,
@@ -21,10 +21,14 @@ test("Dana starts a round, and approves its proposal after seeing its diff", asy
   await agent.post(`/api/rounds/${String(roundId)}/stage`, {
     data: { stage: "improver_working", progress: 0 },
   });
+  const more = Array.from(
+    { length: 60 },
+    (_, i) => `\n- Check number ${String(i)}.`,
+  ).join("");
   const proposed = await agent.post(`/api/rounds/${String(roundId)}/proposal`, {
     data: {
       kind: "change",
-      instructions: `${instructions}\nCheck every receipt against the items.`,
+      instructions: `${instructions}\nCheck every receipt against the items.${more}`,
       model: "openai/gpt-6-luna",
       reasoning_effort: "medium",
       reason: "The agent missed receipts that didn't match.",
@@ -40,6 +44,11 @@ test("Dana starts a round, and approves its proposal after seeing its diff", asy
   await expect(
     open.getByLabel("Added: Check every receipt against the items."),
   ).toBeVisible();
+  await open.getByRole("heading", { name: "Round 1" }).scrollIntoViewIfNeeded();
+  for (const name of ["Approve", "Reject"])
+    await expect(open.getByRole("button", { name })).toBeInViewport({
+      ratio: 1,
+    });
   await open.getByRole("button", { name: "Approve" }).click();
   const dialog = page.getByRole("dialog", { name: "Approve this version?" });
   const review = await askedFor(
@@ -61,4 +70,8 @@ test("Dana starts a round, and approves its proposal after seeing its diff", asy
   });
   await agent.post(`/api/rounds/${String(roundId)}/finish`);
   await expect(page.getByText("No round is open")).toBeVisible();
+  await expectWholeTables(page);
+  await page.getByRole("link", { name: "Versions" }).click();
+  await expect(page.getByRole("table", { name: "Versions" })).toBeVisible();
+  await expectWholeTables(page);
 });

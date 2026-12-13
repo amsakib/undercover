@@ -61,7 +61,7 @@ function Claims({
   const listed = onlyRun ? claims.filter((c) => inRun.has(c.claim_id)) : claims;
   const shown = tab ? listed.filter((claim) => tabOf(claim) === tab) : listed;
   return (
-    <section className="panel claims-panel" aria-label="Claims">
+    <section className="panel tabbed-panel" aria-label="Claims">
       <Tabs claims={listed} chosen={tab} onChoose={setTab} />
       {shown.length === 0 ? (
         <p className="muted">

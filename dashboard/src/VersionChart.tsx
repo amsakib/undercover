@@ -1,15 +1,10 @@
-import type { VersionRow, VersionStatus } from "./api";
+import type { Measures, VersionRow, VersionStatus } from "./api";
 import { percent } from "./format";
 import { grade } from "./measures";
 
-const WIDTH = 1040;
-const HEIGHT = 240;
-const LEFT = 56;
-const RIGHT = 56;
-const TOP = 16;
-const BOTTOM = 40;
-const TICKS = [0, 0.25, 0.5, 0.75, 1];
-const MAX_GRADE = 3;
+const HEIGHT = 160;
+const TOP = 12;
+const BOTTOM = 28;
 
 const STATUS_WORDS: Record<VersionStatus, string> = {
   current: "Current",
@@ -21,61 +16,149 @@ const STATUS_WORDS: Record<VersionStatus, string> = {
 interface Point {
   version: number;
   status: VersionStatus;
-  accuracy: number;
-  grade: number | null;
+  measures: Measures;
 }
+
+interface Scale {
+  label: string;
+  /** The distance between two lines of the grid. */
+  step: number;
+  most: number;
+  value: (measures: Measures) => number | null;
+  tick: (value: number) => string;
+  show: (value: number) => string;
+}
+
+const ACCURACY: Scale = {
+  label: "Accuracy",
+  step: 0.25,
+  most: 1,
+  value: (measures) => measures.accuracy,
+  tick: percent,
+  show: percent,
+};
+
+const GRADE: Scale = {
+  label: "Explanation grade",
+  step: 1,
+  most: 3,
+  value: (measures) => measures.grade,
+  tick: String,
+  show: grade,
+};
 
 function points(versions: VersionRow[]): Point[] {
   return versions
-    .filter((v) => v.scores.held_out.measures)
-    .map((v) => {
-      const held = v.scores.held_out.measures;
-      return {
-        version: v.version,
-        status: v.status,
-        accuracy: held?.accuracy ?? 0,
-        grade: held?.grade ?? null,
-      };
-    })
+    .flatMap(({ version, status, scores }) =>
+      scores.held_out.measures
+        ? [{ version, status, measures: scores.held_out.measures }]
+        : [],
+    )
     .sort((a, b) => a.version - b.version);
 }
 
-function ChartLegend() {
+const inLine = ({ status }: Point) => status === "kept" || status === "current";
+
+/** One measure of each version. A line joins those that were kept. */
+function MeasureChart({
+  shown,
+  scale,
+}: Readonly<{ shown: Point[]; scale: Scale }>) {
+  const placed = shown.flatMap((point, i) => {
+    const value = scale.value(point.measures);
+    const x = `${String(((i + 0.5) * 100) / shown.length)}%`;
+    return value === null ? [] : [{ ...point, value, x }];
+  });
+  const least = Math.min(scale.most, ...placed.map((p) => p.value));
+  const bottom = Math.max(
+    0,
+    Math.min(
+      Math.floor(least / scale.step) * scale.step,
+      scale.most - 2 * scale.step,
+    ),
+  );
+  const y = (value: number) =>
+    TOP +
+    ((scale.most - value) / (scale.most - bottom)) * (HEIGHT - TOP - BOTTOM);
+  const ticks = Array.from(
+    { length: Math.round((scale.most - bottom) / scale.step) + 1 },
+    (_, i) => bottom + i * scale.step,
+  );
+  const line = placed.filter(inLine);
   return (
-    <figcaption className="chart-legend">
-      <span>
-        <svg width="12" height="12" aria-hidden="true">
-          <circle cx="6" cy="6" r="5" className="legend-shape" />
-        </svg>{" "}
-        Accuracy, left axis
-      </span>
-      <span>
-        <svg width="12" height="12" aria-hidden="true">
-          <rect
-            x="2"
-            y="2"
-            width="8"
-            height="8"
-            transform="rotate(45 6 6)"
-            className="legend-shape"
+    <div>
+      <h3>{scale.label}</h3>
+      <svg
+        height={HEIGHT}
+        role="img"
+        aria-label={`${scale.label} of each version on the held-out set`}
+      >
+        {ticks.map((tick) => (
+          <g key={tick} className="chart-grid">
+            <line x1="0" x2="100%" y1={y(tick)} y2={y(tick)} />
+            <text x={-8} y={y(tick)} textAnchor="end" dy="0.32em">
+              {scale.tick(tick)}
+            </text>
+          </g>
+        ))}
+        {line.slice(1).map((to, i) => (
+          <line
+            key={to.version}
+            className="chart-line"
+            x1={line[i].x}
+            y1={y(line[i].value)}
+            x2={to.x}
+            y2={y(to.value)}
           />
-        </svg>{" "}
-        Grade of 3, right axis
-      </span>
-      {(["current", "kept", "rolled_back"] as const).map((status) => (
-        <span key={status} className={`status-${status}`}>
+        ))}
+        {placed.map((p) => (
+          <g key={p.version} className={`chart-point status-${p.status}`}>
+            <circle className="dot" cx={p.x} cy={y(p.value)} r={5} />
+            <circle className="reach" cx={p.x} cy={y(p.value)} r={16}>
+              <title>{`Version ${String(p.version)}, ${STATUS_WORDS[p.status].toLowerCase()}: ${scale.show(p.value)}`}</title>
+            </circle>
+            {p.status === "current" && (
+              <text
+                className="chart-value"
+                x={p.x}
+                y={y(p.value)}
+                dx={12}
+                dy="0.32em"
+              >
+                {scale.show(p.value)}
+              </text>
+            )}
+            <text x={p.x} y={HEIGHT - 8} textAnchor="middle">
+              {p.status === "current"
+                ? `v${String(p.version)} current`
+                : `v${String(p.version)}`}
+            </text>
+          </g>
+        ))}
+      </svg>
+    </div>
+  );
+}
+
+function Key({ shown }: Readonly<{ shown: Point[] }>) {
+  const statuses = (["kept", "rolled_back", "tried"] as const).filter(
+    (status) =>
+      shown.some((point) =>
+        status === "kept" ? inLine(point) : point.status === status,
+      ),
+  );
+  return (
+    <figcaption className="chart-key">
+      {statuses.map((status) => (
+        <span key={status} className={`chart-point status-${status}`}>
           <svg width="12" height="12" aria-hidden="true">
-            <circle cx="6" cy="6" r="5" />
+            <circle className="dot" cx="6" cy="6" r="5" />
           </svg>{" "}
           {STATUS_WORDS[status]}
         </span>
       ))}
     </figcaption>
   );
-}
-
-function y(share: number): number {
-  return TOP + (1 - share) * (HEIGHT - TOP - BOTTOM);
 }
 
 export function VersionChart({
@@ -89,59 +172,27 @@ export function VersionChart({
         evaluates the current version.
       </p>
     );
-  const step = (WIDTH - LEFT - RIGHT) / Math.max(shown.length, 1);
-  const x = (i: number) => LEFT + step * (i + 0.5);
   return (
     <figure className="chart">
-      <svg
-        viewBox={`0 0 ${String(WIDTH)} ${String(HEIGHT)}`}
-        role="img"
-        aria-label="Held-out accuracy and grade of each version"
-      >
-        {TICKS.map((tick) => (
-          <g key={tick} className="chart-grid">
-            <line x1={LEFT} x2={WIDTH - RIGHT} y1={y(tick)} y2={y(tick)} />
-            <text x={LEFT - 8} y={y(tick)} textAnchor="end" dy="0.32em">
-              {percent(tick)}
-            </text>
-            <text x={WIDTH - RIGHT + 8} y={y(tick)} dy="0.32em">
-              {(tick * MAX_GRADE).toFixed(2)}
-            </text>
-          </g>
-        ))}
-        {shown.map((p, i) => (
-          <g key={p.version} className={`chart-point status-${p.status}`}>
-            <circle cx={x(i) - 8} cy={y(p.accuracy)} r={6}>
-              <title>{`Version ${String(p.version)} accuracy ${percent(p.accuracy)}`}</title>
-            </circle>
-            {p.grade !== null && (
-              <rect
-                x={x(i) + 2}
-                y={y(p.grade / MAX_GRADE) - 6}
-                width={12}
-                height={12}
-                transform={`rotate(45 ${String(x(i) + 8)} ${String(y(p.grade / MAX_GRADE))})`}
-              >
-                <title>{`Version ${String(p.version)} grade ${grade(p.grade)}`}</title>
-              </rect>
-            )}
-            <text x={x(i)} y={HEIGHT - BOTTOM + 18} textAnchor="middle">
-              {p.status === "current"
-                ? `v${String(p.version)} current`
-                : `v${String(p.version)}`}
-            </text>
-          </g>
-        ))}
-      </svg>
-      <ChartLegend />
-      <table className="sr-only" aria-label="Versions on the chart">
+      <MeasureChart shown={shown} scale={ACCURACY} />
+      <MeasureChart shown={shown} scale={GRADE} />
+      <Key shown={shown} />
+      <table className="sr-only" aria-label="Versions on the charts">
+        <thead>
+          <tr>
+            <th>Version</th>
+            <th>Status</th>
+            <th>Accuracy</th>
+            <th>Grade</th>
+          </tr>
+        </thead>
         <tbody>
-          {shown.map((p) => (
-            <tr key={p.version}>
-              <td>Version {p.version}</td>
-              <td>{STATUS_WORDS[p.status]}</td>
-              <td>{percent(p.accuracy)}</td>
-              <td>{grade(p.grade)}</td>
+          {shown.map(({ version, status, measures }) => (
+            <tr key={version}>
+              <td>Version {version}</td>
+              <td>{STATUS_WORDS[status]}</td>
+              <td>{percent(measures.accuracy)}</td>
+              <td>{grade(measures.grade)}</td>
             </tr>
           ))}
         </tbody>

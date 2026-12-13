@@ -24,7 +24,7 @@ function byFile(steps: Step[]): Map<string, FileUsed> {
 export function Sources({ steps }: Readonly<{ steps: Step[] }>) {
   const files = [...byFile(steps)];
   return (
-    <details className="panel sources">
+    <details className="panel closed-panel">
       <summary>
         <h2>Sources</h2>
         <span className="muted">

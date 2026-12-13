@@ -210,6 +210,8 @@ Recruiters may open the live link on a phone, so every page fits a screen 390 pi
 | `stages.ts` (new), `Timeline.tsx`, `RecordedStep.tsx` (new), `ClaimDetails.tsx` (new) | Steps into stages, with no rendering; showing them, renamed from `Activity.tsx`; one step; the claim and the policy. `stages.ts` is not `timeline.ts`, which Windows and macOS can't tell from `Timeline.tsx` |
 | `Sources.tsx` | The closed Sources panel, renamed from `ContextUsed.tsx` |
 | `PerformancePage.tsx`, `EvaluationPage.tsx`, `measures.ts` | Renamed from `ScoreboardPage.tsx`; the five measures and their change |
+| `MeasureCards.tsx`, `ScoredClaims.tsx` (new) | The five measures with their changes; an evaluation's claims, out of `EvaluationPage.tsx` |
+| `roundSteps.ts`, `Instructions.tsx` (new) | Which of the four steps a round is in; an agent's instructions as formatted text |
 | `AgentHeader.tsx` (new), `ImprovementPage.tsx`, `VersionsPage.tsx` | The title and tabs, and what each tab holds. `VersionsPage.tsx` is renamed from `ConfigurationPage.tsx` |
 | `RoundPanel.tsx`, `RoundList.tsx`, `VersionChart.tsx` | Four steps; one line a round; two charts |
 | `SignInPage.tsx` | The split page |
@@ -273,15 +275,15 @@ Each phase leaves the dashboard working and consistent, so the work can stop aft
 
 ### Phase 5: Performance and Agent
 
-- [ ] The change beside each measure is from the last finished evaluation of the same set and size. The first one shows none
-- [ ] A change for the better is green whichever way the number moved, so a lower cost is green
-- [ ] An evaluation opens on its misses, or on all its claims when there are none
-- [ ] Every measure in `docs/SPEC.md` is still on the evaluation's page
-- [ ] No table is cut off at 1440 pixels with the Copilot open, or at 1280 with it closed
-- [ ] Each round stage maps to the right one of the four steps, a recipe waiting for approval included
-- [ ] The charts show versions that are current, kept, rolled back and being tried, and screen readers still get the figures as a table
-- [ ] Approve and Reject are in view while a long diff scrolls, and still ask for confirmation
-- [ ] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
+- [x] The change beside each measure is from the last finished evaluation of the same set and size. The first one shows none
+- [x] A change for the better is green whichever way the number moved, so a lower cost is green
+- [x] An evaluation opens on its misses, or on all its claims when there are none
+- [x] Every measure in `docs/SPEC.md` is still on the evaluation's page
+- [x] No table is cut off at 1440 pixels with the Copilot open, or at 1280 with it closed
+- [x] Each round stage maps to the right one of the four steps, a recipe waiting for approval included
+- [x] The charts show versions that are current, kept, rolled back and being tried, and screen readers still get the figures as a table
+- [x] Approve and Reject are in view while a long diff scrolls, and still ask for confirmation
+- [x] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
 
 ### Phase 6: signing in, the documents and a last look
 
