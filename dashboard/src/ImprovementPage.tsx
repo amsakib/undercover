@@ -6,8 +6,10 @@ import {
   type Recipe,
   type Round,
 } from "./api";
+import "./agent.css";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { useHandler } from "./handler";
+import { Icon } from "./icons";
 import { PageHeader } from "./PageHeader";
 import { RecipeVersions } from "./RecipeVersions";
 import { RoundList } from "./RoundList";
@@ -82,16 +84,19 @@ function RoundActions({
             setAsking("stop");
           }}
         >
+          <Icon name="stop" />
           Stop round
         </button>
       ) : (
         <button
           type="button"
+          className="primary"
           disabled={refused !== null}
           onClick={() => {
             setAsking("start");
           }}
         >
+          <Icon name="start" />
           Start a round
         </button>
       )}

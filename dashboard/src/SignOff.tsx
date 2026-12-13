@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api, type Claim } from "./api";
 import { money } from "./format";
+import { Icon } from "./icons";
 import { useHandler } from "./handler";
 
 const NOTE_LIMIT = 1000;
@@ -40,6 +41,7 @@ export function SignOff({
       <div className="signoff-form">
         <button
           type="button"
+          className="primary"
           disabled={disabled}
           onClick={() => {
             send(
@@ -48,6 +50,7 @@ export function SignOff({
             );
           }}
         >
+          <Icon name="sign_off" />
           Sign off {money(payout)}
           {handler && !refused && ` as ${handler.name}`}
         </button>
@@ -76,11 +79,8 @@ export function SignOff({
           />
         </label>
         <div className="signoff-form">
-          <button
-            type="submit"
-            className="secondary"
-            disabled={disabled || note.trim() === ""}
-          >
+          <button type="submit" disabled={disabled || note.trim() === ""}>
+            <Icon name="send_back" />
             Send back
           </button>
           <span className="muted">

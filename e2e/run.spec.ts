@@ -79,6 +79,13 @@ test("a dispatch and a claim are stopped, and resumed from the dashboard", async
       data: { thread_id: `${claimId}-e2e` },
     });
 
+  await expect(row(first)).toContainText("In progress");
+  const moving = () => page.evaluate(() => document.getAnimations().length);
+  expect(await moving()).toBeGreaterThan(0);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  expect(await moving()).toBe(0);
+  await page.emulateMedia({ reducedMotion: null });
+
   await row(first).getByRole("button", { name: "Stop" }).click();
   await expect(
     row(first).getByRole("button", { name: "Stopping" }),

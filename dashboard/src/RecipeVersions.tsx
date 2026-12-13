@@ -56,7 +56,7 @@ export function RecipeVersions({ recipes }: Readonly<{ recipes: Recipe[] }>) {
           <tbody>
             {recipes.map((recipe) => (
               <tr key={recipe.version}>
-                <td className="mono">{recipe.version}</td>
+                <td className="figure">{recipe.version}</td>
                 <td>
                   {recipe.approved_by_name && recipe.approved_at
                     ? `${recipe.approved_by_name}, ${dateTime(recipe.approved_at)}`
@@ -66,7 +66,6 @@ export function RecipeVersions({ recipes }: Readonly<{ recipes: Recipe[] }>) {
                 <td>
                   <button
                     type="button"
-                    className="secondary"
                     onClick={() => {
                       setShown(recipe.version);
                     }}

@@ -1,6 +1,7 @@
 import type { Measures, Round, RoundDecision } from "./api";
-import { cost, dateTime, percent } from "./format";
+import { dateTime, percent } from "./format";
 import { grade } from "./measures";
+import { ModelCost } from "./ModelFigures";
 import { RoundBadge } from "./StatusBadge";
 
 const ENDED: Round["stage"][] = ["finished", "stopped"];
@@ -42,7 +43,9 @@ export function RoundList({ rounds }: Readonly<{ rounds: Round[] }>) {
             <h3>
               Round {round.round_id} <RoundBadge round={round} />
             </h3>
-            <span className="mono">{cost(round.cost)}</span>
+            <span className="figure">
+              <ModelCost amount={round.cost} />
+            </span>
           </div>
           <p className="muted">
             Started by {round.started_by_name ?? round.started_by},{" "}
@@ -62,13 +65,13 @@ export function RoundList({ rounds }: Readonly<{ rounds: Round[] }>) {
               </>
             )}
             <dt>Held-out accuracy</dt>
-            <dd className="mono">
+            <dd className="figure">
               {beforeAfter(round.before, round.after, (m) =>
                 percent(m.accuracy),
               )}
             </dd>
             <dt>Held-out grade</dt>
-            <dd className="mono">
+            <dd className="figure">
               {beforeAfter(round.before, round.after, (m) => grade(m.grade))}
             </dd>
             <dt>Verdict</dt>

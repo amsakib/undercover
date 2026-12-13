@@ -117,7 +117,6 @@ function TopBar({
         )}
         <button
           type="button"
-          className="secondary"
           onClick={() => {
             void signOut();
           }}

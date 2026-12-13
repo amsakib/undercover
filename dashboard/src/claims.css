@@ -1,0 +1,24 @@
+.run-actions {
+  margin: 0 0 1rem;
+}
+
+.run-actions:empty {
+  display: none;
+}
+
+.run-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+  margin: 0 0 1rem;
+}
+
+.run-totals strong {
+  display: block;
+  font-size: 1.25rem;
+}
+
+.summary {
+  margin: 1rem 0 0;
+  padding-left: 1.25rem;
+}

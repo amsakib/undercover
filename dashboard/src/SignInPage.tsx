@@ -1,5 +1,6 @@
 import { useState, type SyntheticEvent } from "react";
 import { signIn } from "./auth";
+import "./signin.css";
 
 export function SignInPage({ notice }: Readonly<{ notice: string }>) {
   const [email, setEmail] = useState("");
@@ -56,7 +57,7 @@ export function SignInPage({ notice }: Readonly<{ notice: string }>) {
             }}
           />
         </label>
-        <button type="submit" disabled={busy}>
+        <button type="submit" className="primary" disabled={busy}>
           {busy ? "Signing in" : "Sign in"}
         </button>
         {error && (

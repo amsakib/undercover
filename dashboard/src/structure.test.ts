@@ -25,6 +25,11 @@ it("reaches Supabase only from auth.ts", () => {
       expect(text, name).not.toMatch(/@supabase\/supabase-js/);
 });
 
+it("takes icons from Lucide only in icons.tsx", () => {
+  for (const [name, text] of sources())
+    if (name !== "icons.tsx") expect(text, name).not.toMatch(/lucide-react/);
+});
+
 it("never asks with the browser's own confirm", () => {
   for (const [name, text] of sources())
     expect(text, name).not.toMatch(/\bconfirm\(/);

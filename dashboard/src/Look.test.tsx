@@ -1,13 +1,7 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type {
-  Round,
-  RoundStage,
-  RunStatus,
-  Status,
-  VersionStatus,
-} from "./api";
+import type { RoundStage, RunStatus, Status, VersionStatus } from "./api";
 import { App } from "./App";
 import * as auth from "./auth";
 import { ClaimPage } from "./ClaimPage";
@@ -138,16 +132,10 @@ it("shows every status with a color and a word", () => {
   ];
   for (const stage of stages)
     for (const verdict of ["kept", "rolled_back", null] as const)
-      badges.push(
-        <RoundBadge
-          round={
-            { stage, verdict } as Pick<Round, "stage" | "verdict"> as Round
-          }
-        />,
-      );
+      badges.push(<RoundBadge round={{ stage, verdict }} />);
   for (const element of badges) {
     const [className, word] = badgeOf(element);
-    expect(className).toMatch(/\btone-(green|yellow|orange|blue|red|grey)\b/);
+    expect(className).toMatch(/\btone-(blue|amber|green|red|grey)\b/);
     expect(word.trim()).not.toBe("");
   }
 });

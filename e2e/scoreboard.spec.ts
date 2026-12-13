@@ -32,7 +32,7 @@ test("an evaluation started on the scoreboard shows its scores there", async ({
   await expect(row).toContainText("40%");
   // Two claims graded B 1.85 by the judge's stand-in, three undecided ones F 0
   await expect(row).toContainText("0.74 of 3");
-  await expect(row).toContainText("$0.0008");
+  await expect(row).toContainText("under $0.01");
   await row.getByRole("link", { name: `Evaluation ${id}` }).click();
 
   await expect(

@@ -1,9 +1,11 @@
 import type { Run, RunSummary } from "./api";
+import { ModelCost, ModelName } from "./ModelFigures";
+import "./claims.css";
 import { StartDispatch } from "./StartDispatch";
 import { ClaimStopResume, DispatchStopResume } from "./StopResume";
 import { StopReason } from "./StopReason";
 import { ClaimBadge, DecisionBadge, RunBadge } from "./StatusBadge";
-import { cost, duration, money, RUN_STATUS_LABELS, time } from "./format";
+import { duration, money, RUN_STATUS_LABELS, time } from "./format";
 
 function claimList(ids: string[]) {
   return ids.map((id, i) => (
@@ -60,7 +62,7 @@ function RunDetails({
         </div>
         <p className="muted">
           {run.concurrency} claim agents at once ·{" "}
-          {RUN_STATUS_LABELS[run.status]} · {run.model}
+          {RUN_STATUS_LABELS[run.status]} · <ModelName id={run.model} />
         </p>
       </div>
       {run.stopping && (
@@ -80,11 +82,13 @@ function RunDetails({
         </span>
         <span>
           <span className="muted">Model cost</span>
-          <strong className="mono">{cost(run.cost)}</strong>
+          <strong className="figure">
+            <ModelCost amount={run.cost} />
+          </strong>
         </span>
         <span>
           <span className="muted">Time</span>
-          <strong className="mono">{duration(run.seconds)}</strong>
+          <strong className="figure">{duration(run.seconds)}</strong>
         </span>
       </div>
       {run.claims.length === 0 ? (
@@ -118,7 +122,7 @@ function RunDetails({
                     {claim.decision ? (
                       <span className="decision-cell">
                         <DecisionBadge decision={claim.decision.decision} />
-                        <span className="mono">
+                        <span className="figure">
                           {money(claim.decision.payout)}
                         </span>
                       </span>
@@ -126,11 +130,13 @@ function RunDetails({
                       <span className="muted">None yet</span>
                     )}
                   </td>
-                  <td className="mono">
+                  <td className="figure">
                     {claim.started_at ? time(claim.started_at) : "Not yet"}
                   </td>
-                  <td className="num mono">{duration(claim.seconds)}</td>
-                  <td className="num mono">{cost(claim.cost)}</td>
+                  <td className="num">{duration(claim.seconds)}</td>
+                  <td className="num">
+                    <ModelCost amount={claim.cost} />
+                  </td>
                   <td>
                     <ClaimStopResume claim={claim} onAsked={onAsked} />
                   </td>

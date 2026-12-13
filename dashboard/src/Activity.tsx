@@ -93,7 +93,8 @@ export function Activity({
           {steps.map((step) => (
             <li key={step.step_id} className={`step step-${step.kind}`}>
               <span className="step-meta">
-                <span className="mono">{time(step.at)}</span> {kindLabel(step)}
+                <span className="figure">{time(step.at)}</span>{" "}
+                {kindLabel(step)}
               </span>
               <StepText step={step} />
             </li>

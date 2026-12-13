@@ -6,8 +6,9 @@ import {
   type VersionRow,
 } from "./api";
 import { DiffView } from "./DiffView";
-import { cost, dateTime, duration, percent } from "./format";
+import { dateTime, duration, percent } from "./format";
 import { grade } from "./measures";
+import { ModelCost, ModelName } from "./ModelFigures";
 import { PageHeader } from "./PageHeader";
 import { VersionBadge } from "./StatusBadge";
 
@@ -21,10 +22,12 @@ function Scores({ row }: Readonly<{ row: VersionRow }>) {
     );
   return (
     <>
-      <td className="num mono">{percent(held.accuracy)}</td>
-      <td className="num mono">{grade(held.grade)}</td>
-      <td className="num mono">{cost(held.cost_per_claim)}</td>
-      <td className="num mono">{duration(held.seconds_per_claim)}</td>
+      <td className="num">{percent(held.accuracy)}</td>
+      <td className="num">{grade(held.grade)}</td>
+      <td className="num">
+        <ModelCost amount={held.cost_per_claim} />
+      </td>
+      <td className="num">{duration(held.seconds_per_claim)}</td>
     </>
   );
 }
@@ -57,9 +60,10 @@ function VersionChange({ version }: Readonly<{ version: number }>) {
         <>
           <dl>
             <dt>Model</dt>
-            <dd className="mono">
-              {detail.before.model} at {detail.before.reasoning_effort} →{" "}
-              {detail.model} at {detail.reasoning_effort}
+            <dd>
+              <ModelName id={detail.before.model} /> at{" "}
+              {detail.before.reasoning_effort} → <ModelName id={detail.model} />{" "}
+              at {detail.reasoning_effort}
             </dd>
           </dl>
           <DiffView lines={detail.diff} label="Changes to the instructions" />
@@ -122,8 +126,8 @@ export function ConfigurationPage() {
         <section className="panel" aria-label="Current version">
           <div className="panel-head">
             <h2>Version {current.version}, the current version</h2>
-            <span className="mono">
-              {current.model} at {current.reasoning_effort}
+            <span>
+              <ModelName id={current.model} /> at {current.reasoning_effort}
             </span>
           </div>
           <pre className="instructions">{current.instructions}</pre>
@@ -151,12 +155,12 @@ export function ConfigurationPage() {
             <tbody>
               {configuration.versions.map((row) => (
                 <tr key={row.version}>
-                  <td className="mono">{row.version}</td>
+                  <td className="figure">{row.version}</td>
                   <td>
                     <VersionBadge status={row.status} />
                   </td>
-                  <td className="mono">
-                    {row.model} at {row.reasoning_effort}
+                  <td>
+                    <ModelName id={row.model} /> at {row.reasoning_effort}
                   </td>
                   <Scores row={row} />
                   <td>
@@ -167,7 +171,6 @@ export function ConfigurationPage() {
                   <td>
                     <button
                       type="button"
-                      className="secondary"
                       onClick={() => {
                         setShown(row.version);
                       }}

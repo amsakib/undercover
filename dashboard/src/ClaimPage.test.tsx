@@ -170,7 +170,7 @@ it("lists what the agent looked up once each, by file with its source", async ()
       /The claims manual, version 2026.2 · Claims operations/,
     ),
   ).toBeDefined();
-  expect(within(manual).getByText("2026-10-01")).toBeDefined();
+  expect(within(manual).getByText(/reviewed Oct 1, 2026/)).toBeDefined();
 });
 
 it("says when the agent has looked nothing up yet", async () => {

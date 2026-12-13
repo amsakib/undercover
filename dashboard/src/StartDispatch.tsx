@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api } from "./api";
 import { ConcurrencyInput, StartMessage } from "./ConcurrencyInput";
+import { Icon } from "./icons";
 import { useStart } from "./useStart";
 
 /** How many claims a dispatch may work, where an empty box means every claim. */
@@ -60,7 +61,12 @@ export function StartDispatch() {
         disabled={settings === null}
         onChange={setChosen}
       />
-      <button type="submit" disabled={start.concurrency.value === null}>
+      <button
+        type="submit"
+        className="primary"
+        disabled={start.concurrency.value === null}
+      >
+        <Icon name="start" />
         Start dispatch
       </button>
       <StartMessage start={start} started="Dispatch started." />

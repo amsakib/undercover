@@ -36,9 +36,7 @@ test("Dana starts a round, and approves its proposal after seeing its diff", asy
   await expect(
     open.getByText("The agent missed receipts that didn't match."),
   ).toBeVisible();
-  await expect(
-    open.getByText(/at low → openai\/gpt-6-luna at medium/),
-  ).toBeVisible();
+  await expect(open.getByText(/at low → gpt-6-luna at medium/)).toBeVisible();
   await expect(
     open.getByLabel("Added: Check every receipt against the items."),
   ).toBeVisible();

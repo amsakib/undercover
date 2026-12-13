@@ -38,7 +38,7 @@ test("a lookup shows each card before the turn ends, then a formatted answer", a
   const table = copilot(page).getByRole("table");
   await expect(table).toContainText("$1,250.00");
   await expect(
-    copilot(page).getByText(/2 model calls · \$0\.0042/),
+    copilot(page).getByText(/2 model calls · under \$0\.01/),
   ).toBeVisible();
   await expect(
     copilot(page).getByRole("link", { name: "our site" }),

@@ -8,7 +8,9 @@ import {
 import { ConfirmDialog } from "./ConfirmDialog";
 import { dateTime, money } from "./format";
 import { useHandler } from "./handler";
+import { ModelName } from "./ModelFigures";
 import { PageHeader } from "./PageHeader";
+import "./settings.css";
 import { appearance, setAppearance, type Appearance } from "./theme";
 
 const MEASURES: [MeasureName, string][] = [
@@ -223,7 +225,9 @@ function SettingsForm({
       </fieldset>
       {!readOnly && (
         <div className="actions">
-          <button type="submit">Save settings</button>
+          <button type="submit" className="primary">
+            Save settings
+          </button>
         </div>
       )}
       {error && (
@@ -269,10 +273,12 @@ function ModelsAllowed({ record }: Readonly<{ record: SettingsRecord }>) {
           <tbody>
             {record.models_allowed.map((m) => (
               <tr key={m.model}>
-                <td className="mono">{m.model}</td>
+                <td>
+                  <ModelName id={m.model} />
+                </td>
                 <td>{m.reasoning_efforts.join(", ")}</td>
-                <td className="num mono">{money(m.input_price)}</td>
-                <td className="num mono">{money(m.output_price)}</td>
+                <td className="num">{money(m.input_price)}</td>
+                <td className="num">{money(m.output_price)}</td>
               </tr>
             ))}
           </tbody>

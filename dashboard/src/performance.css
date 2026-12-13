@@ -1,0 +1,8 @@
+.miss-label {
+  color: var(--red-text);
+}
+
+.reason {
+  min-width: 16rem;
+  font-size: var(--small);
+}

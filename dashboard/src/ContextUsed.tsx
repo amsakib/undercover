@@ -1,4 +1,5 @@
 import type { ContextFile, Step } from "./api";
+import { date } from "./format";
 
 interface FileUsed {
   source: ContextFile["source"];
@@ -34,7 +35,7 @@ export function ContextUsed({ steps }: Readonly<{ steps: Step[] }>) {
             <h3 className="mono">{file}</h3>
             <p className="muted">
               {source.system} · {source.owner} · reviewed{" "}
-              <span className="mono">{source.reviewed}</span>
+              {date(source.reviewed)}
             </p>
             <ul className="reads">
               {subjects.map((subject) => (

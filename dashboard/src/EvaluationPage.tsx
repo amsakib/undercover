@@ -6,17 +6,19 @@ import {
   type Grade,
   type ScoredClaim,
 } from "./api";
+import { ModelCost } from "./ModelFigures";
+import "./performance.css";
 import { PageHeader } from "./PageHeader";
 import { DecisionBadge, RunBadge } from "./StatusBadge";
 import { StopReason } from "./StopReason";
-import { cost, duration, EVAL_SET_LABELS, money } from "./format";
+import { duration, EVAL_SET_LABELS, modelName, money } from "./format";
 import { MEASURES, measure } from "./measures";
 
 function Answer({ answer }: Readonly<{ answer: ScoredClaim["agent"] }>) {
   return (
     <span className="decision-cell">
       <DecisionBadge decision={answer.decision} />
-      <span className="mono">{money(answer.payout)}</span>
+      <span className="figure">{money(answer.payout)}</span>
     </span>
   );
 }
@@ -32,7 +34,7 @@ function JudgeCells({ grade }: Readonly<{ grade: Grade | null }>) {
     );
   return (
     <>
-      <td className="num mono">
+      <td className="num">
         <strong>{grade.letter}</strong> {grade.score.toFixed(2)}
       </td>
       <td>{yesNo(grade.same_grounds)}</td>
@@ -59,9 +61,11 @@ function ClaimRow({ claim }: Readonly<{ claim: ScoredClaim }>) {
       <td>
         {claim.right ? "Right" : <strong className="miss-label">Miss</strong>}
       </td>
-      <td className="num mono">{money(claim.mistake_cost)}</td>
-      <td className="num mono">{duration(claim.seconds)}</td>
-      <td className="num mono">{cost(claim.cost)}</td>
+      <td className="num">{money(claim.mistake_cost)}</td>
+      <td className="num">{duration(claim.seconds)}</td>
+      <td className="num">
+        <ModelCost amount={claim.cost} />
+      </td>
       <td className="reason">
         {claim.decision?.reason ?? <span className="muted">None yet</span>}
       </td>
@@ -113,7 +117,7 @@ export function EvaluationPage({ runId }: Readonly<{ runId: number }>) {
       <a href="#/scoreboard">Back to the scoreboard</a>
       <PageHeader
         title={`Evaluation ${String(run.run_id)}`}
-        purpose={`${EVAL_SET_LABELS[run.eval_set]}${run.tiny ? " (tiny)" : ""} · ${String(run.concurrency)} at once · ${run.model} ${run.reasoning_effort}`}
+        purpose={`${EVAL_SET_LABELS[run.eval_set]}${run.tiny ? " (tiny)" : ""} · ${String(run.concurrency)} at once · ${modelName(run.model)} ${run.reasoning_effort}`}
       >
         <RunBadge status={run.status} />
       </PageHeader>

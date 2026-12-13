@@ -1,16 +1,17 @@
 import { useState } from "react";
 import { api, type Run, type RunClaim } from "./api";
+import { Icon, type IconName } from "./icons";
 
 /** A button that asks the backend for something, with its reason beside it when it
  * refuses. */
 function AskButton({
   label,
-  secondary = false,
+  icon,
   ask,
   onAsked,
 }: Readonly<{
   label: string;
-  secondary?: boolean;
+  icon: IconName;
   ask: () => Promise<unknown>;
   onAsked: () => void;
 }>) {
@@ -20,7 +21,6 @@ function AskButton({
     <span className="actions">
       <button
         type="button"
-        className={secondary ? "secondary" : undefined}
         disabled={asking}
         onClick={() => {
           setAsking(true);
@@ -35,6 +35,7 @@ function AskButton({
             });
         }}
       >
+        <Icon name={icon} />
         {label}
       </button>
       {error && (
@@ -48,7 +49,7 @@ function AskButton({
 
 function Stopping() {
   return (
-    <button type="button" className="secondary" disabled>
+    <button type="button" disabled>
       Stopping
     </button>
   );
@@ -69,7 +70,7 @@ export function ClaimStopResume({
       <AskButton
         key="stop"
         label="Stop"
-        secondary
+        icon="stop"
         ask={() => api.stopClaim(claim.claim_id)}
         onAsked={onAsked}
       />
@@ -79,6 +80,7 @@ export function ClaimStopResume({
       <AskButton
         key="resume"
         label="Resume"
+        icon="resume"
         ask={() => api.resumeClaim(claim.claim_id)}
         onAsked={onAsked}
       />
@@ -97,7 +99,7 @@ export function DispatchStopResume({
       <AskButton
         key="stop"
         label="Stop dispatch"
-        secondary
+        icon="stop"
         ask={() => api.stopDispatch(run.run_id)}
         onAsked={onAsked}
       />
@@ -108,6 +110,7 @@ export function DispatchStopResume({
     <AskButton
       key="resume"
       label={`Resume dispatch (${String(left)} ${left === 1 ? "claim" : "claims"} left)`}
+      icon="resume"
       ask={() => api.resumeDispatch(run.run_id)}
       onAsked={onAsked}
     />

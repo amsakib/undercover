@@ -1,5 +1,6 @@
 import type { Turn } from "../api";
-import { cost, duration } from "../format";
+import { duration } from "../format";
+import { ModelCost } from "../ModelFigures";
 import { Answer } from "./Answer";
 import { ConfirmationCard } from "./ConfirmationCard";
 import { StepCard } from "./StepCard";
@@ -27,7 +28,8 @@ function Spent({ turn }: Readonly<{ turn: Turn }>) {
   const calls = turn.model_calls === 1 ? "model call" : "model calls";
   return (
     <p className="copilot-spent">
-      {turn.model_calls} {calls} · {cost(turn.cost)} · {duration(turn.seconds)}
+      {turn.model_calls} {calls} · <ModelCost amount={turn.cost} /> ·{" "}
+      {duration(turn.seconds)}
     </p>
   );
 }

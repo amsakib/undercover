@@ -42,10 +42,10 @@ test("dark mode changes the page and stays after a reload", async ({
     page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   expect(await background()).toBe("rgb(240, 244, 245)");
   await page.getByLabel("Dark").check();
-  expect(await background()).toBe("rgb(4, 35, 46)");
+  expect(await background()).toBe("rgb(6, 31, 41)");
   await page.reload();
   await expect(page.getByLabel("Dark")).toBeChecked();
-  expect(await background()).toBe("rgb(4, 35, 46)");
+  expect(await background()).toBe("rgb(6, 31, 41)");
 });
 
 test("the Configuration page shows version 1", async ({ page }) => {
@@ -57,5 +57,5 @@ test("the Configuration page shows version 1", async ({ page }) => {
   await expect(page.getByText(/You are the UnderCover Agent/)).toHaveCount(1);
   const rows = page.getByRole("table", { name: "Versions" }).getByRole("row");
   await expect(rows).toHaveCount(2);
-  await expect(rows.nth(1)).toContainText("openai/gpt-6-luna at low");
+  await expect(rows.nth(1)).toContainText("gpt-6-luna at low");
 });

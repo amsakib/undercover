@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { api, POLL_MS, type EvalSet, type EvaluationRun } from "./api";
 import { ConcurrencyInput, StartMessage } from "./ConcurrencyInput";
 import { EVAL_SET_LABELS } from "./format";
+import { Icon } from "./icons";
+import { ModelName } from "./ModelFigures";
 import { PageHeader } from "./PageHeader";
 import { RunBadge } from "./StatusBadge";
 import { MEASURES, measure } from "./measures";
@@ -50,7 +52,12 @@ function StartEvaluation() {
         Only its five tiny claims
       </label>
       <ConcurrencyInput concurrency={start.concurrency} />
-      <button type="submit" disabled={start.concurrency.value === null}>
+      <button
+        type="submit"
+        className="primary"
+        disabled={start.concurrency.value === null}
+      >
+        <Icon name="start" />
         Start evaluation
       </button>
       <StartMessage start={start} started="Evaluation started." />
@@ -72,14 +79,14 @@ function EvaluationRow({ run }: Readonly<{ run: EvaluationRun }>) {
       </td>
       <td className="num">{run.concurrency}</td>
       <td>
-        <span className="mono">{run.model}</span>{" "}
+        <ModelName id={run.model} />{" "}
         <span className="muted">{run.reasoning_effort}</span>
       </td>
       <td>
         <RunBadge status={run.status} />
       </td>
       {MEASURES.map(({ key }) => (
-        <td key={key} className="num mono">
+        <td key={key} className="num">
           {measure(run.measures, key)}
         </td>
       ))}

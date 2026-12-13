@@ -95,7 +95,7 @@ it("shows the current version and every version with its scores", async () => {
   expect(rows[1].textContent).toContain("No held-out runs from a round yet");
   expect(rows[2].textContent).toContain("76%");
   expect(rows[2].textContent).toContain("1.85 of 3");
-  expect(rows[2].textContent).toContain("$0.0031");
+  expect(rows[2].textContent).toContain("under $0.01");
   expect(rows[2].textContent).toContain("Kept");
 });
 

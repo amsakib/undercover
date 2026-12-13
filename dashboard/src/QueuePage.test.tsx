@@ -136,9 +136,7 @@ it("shows the current dispatch's claims, cost and time", async () => {
     await screen.findByRole("heading", { name: "Current dispatch" }),
   ).toBeDefined();
   expect(
-    runPanel().getByText(
-      "3 claim agents at once · Working · openai/gpt-6-luna",
-    ),
+    runPanel().getByText(/3 claim agents at once · Working/),
   ).toBeDefined();
   const rows = within(
     runPanel().getByRole("table", { name: "Dispatch claims" }),
@@ -152,7 +150,7 @@ it("shows the current dispatch's claims, cost and time", async () => {
   expect(first.getByText("40s")).toBeDefined();
   expect(within(rows[3]).getByText("Not yet")).toBeDefined();
   expect(runPanel().getByText("1m 35s")).toBeDefined();
-  expect(runPanel().getAllByText("$0.0123")).toHaveLength(2);
+  expect(runPanel().getAllByText("$0.01")).toHaveLength(2);
   expect(runPanel().queryByRole("list", { name: "Summary" })).toBeNull();
 });
 

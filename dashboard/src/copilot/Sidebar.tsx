@@ -3,7 +3,7 @@ import type { Handler } from "../api";
 import { Conversation } from "./Conversation";
 import "./copilot.css";
 import { EarlierConversations } from "./EarlierConversations";
-import { Icon } from "./Icons";
+import { Icon } from "../icons";
 import { MessageBox } from "./MessageBox";
 import { useConversation } from "./useConversation";
 

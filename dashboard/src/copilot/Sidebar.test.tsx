@@ -145,7 +145,9 @@ it("reads each second while a turn works, then stops", async () => {
 
   routes[READ] = conversation(turn({ steps: [step()] }));
   await pass(1000);
-  expect(screen.getByText("3 model calls · $0.0042 · 12s")).toBeDefined();
+  expect(screen.getByText(/3 model calls/).textContent).toBe(
+    "3 model calls · under $0.01 · 12s",
+  );
   expect(box().disabled).toBe(false);
   const after = calls(READ).length;
   await pass(10_000);

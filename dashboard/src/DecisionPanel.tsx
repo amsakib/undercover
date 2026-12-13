@@ -9,12 +9,12 @@ function Calculation({ decision }: Readonly<{ decision: Decision }>) {
         {decision.calculation.map((line, i) => (
           <tr key={`${String(i)} ${line.step}`}>
             <td>{line.step}</td>
-            <td className="num mono">{money(line.amount)}</td>
+            <td className="num">{money(line.amount)}</td>
           </tr>
         ))}
         <tr className="total">
           <td>Payout</td>
-          <td className="num mono">{money(decision.payout)}</td>
+          <td className="num">{money(decision.payout)}</td>
         </tr>
       </tbody>
     </table>
@@ -26,7 +26,7 @@ function Calculation({ decision }: Readonly<{ decision: Decision }>) {
 export function DecisionRecord({ decision }: Readonly<{ decision: Decision }>) {
   return (
     <>
-      <p className="payout mono">{money(decision.payout)}</p>
+      <p className="payout">{money(decision.payout)}</p>
       <p>{decision.reason}</p>
       <p className="muted">Relied on: {decision.section}</p>
       {decision.calculation.length > 0 && <Calculation decision={decision} />}

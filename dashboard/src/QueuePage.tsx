@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, POLL_MS, type ClaimRow, type Run } from "./api";
 import { PageHeader } from "./PageHeader";
 import { ClaimBadge, DecisionBadge } from "./StatusBadge";
-import { label, money } from "./format";
+import { date, label, money } from "./format";
 import { RunPanel } from "./RunPanel";
 import { StatusCards } from "./StatusCards";
 
@@ -89,8 +89,8 @@ export function QueuePage() {
                   <td>{claim.customer_name}</td>
                   <td>{label(claim.claim_type)}</td>
                   <td>{claim.summary}</td>
-                  <td className="mono">{claim.submitted_on}</td>
-                  <td className="num mono">{money(claim.amount_claimed)}</td>
+                  <td className="nowrap">{date(claim.submitted_on)}</td>
+                  <td className="num">{money(claim.amount_claimed)}</td>
                   <td>
                     <ClaimBadge status={claim.status} />
                   </td>
@@ -98,7 +98,7 @@ export function QueuePage() {
                     {claim.decision ? (
                       <span className="decision-cell">
                         <DecisionBadge decision={claim.decision.decision} />
-                        <span className="mono decision-amount">
+                        <span className="figure decision-amount">
                           {money(claim.decision.payout)}
                         </span>
                       </span>

@@ -1,5 +1,6 @@
 import type { Confirmation } from "../api";
 import { money } from "../format";
+import { Icon } from "../icons";
 
 export function ConfirmationCard({
   confirmation,
@@ -14,7 +15,7 @@ export function ConfirmationCard({
   return (
     <section className="copilot-confirmation" aria-label="Confirm the sign-off">
       <h3>Sign off this payout?</h3>
-      <p className="payout mono">{money(amount)}</p>
+      <p className="payout">{money(amount)}</p>
       <dl>
         <dt>Claim</dt>
         <dd>
@@ -30,16 +31,17 @@ export function ConfirmationCard({
       <div className="actions">
         <button
           type="button"
+          className="primary"
           disabled={answering}
           onClick={() => {
             onAnswer(true);
           }}
         >
+          <Icon name="sign_off" />
           Sign off and pay
         </button>
         <button
           type="button"
-          className="secondary"
           disabled={answering}
           onClick={() => {
             onAnswer(false);

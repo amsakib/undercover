@@ -1,4 +1,5 @@
 import type { DiffLine } from "./api";
+import "./agent.css";
 
 const SIGNS: Record<DiffLine["kind"], string> = {
   same: " ",

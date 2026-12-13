@@ -9,6 +9,14 @@ export function money(amount: number): string {
   return usd.format(amount);
 }
 
+/** A day, such as 2026-07-20, which is the same day in every time zone. */
+export function date(day: string): string {
+  return new Date(day).toLocaleDateString("en-US", {
+    dateStyle: "medium",
+    timeZone: "UTC",
+  });
+}
+
 export function dateTime(iso: string): string {
   return new Date(iso).toLocaleString("en-US", {
     dateStyle: "medium",
@@ -31,8 +39,14 @@ export function duration(seconds: number): string {
   return minutes ? `${String(minutes)}m ${String(rest)}s` : `${String(rest)}s`;
 }
 
+/** What a model's work cost, which is often less than a cent. */
 export function cost(amount: number): string {
-  return `$${amount.toFixed(4)}`;
+  return amount > 0 && amount < 0.01 ? "under $0.01" : money(amount);
+}
+
+/** A model's id without its provider. */
+export function modelName(id: string): string {
+  return id.slice(id.lastIndexOf("/") + 1);
 }
 
 export function label(value: string): string {

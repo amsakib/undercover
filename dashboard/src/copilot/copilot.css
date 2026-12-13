@@ -1,8 +1,6 @@
 :root {
   --copilot-width: 26rem;
   --copilot-gap: 0.75rem;
-  --asked: color-mix(in srgb, var(--sea-green) 22%, var(--panel));
-  --action: color-mix(in srgb, var(--marigold) 20%, var(--panel));
 }
 
 .beside-copilot {
@@ -16,21 +14,10 @@
   width: var(--copilot-width);
   display: flex;
   flex-direction: column;
-  border-radius: 12px;
+  border: 1px solid var(--outline);
+  border-radius: var(--radius);
   background: var(--panel);
   overflow: hidden;
-}
-
-.copilot .icon,
-.copilot-tab .icon {
-  flex: none;
-  width: 1.1rem;
-  height: 1.1rem;
-  fill: none;
-  stroke: currentcolor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 
 .copilot-tab {
@@ -44,11 +31,6 @@
   height: 4.5rem;
   padding: 0;
   border-radius: 12px 0 0 12px;
-}
-
-.copilot-tab .icon {
-  width: 1.5rem;
-  height: 1.5rem;
 }
 
 .copilot-top {
@@ -68,22 +50,6 @@
 
 .copilot-top h2 .icon {
   color: var(--accent-text);
-}
-
-button.quiet {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  padding: 0.35rem 0.5rem;
-  border-color: transparent;
-  background: transparent;
-  color: var(--ink);
-  font-size: 0.85rem;
-}
-
-button.quiet:hover:enabled,
-button.quiet[aria-expanded="true"] {
-  background: var(--subtle);
 }
 
 .copilot-main {
@@ -112,7 +78,7 @@ button.quiet[aria-expanded="true"] {
 
 .copilot-foot .error,
 .copilot-main .error {
-  color: var(--danger-text);
+  color: var(--red-text);
 }
 
 .copilot-box {
@@ -177,13 +143,15 @@ button.quiet[aria-expanded="true"] {
   border-color: transparent;
   background: var(--subtle);
   color: var(--ink);
+  display: block;
   font-weight: 500;
   text-align: left;
+  white-space: normal;
 }
 
 .copilot-greeting li button:hover,
 .copilot-earlier button:hover {
-  background: var(--asked);
+  background: var(--green-tint);
 }
 
 .copilot-earlier .muted {
@@ -203,7 +171,7 @@ button.quiet[aria-expanded="true"] {
   max-width: 88%;
   padding: 0.55rem 0.85rem;
   border-radius: 12px 12px 4px;
-  background: var(--asked);
+  background: var(--green-tint);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -259,12 +227,11 @@ button.quiet[aria-expanded="true"] {
 }
 
 .card-action {
-  background: var(--action);
+  background: var(--amber-tint);
 }
 
 .card-action .card-icon {
-  background: var(--marigold);
-  color: var(--midnight);
+  color: var(--amber-text);
 }
 
 .card-action .card-name {
@@ -283,7 +250,7 @@ button.quiet[aria-expanded="true"] {
 .copilot-card.card-refused .card-state,
 .copilot-card.card-failed .card-state,
 .card-reason {
-  color: var(--danger-text);
+  color: var(--red-text);
   font-weight: 600;
 }
 
@@ -410,7 +377,7 @@ button.quiet[aria-expanded="true"] {
 .copilot-confirmation {
   padding: 1rem;
   border-radius: 12px;
-  background: var(--action);
+  background: var(--amber-tint);
   animation: card-arrives 180ms ease-out;
 }
 
@@ -440,8 +407,8 @@ button.quiet[aria-expanded="true"] {
   gap: 0.35rem;
   padding: 0.75rem 1rem;
   border-radius: 8px;
-  background: var(--removed);
-  color: var(--danger-text);
+  background: var(--red-tint);
+  color: var(--red-text);
   overflow-wrap: anywhere;
 }
 
@@ -473,13 +440,5 @@ button.quiet[aria-expanded="true"] {
   .copilot {
     width: min(var(--copilot-width), calc(100vw - 2 * var(--copilot-gap)));
     box-shadow: 0 0 0 100vmax rgb(7 59 76 / 35%);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .copilot *,
-  .copilot-card,
-  .copilot-confirmation {
-    animation: none;
   }
 }

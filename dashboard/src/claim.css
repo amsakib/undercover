@@ -1,0 +1,126 @@
+.claim-grid {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 1rem;
+  align-items: start;
+}
+
+.document {
+  background: var(--subtle);
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+  margin-bottom: 0.5rem;
+}
+
+.document p {
+  margin: 0;
+}
+
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.step p {
+  margin: 0.15rem 0 0;
+  overflow-wrap: anywhere;
+}
+
+.step-meta {
+  font-size: var(--small);
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.step summary {
+  cursor: pointer;
+  margin-top: 0.15rem;
+}
+
+.step-tool_call p,
+.step-tool_result summary {
+  color: var(--link);
+}
+
+.step-error p {
+  color: var(--red-text);
+  font-weight: 600;
+}
+
+.step-refusal {
+  background: var(--red-tint);
+  border-radius: 8px;
+  padding: 0.5rem 0.75rem;
+}
+
+.step-refusal .step-meta,
+.step-refusal p {
+  color: var(--red-text);
+}
+
+.step-memory_save .saved {
+  white-space: pre-wrap;
+}
+
+.memories {
+  margin: 0.25rem 0 0;
+  padding-left: 1.25rem;
+}
+
+.context-file + .context-file {
+  margin-top: 1rem;
+}
+
+.context-file h3 {
+  margin: 0;
+}
+
+.context-file p {
+  margin: 0.15rem 0 0.35rem;
+}
+
+.reads {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.result {
+  font-size: 0.8rem;
+  white-space: pre-wrap;
+  color: var(--muted);
+}
+
+.signoff-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.signoff form {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+}
+
+.sent-back {
+  display: grid;
+  gap: 1.5rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.sent-back .panel-head p {
+  margin: 0;
+}
+
+@media (max-width: 800px) {
+  .claim-grid {
+    grid-template-columns: 1fr;
+  }
+}

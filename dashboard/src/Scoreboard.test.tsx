@@ -75,7 +75,7 @@ it("lists the evaluations newest first with every measure", async () => {
     "40%",
     "$1,850.00",
     "80%",
-    "$0.0120",
+    "$0.01",
     "20s",
     "1m 0s",
   ])
@@ -267,7 +267,7 @@ it("shows the average grade and the judge's cost, or Not graded", async () => {
   expect(table.getByText("Judge cost")).toBeDefined();
   expect(table.getByText("1.85 of 3")).toBeDefined();
   expect(table.getByText("Not graded")).toBeDefined();
-  expect(table.getAllByText("$0.0020")).toHaveLength(2);
+  expect(table.getAllByText("under $0.01")).toHaveLength(2);
 });
 
 it("shows each claim's grade and its two checks as Yes or No", async () => {

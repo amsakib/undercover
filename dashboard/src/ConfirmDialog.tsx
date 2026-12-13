@@ -42,12 +42,12 @@ export function ConfirmDialog({
       <h2 id={titleId}>{title}</h2>
       <div className="confirm-body">{children}</div>
       <div className="actions">
-        <button type="button" className="secondary" onClick={onCancel}>
+        <button type="button" onClick={onCancel}>
           Cancel
         </button>
         <button
           type="button"
-          className={danger ? "danger" : undefined}
+          className={danger ? "danger" : "primary"}
           disabled={disabled}
           onClick={onConfirm}
         >

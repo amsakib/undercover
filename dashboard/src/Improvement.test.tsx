@@ -213,10 +213,8 @@ it("shows a change waiting for approval with its diff", async () => {
     await screen.findByText("Spell out the waiting periods."),
   ).toBeDefined();
   expect(
-    screen.getByText(
-      /openai\/gpt-6-luna at low → openai\/gpt-6-luna at medium/,
-    ),
-  ).toBeDefined();
+    screen.getByText("Model", { selector: "dt" }).nextSibling?.textContent,
+  ).toBe("gpt-6-luna at low → gpt-6-luna at medium");
   const diff = screen.getByRole("list", {
     name: "Changes to the instructions",
   });
@@ -416,7 +414,7 @@ it("lists the rounds newest first with what each found", async () => {
   expect(items[0].textContent).toContain("1.80 of 3 → 2.10 of 3");
   expect(items[0].textContent).toContain("Kept: accuracy improved");
   expect(items[0].textContent).toContain("Approved the change, Dana Whitfield");
-  expect(items[0].textContent).toContain("$0.3456");
+  expect(items[0].textContent).toContain("$0.35");
   expect(items[1].textContent).toContain("Rejected the change, Dana Whitfield");
   expect(items[1].textContent).toContain("Too long");
   expect(items[1].textContent).toContain("Nothing tried");

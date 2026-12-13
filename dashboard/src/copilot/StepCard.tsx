@@ -1,7 +1,16 @@
 import { useEffect, useState } from "react";
-import type { ContextFile, CopilotStep } from "../api";
+import type { ContextFile, CopilotStep, CopilotStepKind } from "../api";
 import { duration } from "../format";
-import { Icon } from "./Icons";
+import { Icon, type IconName } from "../icons";
+
+const KIND_ICONS: Record<CopilotStepKind, IconName> = {
+  claims: "document",
+  customers: "customer",
+  work: "agent",
+  context: "rules",
+  memory: "memory",
+  action: "action",
+};
 
 function took(seconds: number): string {
   return seconds < 10 ? `${seconds.toFixed(1)}s` : duration(seconds);
@@ -91,7 +100,7 @@ export function StepCard({ step }: Readonly<{ step: CopilotStep }>) {
       <details>
         <summary>
           <span className="card-icon">
-            <Icon name={step.kind} />
+            <Icon name={KIND_ICONS[step.kind]} />
           </span>
           <span className="card-name mono">
             {step.tool} <span className="card-input">{step.input}</span>

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { api, type Round, type RoundStage } from "./api";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { DiffView } from "./DiffView";
+import { ModelName } from "./ModelFigures";
 import { useHandler } from "./handler";
 
 const STEPS: { stages: RoundStage[]; label: string; counted?: boolean }[] = [
@@ -60,9 +61,10 @@ function Proposal({ round }: Readonly<{ round: Round }>) {
       <p>{proposal.reason}</p>
       <dl>
         <dt>Model</dt>
-        <dd className="mono">
-          {proposal.before.model} at {proposal.before.reasoning_effort} →{" "}
-          {proposal.model} at {proposal.reasoning_effort}
+        <dd>
+          <ModelName id={proposal.before.model} /> at{" "}
+          {proposal.before.reasoning_effort} → <ModelName id={proposal.model} />{" "}
+          at {proposal.reasoning_effort}
         </dd>
       </dl>
       <DiffView lines={proposal.diff} label="Changes to the instructions" />
@@ -101,6 +103,7 @@ function Decide({
       <div className="actions">
         <button
           type="button"
+          className="primary"
           disabled={refused !== null}
           onClick={() => {
             setAsking("approve");
@@ -110,7 +113,6 @@ function Decide({
         </button>
         <button
           type="button"
-          className="secondary"
           disabled={refused !== null}
           onClick={() => {
             setAsking("reject");

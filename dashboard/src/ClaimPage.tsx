@@ -8,11 +8,12 @@ import {
   type Status,
   type Step,
 } from "./api";
+import "./claim.css";
 import { ContextUsed } from "./ContextUsed";
 import { DecisionPanel } from "./DecisionPanel";
 import { PageHeader } from "./PageHeader";
 import { ClaimBadge } from "./StatusBadge";
-import { label, money } from "./format";
+import { date, label, money } from "./format";
 import { SentBack } from "./SentBack";
 import { SignOff } from "./SignOff";
 import { ClaimStopResume } from "./StopResume";
@@ -33,16 +34,14 @@ function PolicyPanel({ policy }: Readonly<{ policy: Policy }>) {
             : "None"}
         </dd>
         <dt>Bought</dt>
-        <dd className="mono">{policy.purchased_on}</dd>
+        <dd>{date(policy.purchased_on)}</dd>
         <dt>Trip</dt>
         <dd>
-          {policy.trip.destination},{" "}
-          <span className="mono">
-            {policy.trip.departs_on} to {policy.trip.returns_on}
-          </span>
+          {policy.trip.destination}, {date(policy.trip.departs_on)} to{" "}
+          {date(policy.trip.returns_on)}
         </dd>
         <dt>Trip cost</dt>
-        <dd className="mono">{money(policy.trip.trip_cost)}</dd>
+        <dd className="figure">{money(policy.trip.trip_cost)}</dd>
         <dt>Travelers</dt>
         <dd>{policy.travelers.join(", ")}</dd>
       </dl>
@@ -56,8 +55,7 @@ function ClaimPanel({ claim }: Readonly<{ claim: Claim }>) {
       <h2>{claim.summary}</h2>
       <p className="muted">
         {label(claim.claim_type)} · {claim.incident_location} · incident{" "}
-        <span className="mono">{claim.incident_date}</span> · submitted{" "}
-        <span className="mono">{claim.submitted_on}</span>
+        {date(claim.incident_date)} · submitted {date(claim.submitted_on)}
       </p>
       <p className="story">{claim.story}</p>
       <h3>Items claimed</h3>
@@ -67,12 +65,12 @@ function ClaimPanel({ claim }: Readonly<{ claim: Claim }>) {
             <tr key={item.description}>
               <td>{item.description}</td>
               <td>{label(item.category)}</td>
-              <td className="num mono">{money(item.amount)}</td>
+              <td className="num">{money(item.amount)}</td>
             </tr>
           ))}
           <tr className="total">
             <td colSpan={2}>Total claimed</td>
-            <td className="num mono">{money(claim.amount_claimed)}</td>
+            <td className="num">{money(claim.amount_claimed)}</td>
           </tr>
         </tbody>
       </table>

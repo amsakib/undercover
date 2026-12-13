@@ -1,83 +1,104 @@
 import type { Decision, Round, RunStatus, Status, VersionStatus } from "./api";
 import { RUN_STATUS_LABELS, STATUS_LABELS } from "./format";
+import { Icon, type IconName } from "./icons";
 
-export type Tone = "green" | "yellow" | "orange" | "blue" | "red" | "grey";
+/** Blue is the agent working, amber a person needed, green and red how something
+ * ended, and grey nothing to look at. */
+type Tone = "blue" | "amber" | "green" | "red" | "grey";
 
-export function StatusBadge({
+/** A dot and a word. The dot pulses while the agent works. */
+function StatusWord({
   tone,
   children,
 }: Readonly<{ tone: Tone; children: string }>) {
-  return <span className={`chip tone-${tone}`}>{children}</span>;
+  const live = tone === "blue" ? " live" : "";
+  return <span className={`status tone-${tone}${live}`}>{children}</span>;
 }
 
-const VERSION_STATUSES: Record<VersionStatus, [Tone, string]> = {
-  current: ["green", "Current"],
-  kept: ["blue", "Kept"],
-  rolled_back: ["red", "Rolled back"],
-  tried: ["yellow", "Being tried"],
-};
+/** A tinted tag, only for a decision or a verdict. */
+function Tag({
+  tone,
+  icon,
+  children,
+}: Readonly<{ tone: Tone; icon?: IconName; children: string }>) {
+  return (
+    <span className={`tag tone-${tone}`}>
+      {icon && <Icon name={icon} size={14} />}
+      {children}
+    </span>
+  );
+}
 
 export function VersionBadge({ status }: Readonly<{ status: VersionStatus }>) {
-  const [tone, word] = VERSION_STATUSES[status];
-  return <StatusBadge tone={tone}>{word}</StatusBadge>;
+  switch (status) {
+    case "current":
+      return <Tag tone="green">Current</Tag>;
+    case "kept":
+      return <Tag tone="green">Kept</Tag>;
+    case "rolled_back":
+      return <Tag tone="red">Rolled back</Tag>;
+    case "tried":
+      return <StatusWord tone="blue">Being tried</StatusWord>;
+  }
 }
 
-function roundStatus(round: Round): [Tone, string] {
-  if (round.stage === "stopped") return ["orange", "Stopped"];
+export function RoundBadge({
+  round,
+}: Readonly<{ round: Pick<Round, "stage" | "verdict"> }>) {
+  if (round.stage === "stopped")
+    return <StatusWord tone="grey">Stopped</StatusWord>;
   if (round.stage === "awaiting_change" || round.stage === "awaiting_recipe")
-    return ["yellow", "Waiting for approval"];
-  if (round.stage !== "finished") return ["blue", "Working"];
-  if (round.verdict === "kept") return ["green", "Kept"];
-  if (round.verdict === "rolled_back") return ["red", "Rolled back"];
-  return ["grey", "Nothing tried"];
-}
-
-export function RoundBadge({ round }: Readonly<{ round: Round }>) {
-  const [tone, word] = roundStatus(round);
-  return <StatusBadge tone={tone}>{word}</StatusBadge>;
+    return <StatusWord tone="amber">Waiting for approval</StatusWord>;
+  if (round.stage !== "finished")
+    return <StatusWord tone="blue">Working</StatusWord>;
+  if (round.verdict === "kept") return <Tag tone="green">Kept</Tag>;
+  if (round.verdict === "rolled_back") return <Tag tone="red">Rolled back</Tag>;
+  return <StatusWord tone="grey">Nothing tried</StatusWord>;
 }
 
 const CLAIM_TONES: Record<Status, Tone> = {
-  waiting: "yellow",
+  waiting: "grey",
   in_progress: "blue",
-  awaiting_signoff: "orange",
+  awaiting_signoff: "amber",
   sent_back: "grey",
-  stopped: "orange",
-  decided: "green",
-  needs_handler: "red",
+  stopped: "grey",
+  decided: "grey",
+  needs_handler: "amber",
 };
 
 export function ClaimBadge({ status }: Readonly<{ status: Status }>) {
   return (
-    <StatusBadge tone={CLAIM_TONES[status]}>
-      {STATUS_LABELS[status]}
-    </StatusBadge>
+    <StatusWord tone={CLAIM_TONES[status]}>{STATUS_LABELS[status]}</StatusWord>
   );
 }
 
 const DECISIONS: Record<Decision["decision"], [Tone, string]> = {
   approve: ["green", "Approved"],
   decline: ["red", "Declined"],
-  refer: ["yellow", "Referred"],
+  refer: ["amber", "Referred"],
 };
 
 export function DecisionBadge({
   decision,
 }: Readonly<{ decision: Decision["decision"] }>) {
   const [tone, word] = DECISIONS[decision];
-  return <StatusBadge tone={tone}>{word}</StatusBadge>;
+  return (
+    <Tag tone={tone} icon={decision}>
+      {word}
+    </Tag>
+  );
 }
 
 const RUN_TONES: Record<RunStatus, Tone> = {
   running: "blue",
-  finished: "green",
-  stopped: "orange",
+  finished: "grey",
+  stopped: "grey",
 };
 
 export function RunBadge({ status }: Readonly<{ status: RunStatus }>) {
   return (
-    <StatusBadge tone={RUN_TONES[status]}>
+    <StatusWord tone={RUN_TONES[status]}>
       {RUN_STATUS_LABELS[status]}
-    </StatusBadge>
+    </StatusWord>
   );
 }
