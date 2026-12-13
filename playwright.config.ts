@@ -26,6 +26,11 @@ export default defineConfig({
       reuseExistingServer: false,
     },
     {
+      command: "uv run e2e/copilot.py",
+      url: "http://127.0.0.1:8007/ping",
+      reuseExistingServer: false,
+    },
+    {
       command: "uv run e2e/backend.py",
       url: "http://127.0.0.1:8100/api/health",
       env: { UNDERCOVER_API_KEY: AGENT_KEY },

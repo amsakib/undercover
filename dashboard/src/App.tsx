@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { api, type Handler } from "./api";
 import { onSessionChange, signOut } from "./auth";
+import { rememberSidebar, sidebarIsOpen } from "./copilot/remembered";
+import { CollapsedTab, Sidebar } from "./copilot/Sidebar";
 import { HandlerContext } from "./handler";
 import { SettingsPage } from "./SettingsPage";
 import { SignInPage } from "./SignInPage";
@@ -86,9 +88,55 @@ function useSession(): Session {
   return session;
 }
 
+function TopBar({
+  hash,
+  handler,
+  named,
+}: Readonly<{ hash: string; handler: Handler; named: boolean }>) {
+  return (
+    <header className="topbar">
+      <a className="brand" href="#/">
+        UnderCover <span className="tagline">Claims</span>
+      </a>
+      <nav>
+        {PAGES.map(([href, name]) => (
+          <a
+            key={href}
+            href={href}
+            aria-current={section(hash) === href ? "page" : undefined}
+          >
+            {name}
+          </a>
+        ))}
+      </nav>
+      <div className="signed-in">
+        {named && (
+          <span>
+            {handler.name} <span className="muted">{handler.role}</span>
+          </span>
+        )}
+        <button
+          type="button"
+          className="secondary"
+          onClick={() => {
+            void signOut();
+          }}
+        >
+          Sign out
+        </button>
+      </div>
+    </header>
+  );
+}
+
 export function App() {
   const hash = useHash();
   const session = useSession();
+  const [open, setOpen] = useState(sidebarIsOpen);
+  const show = (chosen: boolean) => {
+    rememberSidebar(chosen);
+    setOpen(chosen);
+  };
   if (session.state === "checking")
     return <p className="panel signin">Checking who is signed in.</p>;
   if (session.state === "signed_out")
@@ -96,39 +144,26 @@ export function App() {
   const { handler } = session;
   return (
     <HandlerContext value={handler}>
-      <header className="topbar">
-        <a className="brand" href="#/">
-          UnderCover <span className="tagline">Claims</span>
-        </a>
-        <nav>
-          {PAGES.map(([href, name]) => (
-            <a
-              key={href}
-              href={href}
-              aria-current={section(hash) === href ? "page" : undefined}
-            >
-              {name}
-            </a>
-          ))}
-        </nav>
-        <div className="signed-in">
-          <span>
-            {handler.name} <span className="muted">{handler.role}</span>
-          </span>
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => {
-              void signOut();
-            }}
-          >
-            Sign out
-          </button>
-        </div>
-      </header>
-      <main>
-        <Page hash={hash} />
-      </main>
+      <div className={open ? "beside-copilot" : undefined}>
+        <TopBar hash={hash} handler={handler} named={!open} />
+        <main>
+          <Page hash={hash} />
+        </main>
+      </div>
+      {open ? (
+        <Sidebar
+          handler={handler}
+          onCollapse={() => {
+            show(false);
+          }}
+        />
+      ) : (
+        <CollapsedTab
+          onOpen={() => {
+            show(true);
+          }}
+        />
+      )}
     </HandlerContext>
   );
 }

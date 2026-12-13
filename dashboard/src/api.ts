@@ -1,4 +1,4 @@
-import { accessToken } from "./auth";
+import { accessToken, longAccessToken } from "./auth";
 
 export type Status =
   | "waiting"
@@ -406,24 +406,85 @@ export interface RecipeDetail extends Recipe {
   diff: DiffLine[];
 }
 
-export const POLL_MS = 2000;
+export type CopilotStepKind =
+  "claims" | "customers" | "work" | "context" | "memory" | "action";
 
-async function signedIn(): Promise<Record<string, string>> {
-  const token = await accessToken();
-  return token ? { Authorization: `Bearer ${token}` } : {};
+/** One tool the Copilot called: what was asked, and what came back. */
+export interface CopilotStep {
+  step_id: number;
+  tool: string;
+  kind: CopilotStepKind;
+  input: string;
+  arguments: Record<string, unknown>;
+  status: "working" | "waiting" | "done" | "refused" | "failed";
+  result: string | null;
+  detail: { files: ContextFile[] } | null;
+  started_at: string;
+  seconds: number | null;
+}
+
+/** The sign-off a turn waits for, as our records have it. */
+export interface Confirmation {
+  step_id: number;
+  claim_id: string;
+  customer: string;
+  amount: number;
+  reason: string;
+}
+
+export interface Turn {
+  turn_id: number;
+  message: string;
+  status: "working" | "waiting" | "done" | "failed" | "stopped";
+  started_at: string;
+  seconds: number;
+  answer: string | null;
+  reason: string | null;
+  model_calls: number;
+  cost: number;
+  confirmation: Confirmation | null;
+  steps: CopilotStep[];
+}
+
+export interface ConversationRow {
+  conversation_id: string;
+  title: string;
+  started_at: string;
+}
+
+export interface Conversation extends ConversationRow {
+  turns: Turn[];
+}
+
+export const POLL_MS = 2000;
+export const TURN_POLL_MS = 1000;
+
+/** There is nothing at a path, or nothing this handler may see. */
+export class NotFound extends Error {}
+
+async function signedIn(
+  token = accessToken(),
+): Promise<Record<string, string>> {
+  const found = await token;
+  return found ? { Authorization: `Bearer ${found}` } : {};
 }
 
 async function request<T>(path: string): Promise<T> {
   const response = await fetch(path, { headers: await signedIn() });
+  if (response.status === 404) throw new NotFound(`${path} returned 404`);
   if (!response.ok)
     throw new Error(`${path} returned ${String(response.status)}`);
   return (await response.json()) as T;
 }
 
-async function post<T>(path: string, body: unknown): Promise<T> {
+async function post<T>(
+  path: string,
+  body: unknown,
+  token?: Promise<string | null>,
+): Promise<T> {
   const response = await fetch(path, {
     method: "POST",
-    headers: { "Content-Type": "application/json", ...(await signedIn()) },
+    headers: { "Content-Type": "application/json", ...(await signedIn(token)) },
     body: JSON.stringify(body),
   });
   if (!response.ok) {
@@ -437,7 +498,23 @@ async function post<T>(path: string, body: unknown): Promise<T> {
   return (await response.json()) as T;
 }
 
+/** Ask the Copilot for a turn's work, with a sign-in that outlasts it. */
+function ask(
+  path: string,
+  body: unknown,
+): Promise<{ conversation_id: string }> {
+  return post(`/api/conversations${path}`, body, longAccessToken());
+}
+
 export const api = {
+  conversations: () => request<ConversationRow[]>("/api/conversations"),
+  conversation: (id: string) =>
+    request<Conversation>(`/api/conversations/${id}`),
+  startConversation: (message: string) => ask("/start", { message }),
+  sendMessage: (id: string, message: string) =>
+    ask(`/${id}/messages`, { message }),
+  answerConfirmation: (id: string, stepId: number, confirmed: boolean) =>
+    ask(`/${id}/confirmation`, { step_id: stepId, confirmed }),
   latestDispatch: () => request<Run | null>("/api/dispatches/latest"),
   claims: () => request<ClaimRow[]>("/api/claims"),
   claim: (id: string) => request<Claim>(`/api/claims/${id}`),

@@ -2,34 +2,28 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 
-it("calls the backend only from api.ts", () => {
-  const dir = import.meta.dirname;
-  const sources = readdirSync(dir).filter(
-    (name) =>
-      /\.tsx?$/.test(name) && !name.includes(".test.") && name !== "api.ts",
-  );
-  expect(sources).toContain("QueuePage.tsx");
-  for (const name of sources) {
-    const text = readFileSync(join(dir, name), "utf-8");
-    expect(text, name).not.toMatch(/fetch\(|["`]\/api\//);
-  }
-});
-
-it("reaches Supabase only from auth.ts", () => {
-  const dir = import.meta.dirname;
-  for (const name of readdirSync(dir).filter((n) => /\.tsx?$/.test(n))) {
-    const text = readFileSync(join(dir, name), "utf-8");
-    if (name !== "auth.ts")
-      expect(text, name).not.toMatch(/@supabase\/supabase-js/);
-  }
-});
-
+/** Every source file under src/, by its path there, with its text. */
 function sources(): [string, string][] {
   const dir = import.meta.dirname;
-  return readdirSync(dir)
+  return readdirSync(dir, { encoding: "utf-8", recursive: true })
     .filter((n) => /\.tsx?$/.test(n) && !n.includes(".test."))
     .map((n) => [n, readFileSync(join(dir, n), "utf-8")]);
 }
+
+it("calls the backend only from api.ts", () => {
+  const found = sources().filter(([name]) => name !== "api.ts");
+  const names = found.map(([name]) => name);
+  expect(names).toContain("QueuePage.tsx");
+  expect(names).toContain(join("copilot", "Sidebar.tsx"));
+  for (const [name, text] of found)
+    expect(text, name).not.toMatch(/fetch\(|["`]\/api\//);
+});
+
+it("reaches Supabase only from auth.ts", () => {
+  for (const [name, text] of sources())
+    if (name !== "auth.ts")
+      expect(text, name).not.toMatch(/@supabase\/supabase-js/);
+});
 
 it("never asks with the browser's own confirm", () => {
   for (const [name, text] of sources())

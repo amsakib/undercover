@@ -31,6 +31,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.clearAllMocks();
   window.location.hash = "";
+  localStorage.clear();
 });
 
 const ROUTES = {
@@ -115,4 +116,27 @@ it("switches between the queue and a claim by the URL", async () => {
     window.dispatchEvent(new HashChangeEvent("hashchange"));
   });
   expect(await screen.findByText("Back to the queue")).toBeDefined();
+});
+
+it("opens the Copilot the first time, and remembers the choice", async () => {
+  mockApi(ROUTES);
+  const signedIn = async () => {
+    render(<App />);
+    act(() => {
+      changed?.(true);
+    });
+    await screen.findByText("Claims queue");
+  };
+  await signedIn();
+  expect(screen.getByRole("complementary", { name: "Copilot" })).toBeDefined();
+  expect(screen.queryByText("Senior Claims Handler")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Collapse the Copilot" }));
+  cleanup();
+  await signedIn();
+  expect(screen.queryByRole("complementary")).toBeNull();
+  expect(screen.getByText("Senior Claims Handler")).toBeDefined();
+  const tab = screen.getByRole("button", { name: "Open the Copilot" });
+  expect(tab.querySelector("svg")).not.toBeNull();
+  fireEvent.click(tab);
+  expect(screen.getByRole("complementary", { name: "Copilot" })).toBeDefined();
 });

@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { Activity } from "./Activity";
-import { api, POLL_MS, type Claim, type Policy, type Step } from "./api";
+import {
+  api,
+  POLL_MS,
+  type Claim,
+  type Policy,
+  type Status,
+  type Step,
+} from "./api";
 import { ContextUsed } from "./ContextUsed";
 import { DecisionPanel } from "./DecisionPanel";
 import { PageHeader } from "./PageHeader";
@@ -79,6 +86,9 @@ function ClaimPanel({ claim }: Readonly<{ claim: Claim }>) {
   );
 }
 
+/** Where nothing more happens to a claim by itself. */
+const SETTLED: Status[] = ["decided", "needs_handler"];
+
 const PURPOSE =
   "The claim, what the agent looked up and did, and its decision.";
 
@@ -110,7 +120,7 @@ export function ClaimPage({ claimId }: Readonly<{ claimId: string }>) {
 
   const status = claim?.status;
   useEffect(() => {
-    if (status !== "in_progress" && status !== "sent_back") return;
+    if (!status || SETTLED.includes(status)) return;
     const timer = setInterval(load, POLL_MS);
     return () => {
       clearInterval(timer);
@@ -130,7 +140,7 @@ export function ClaimPage({ claimId }: Readonly<{ claimId: string }>) {
       )}
     </PageHeader>
   );
-  if (missing)
+  if (missing && !claim)
     return (
       <>
         {header}

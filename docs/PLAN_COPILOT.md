@@ -148,7 +148,7 @@ Four modules are shared after small changes, with the claim agent's behavior unc
 
 ### The dashboard
 
-In `dashboard/src/copilot/`, with `copilot.css` beside it: `Sidebar.tsx` (open, collapsed, conversations), `Conversation.tsx` (the messages and the working indicator), `StepCard.tsx`, `ConfirmationCard.tsx`, `Answer.tsx` (the markdown), `MessageBox.tsx`, `Icons.tsx` and `useConversation.ts` (its state, and reading once a second while a turn works). Calls stay in `api.ts` and the renewal in `auth.ts`.
+In `dashboard/src/copilot/`, with `copilot.css` beside it: `Sidebar.tsx` (open, collapsed, conversations), `Conversation.tsx` (the messages and the working indicator), `StepCard.tsx`, `ConfirmationCard.tsx`, `Answer.tsx` (the markdown), `MessageBox.tsx`, `EarlierConversations.tsx`, `Icons.tsx`, `claimLinks.ts` (claim ids as links), `remembered.ts` (what this browser remembers) and `useConversation.ts` (its state, and reading once a second while a turn works). Calls stay in `api.ts` and the renewal in `auth.ts`.
 
 - **Answers** use `react-markdown` with `remark-gfm` for tables, and claim ids become links. Images aren't shown and only links inside the dashboard work, so nothing in an answer can call an outside address.
 - **The open conversation** is remembered in the browser for each handler, so a reload shows the same one, with its card. Open or collapsed is remembered too.
@@ -264,23 +264,23 @@ Success criteria:
 
 Success criteria:
 
-- [ ] Vitest: open the first time, with the choice remembered. Collapsed, it is a slim tab with its icon
-- [ ] Vitest: a card in each state, with its icon, its tool and main input, its time or its reason. Actions stand out, and an opened card shows what was asked and what came back, with a lookup's file and owner
-- [ ] Vitest: a working card counts the seconds, the working indicator shows between steps, and a finished turn shows its model calls, cost and time in small print
-- [ ] Vitest: New conversation starts an empty one, and the earlier ones are listed newest first by their first question
-- [ ] Vitest: tables, lists and links to claims are shown, and an image, raw HTML or an outside link in an answer isn't
-- [ ] Vitest: Enter sends and Shift+Enter starts a new line. The box is off while a turn works, and asks for the confirmation first while one waits
-- [ ] Vitest: the dashboard reads the conversation each second while a turn works, and never while it's idle or waiting
-- [ ] Vitest: a sign-in with less than 20 minutes left is renewed before a message and before an answer, and one with more isn't
-- [ ] Vitest: an empty conversation greets the handler by first name with questions to click. A failed turn and a stopped one say so, and the box works again
-- [ ] Playwright: a lookup, an action, a refusal, a confirmation and a formatted answer, each card showing before the turn ends
-- [ ] Playwright: a waiting card is still there after a reload. Sign off and pay pays the claim, and the claim's page behind the sidebar shows it without a reload
-- [ ] Playwright: Cancel pays nothing. An earlier conversation opens from the list. Marcus doesn't see Dana's
-- [ ] Playwright: on a narrow window the sidebar opens over the page
-- [ ] The existing end-to-end tests pass, unchanged, with the sidebar open
-- [ ] On the end-to-end stand-ins, the sidebar looks right in light and dark mode, wide and narrow, checked through the Playwright MCP server against `docs/BRAND.md`
-- [ ] `npm run check` passes with `.env` moved out of the way
-- [ ] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
+- [x] Vitest: open the first time, with the choice remembered. Collapsed, it is a slim tab with its icon
+- [x] Vitest: a card in each state, with its icon, its tool and main input, its time or its reason. Actions stand out, and an opened card shows what was asked and what came back, with a lookup's file and owner
+- [x] Vitest: a working card counts the seconds, the working indicator shows between steps, and a finished turn shows its model calls, cost and time in small print
+- [x] Vitest: New conversation starts an empty one, and the earlier ones are listed newest first by their first question
+- [x] Vitest: tables, lists and links to claims are shown, and an image, raw HTML or an outside link in an answer isn't
+- [x] Vitest: Enter sends and Shift+Enter starts a new line. The box is off while a turn works, and asks for the confirmation first while one waits
+- [x] Vitest: the dashboard reads the conversation each second while a turn works, and never while it's idle or waiting
+- [x] Vitest: a sign-in with less than 20 minutes left is renewed before a message and before an answer, and one with more isn't
+- [x] Vitest: an empty conversation greets the handler by first name with questions to click. A failed turn and a stopped one say so, and the box works again
+- [x] Playwright: a lookup, an action, a refusal, a confirmation and a formatted answer, each card showing before the turn ends
+- [x] Playwright: a waiting card is still there after a reload. Sign off and pay pays the claim, and the claim's page behind the sidebar shows it without a reload
+- [x] Playwright: Cancel pays nothing. An earlier conversation opens from the list. Marcus doesn't see Dana's
+- [x] Playwright: on a narrow window the sidebar opens over the page
+- [x] The existing end-to-end tests pass, unchanged, with the sidebar open
+- [x] On the end-to-end stand-ins, the sidebar looks right in light and dark mode, wide and narrow, checked through the Playwright MCP server against `docs/BRAND.md`
+- [x] `npm run check` passes with `.env` moved out of the way
+- [x] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
 
 ## Phase 6: Deployment, documents and the live checks
 
