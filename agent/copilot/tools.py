@@ -205,14 +205,20 @@ def agents_at_once(context: CopilotContext, asked_for: int | None) -> int:
 
 @tool
 def start_dispatch(
-    runtime: ToolRuntime[CopilotContext], claim_agents: int | None = None
+    runtime: ToolRuntime[CopilotContext],
+    claim_agents: int | None = None,
+    max_claims: int | None = None,
 ) -> str:
-    """Start a dispatch, in which the UnderCover Agent works the queue's waiting claims.
-    Leave claim_agents out unless the handler gives a number."""
+    """Start a dispatch, in which the UnderCover Agent works the queue's waiting claims,
+    the oldest first, up to max_claims of them, and get how many it took. Leave
+    claim_agents and max_claims out unless the handler gives a number. If they ask for
+    the whole queue, give max_claims the number of claims in it."""
     context = runtime.context
     concurrency = agents_at_once(context, claim_agents)
-    started = api.start_dispatch(context.sign_in, concurrency)
-    return as_text({"run_id": started["run_id"], "claim_agents": concurrency})
+    limit = max_claims or api.run_settings(context.sign_in)["default_max_claims"]
+    run_id = api.start_dispatch(context.sign_in, concurrency, limit)["run_id"]
+    taken = len(api.run(context.sign_in, run_id)["claims"])
+    return as_text({"run_id": run_id, "claim_agents": concurrency, "claims": taken})
 
 
 @tool

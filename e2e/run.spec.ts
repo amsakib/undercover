@@ -11,6 +11,9 @@ test("a dispatch started on the queue page shows its claims and summary", async 
   const agents = form.getByRole("spinbutton", { name: /Claim agents at once/ });
   await expect(agents).toHaveValue("3");
   await agents.fill("5");
+  const limit = form.getByRole("spinbutton", { name: /Claims to work/ });
+  await expect(limit).toHaveValue("5");
+  await limit.fill("2");
   const asked = await askedFor(page, "/api/dispatches/start", () =>
     form.getByRole("button", { name: "Start dispatch" }).click(),
   );
@@ -25,9 +28,14 @@ test("a dispatch started on the queue page shows its claims and summary", async 
   await form.getByRole("button", { name: "Start dispatch" }).click();
   await expect(form.getByText("A dispatch is running")).toBeVisible();
 
-  await decide(agent, "CLM-1022", "decline", 0);
-  await decide(agent, "CLM-1023", "approve", 1250);
-  await agent.post(`/api/claims/CLM-1022/work-periods`, {
+  const claims = panel
+    .getByRole("table", { name: "Dispatch claims" })
+    .getByRole("link");
+  await expect(claims).toHaveCount(2);
+  const [declined = "", held = ""] = await claims.allTextContents();
+  await decide(agent, declined, "decline", 0);
+  await decide(agent, held, "approve", 1250);
+  await agent.post(`/api/claims/${declined}/work-periods`, {
     data: {
       run_id: runId,
       started_at: "2026-12-01T10:00:00+00:00",
@@ -39,12 +47,12 @@ test("a dispatch started on the queue page shows its claims and summary", async 
   await expect(
     panel.getByRole("heading", { name: "Last dispatch" }),
   ).toBeVisible();
-  const row = panel.getByRole("row", { name: /CLM-1022/ });
+  const row = panel.getByRole("row", { name: declined });
   await expect(row).toContainText("Declined");
   await expect(row).toContainText("42s");
   const summary = panel.getByRole("list", { name: "Summary" });
   await expect(summary).toContainText("declined");
   await expect(summary).toContainText(
-    "CLM-1023: $1,250.00 waiting for a handler's sign-off",
+    `${held}: $1,250.00 waiting for a handler's sign-off`,
   );
 });

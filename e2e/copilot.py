@@ -98,7 +98,7 @@ def dispatch(turn: Turn, message: str) -> None:
     """An action: a dispatch, and what the backend said."""
     step_id = turn.start("start_dispatch", "action", claim_agents=10)
     time.sleep(PAUSE)
-    started = turn.app.post("/dispatches/start", json={"concurrency": 10})
+    started = turn.app.post("/dispatches/start", json={"concurrency": 10, "max_claims": None})
     said = turn.call(step_id, started)
     time.sleep(PAUSE)
     turn.finish(said if started.is_error else "The dispatch has started.")

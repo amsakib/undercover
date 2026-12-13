@@ -15,7 +15,7 @@ from backend.tests.tokens import DANA, MARCUS, headers, token
 OTHER_KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 
 ACTIONS = [
-    ("/api/dispatches/start", {"concurrency": 3}),
+    ("/api/dispatches/start", {"concurrency": 3, "max_claims": None}),
     (
         "/api/evaluations/start",
         {"concurrency": 3, "eval_set": "held_out", "tiny": True},
@@ -69,7 +69,9 @@ def test_marcus_cant_sign_off_over_the_limit(held):
 def test_marcus_can_start_a_dispatch(monkeypatch):
     monkeypatch.setattr("backend.agent_transport.send", lambda payload: None)
     response = TestClient(app).post(
-        "/api/dispatches/start", json={"concurrency": 3}, headers=headers(MARCUS)
+        "/api/dispatches/start",
+        json={"concurrency": 3, "max_claims": None},
+        headers=headers(MARCUS),
     )
     assert response.status_code == 202
 

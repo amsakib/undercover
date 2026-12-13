@@ -79,7 +79,11 @@ export const POLICY: Policy = {
 
 export type Routes = Record<string, unknown>;
 
-export const SETTINGS = { max_concurrency: 25, default_concurrency: 3 };
+export const SETTINGS = {
+  max_concurrency: 25,
+  default_concurrency: 3,
+  default_max_claims: 5,
+};
 
 const DEFAULTS: Routes = { "GET /api/runs/settings": SETTINGS };
 

@@ -10,9 +10,16 @@ from backend.auth import AgentKey, AgentOrHandler, Handler
 from backend.clock import now
 from backend.db import DB
 from backend.evaluation_records import grade_evaluation
-from backend.run_records import create_dispatch, run_record, run_row, stop_run
+from backend.run_records import (
+    claims_to_work,
+    create_dispatch,
+    run_record,
+    run_row,
+    stop_run,
+)
 from backend.schemas import (
     DEFAULT_CONCURRENCY,
+    DEFAULT_MAX_CLAIMS,
     MAX_CONCURRENCY,
     DispatchStart,
     Failure,
@@ -32,10 +39,12 @@ router = APIRouter(prefix="/api")
     dependencies=[Handler],
 )
 def start_dispatch(start: DispatchStart, conn: DB) -> dict[str, Any]:
-    """Start a dispatch with N claim agents at once, unless something is going, and
-    say which run it is."""
+    """Start a dispatch of at most max_claims claims, or of every claim with null,
+    with N claim agents at once, unless something is going, and say which run it
+    is."""
     make_way(conn)
-    run_id = create_dispatch(conn, start.concurrency)
+    claim_ids = claims_to_work(conn, start.max_claims)
+    run_id = create_dispatch(conn, start.concurrency, claim_ids)
     conn.commit()
     send_run(conn, run_id)
     return {"status": "accepted", "run_id": run_id}
@@ -55,10 +64,12 @@ def get_latest_dispatch(conn: DB) -> dict[str, Any] | None:
 
 @router.get("/runs/settings", operation_id="get_run_settings", dependencies=[Handler])
 def get_run_settings() -> dict[str, int]:
-    """Get the most claim agents a run may have at once, and the default."""
+    """Get the most claim agents a run may have at once, the default, and how many
+    claims a dispatch works by default."""
     return {
         "max_concurrency": MAX_CONCURRENCY,
         "default_concurrency": DEFAULT_CONCURRENCY,
+        "default_max_claims": DEFAULT_MAX_CLAIMS,
     }
 
 

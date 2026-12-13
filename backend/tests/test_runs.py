@@ -60,6 +60,36 @@ def test_a_dispatch_works_claims_in_progress_and_waiting_oldest_first(client):
     assert run["reasoning_effort"] == "low"
 
 
+def oldest_first(client):
+    queue = client.get("/api/claims").json()
+    return [c["claim_id"] for c in sorted(queue, key=lambda c: c["submitted_on"])]
+
+
+@pytest.mark.parametrize("limit", [5, None, 99])
+def test_a_dispatch_takes_at_most_its_limit_oldest_first(client, monkeypatch, limit):
+    monkeypatch.setattr(agent_transport, "send", lambda payload: None)
+    body = {"concurrency": 3, "max_claims": limit}
+    assert client.post("/api/dispatches/start", json=body).status_code == 202
+    run = client.get("/api/dispatches/latest").json()
+    assert [c["claim_id"] for c in run["claims"]] == oldest_first(client)[:limit]
+
+
+@pytest.mark.parametrize("body", [{"max_claims": 0}, {}])
+def test_a_dispatchs_limit_is_a_number_from_1_or_null(client, body):
+    refused = client.post("/api/dispatches/start", json={"concurrency": 3} | body)
+    assert refused.status_code == 422
+    assert client.get("/api/dispatches/latest").json() is None
+
+
+def test_a_claim_being_resumed_doesnt_count_towards_the_limit(client):
+    first, second, third = oldest_first(client)[:3]
+    decide(client, first, "approve", 1250)
+    client.post(f"/api/claims/{first}/send-back", json={"note": "Look again."})
+    client.post(f"/api/claims/{first}/take", json={"taken_by": "resume"})
+    run = new_dispatch(max_claims=2)
+    assert [c["claim_id"] for c in run["claims"]] == [second, third]
+
+
 def test_the_summary_cost_and_time_come_from_the_records(client):
     run_id = new_dispatch()["run_id"]
     decide(client, "CLM-1001", "approve", 420)
@@ -138,13 +168,14 @@ def test_the_run_settings(client):
     assert client.get("/api/runs/settings").json() == {
         "max_concurrency": 25,
         "default_concurrency": 3,
+        "default_max_claims": 5,
     }
 
 
 @pytest.mark.parametrize(
     ("path", "body"),
     [
-        ("/api/dispatches/start", {"concurrency": 3}),
+        ("/api/dispatches/start", {"concurrency": 3, "max_claims": None}),
         (
             "/api/evaluations/start",
             {"concurrency": 3, "eval_set": "held_out", "tiny": True},

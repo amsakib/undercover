@@ -19,6 +19,7 @@ from agent.copilot.tools import KINDS, CopilotContext
 INPUT_LIMIT = 80
 RESULT_LIMIT = 2000
 NOT_THE_MAIN_INPUT = {"note"}
+COUNTED = {"claim_agents": "claim agents", "max_claims": "claims at most"}
 
 Answer = ToolMessage | Command[Any]
 
@@ -38,8 +39,8 @@ def main_input(arguments: dict[str, Any]) -> str:
     for name, value in arguments.items():
         if name in NOT_THE_MAIN_INPUT or value is None or value is False:
             continue
-        if name == "claim_agents":
-            words.append(f"{value} claim agents")
+        if name in COUNTED:
+            words.append(f"{value} {COUNTED[name]}")
         else:
             words.append(name if value is True else str(value))
     return shortened(" ".join(words), INPUT_LIMIT)

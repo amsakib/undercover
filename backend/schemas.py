@@ -71,12 +71,14 @@ class WorkPeriod(BaseModel):
 
 MAX_CONCURRENCY = 25
 DEFAULT_CONCURRENCY = 3
+DEFAULT_MAX_CLAIMS = 5
 
 Concurrency = Annotated[int, Field(ge=1, le=MAX_CONCURRENCY)]
 
 
 class DispatchStart(BaseModel):
     concurrency: Concurrency
+    max_claims: Annotated[int, Field(ge=1)] | None
 
 
 EvalSet = Literal["evaluation", "held_out"]

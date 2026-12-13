@@ -128,17 +128,28 @@ def test_the_evaluations_without_our_handlers_decisions(dana, agents, monkeypatc
         assert "handler_decision" not in text
 
 
-@pytest.mark.parametrize(("asked_for", "used_number"), [(None, 25), (4, 4)])
-def test_a_dispatch_uses_the_number_in_settings_unless_told(
-    dana, monkeypatch, claim_agent, asked_for, used_number
+@pytest.mark.parametrize(
+    ("arguments", "used_numbers"),
+    [
+        ({}, (25, 5)),
+        ({"claim_agents": 4}, (4, 5)),
+        ({"max_claims": 2}, (25, 2)),
+        ({"max_claims": 99}, (25, 26)),
+    ],
+)
+def test_a_dispatch_uses_the_numbers_in_settings_unless_told(
+    dana, monkeypatch, claim_agent, arguments, used_numbers
 ):
-    arguments = {"claim_agents": asked_for} if asked_for else {}
     card, text = used(dana, monkeypatch, "start_dispatch", **arguments)
     run = shown(dana, "/dispatches/latest")
-    assert run["concurrency"] == used_number
-    assert json.loads(text) == {"run_id": run["run_id"], "claim_agents": used_number}
+    claim_agents, claims = used_numbers
+    assert (run["concurrency"], len(run["claims"])) == used_numbers
+    assert json.loads(text) == {
+        "run_id": run["run_id"],
+        "claim_agents": claim_agents,
+        "claims": claims,
+    }
     assert card["kind"] == "action"
-    assert card["input"] == (f"{asked_for} claim agents" if asked_for else "")
     assert claim_agent == [{"operation": "work_run", "run_id": run["run_id"]}]
 
 
@@ -178,6 +189,12 @@ def test_a_decision_is_sent_back_under_the_handlers_name(dana, monkeypatch):
     assert "Dana Whitfield" in sent_back.values()
     assert card["input"] == "CLM-1008"
     assert card["arguments"]["note"] == "Check the credit."
+
+
+def test_a_dispatchs_card_says_the_numbers_asked_for(dana, monkeypatch):
+    arguments = {"claim_agents": 4, "max_claims": 2}
+    card, _ = used(dana, monkeypatch, "start_dispatch", **arguments)
+    assert card["input"] == "4 claim agents 2 claims at most"
 
 
 def test_a_refusal_is_a_refused_card_and_reaches_the_model(

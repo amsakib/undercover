@@ -19,7 +19,7 @@ from backend.schemas import EvaluationStart
 from backend.tables import rounds, runs, work_lock
 from backend.tests.records import new_dispatch, new_evaluation, new_round
 
-DISPATCH = ("/api/dispatches/start", {"concurrency": 3})
+DISPATCH = ("/api/dispatches/start", {"concurrency": 3, "max_claims": None})
 EVALUATION = (
     "/api/evaluations/start",
     {"concurrency": 5, "eval_set": "held_out", "tiny": True},

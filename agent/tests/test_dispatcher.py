@@ -92,6 +92,36 @@ def test_never_more_than_n_claims_at_once(monkeypatch, concurrency):
     assert finished["status"] == "finished"
 
 
+def test_a_limited_dispatch_works_its_claims_n_at_once_and_ends(monkeypatch):
+    going = threading.Semaphore(3)
+
+    def works(claim_id, assignment):
+        assert going.acquire(blocking=False)
+        time.sleep(0.05)
+        line = real_work(claim_id, assignment, declines())
+        going.release()
+        return line
+
+    monkeypatch.setattr(harness, "work", works)
+    run = new_dispatch(concurrency=3, max_claims=5)
+    finished = dispatcher.dispatch(run)
+    worked = {c["claim_id"] for c in api.claims() if c["status"] == "decided"}
+    assert worked == {c["claim_id"] for c in run["claims"]}
+    assert len(worked) == 5
+    assert finished["status"] == "finished"
+    assert {c["status"] for c in api.claims()} == {"decided", "waiting"}
+
+
+def test_a_claim_that_fails_takes_no_other_claims_place(monkeypatch):
+    run = new_dispatch(max_claims=2)
+    first, second = [c["claim_id"] for c in run["claims"]]
+    scripted(monkeypatch, {first: [failing(), declines()]})
+    dispatcher.dispatch(run)
+    assert claim(first)["attempts"] == 1
+    worked = {c["claim_id"] for c in api.claims() if c["status"] != "waiting"}
+    assert worked == {first, second}
+
+
 @pytest.mark.parametrize(
     "error", [ModelRateLimitError("429"), ModelTimeoutError("timed out")]
 )

@@ -18,7 +18,7 @@ DECISION = record("decline", 0)
 HANDLER_ACTIONS = [
     ("/api/claims/CLM-1001/sign-off", None),
     ("/api/claims/CLM-1001/send-back", {"note": "Look again."}),
-    ("/api/dispatches/start", {"concurrency": 3}),
+    ("/api/dispatches/start", {"concurrency": 3, "max_claims": None}),
     (
         "/api/evaluations/start",
         {"concurrency": 3, "eval_set": "held_out", "tiny": True},

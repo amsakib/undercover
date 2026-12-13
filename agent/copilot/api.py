@@ -63,8 +63,14 @@ def settings(sign_in: SecretStr) -> dict[str, Any]:
     return request(sign_in, "GET", "/settings")["settings"]
 
 
-def start_dispatch(sign_in: SecretStr, concurrency: int) -> dict[str, Any]:
-    body = {"concurrency": concurrency}
+def run_settings(sign_in: SecretStr) -> dict[str, int]:
+    return request(sign_in, "GET", "/runs/settings")
+
+
+def start_dispatch(
+    sign_in: SecretStr, concurrency: int, max_claims: int
+) -> dict[str, Any]:
+    body = {"concurrency": concurrency, "max_claims": max_claims}
     return request(sign_in, "POST", "/dispatches/start", json=body)
 
 

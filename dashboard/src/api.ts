@@ -245,6 +245,12 @@ export interface Evaluation extends EvaluationRun {
   claims: ScoredClaim[];
 }
 
+export interface DispatchStart {
+  concurrency: number;
+  /** The most claims to work, or null for every one. */
+  max_claims: number | null;
+}
+
 export interface EvaluationStart {
   concurrency: number;
   eval_set: EvalSet;
@@ -254,6 +260,7 @@ export interface EvaluationStart {
 export interface RunSettings {
   max_concurrency: number;
   default_concurrency: number;
+  default_max_claims: number;
 }
 
 export interface DiffLine {
@@ -531,8 +538,8 @@ export const api = {
   sendBack: (id: string, note: string) =>
     post<Claim>(`/api/claims/${id}/send-back`, { note }),
   runSettings: () => request<RunSettings>("/api/runs/settings"),
-  startDispatch: (concurrency: number) =>
-    post<{ status: string }>("/api/dispatches/start", { concurrency }),
+  startDispatch: (start: DispatchStart) =>
+    post<{ status: string }>("/api/dispatches/start", start),
   evaluations: () => request<EvaluationRun[]>("/api/evaluations"),
   evaluation: (id: number) =>
     request<Evaluation>(`/api/evaluations/${String(id)}`),

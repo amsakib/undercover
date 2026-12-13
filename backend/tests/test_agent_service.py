@@ -58,7 +58,9 @@ def test_a_sign_off_stands_whatever_the_agent_answers(
 
 
 def test_starting_a_dispatch_creates_it_and_asks_for_its_run(client, sent):
-    response = client.post("/api/dispatches/start", json={"concurrency": 5})
+    response = client.post(
+        "/api/dispatches/start", json={"concurrency": 5, "max_claims": None}
+    )
     assert response.status_code == 202
     run = client.get("/api/dispatches/latest").json()
     assert sent == [{"operation": "work_run", "run_id": run["run_id"]}]
@@ -71,14 +73,18 @@ def test_a_handler_is_told_what_became_of_a_start(
     client, monkeypatch, outcome, status, detail
 ):
     failing(monkeypatch, outcome)
-    response = client.post("/api/dispatches/start", json={"concurrency": 5})
+    response = client.post(
+        "/api/dispatches/start", json={"concurrency": 5, "max_claims": None}
+    )
     assert response.status_code == status
     assert response.json()["detail"] == detail
 
 
 def test_n_is_from_1_to_25(client, sent):
     for n in (0, 26):
-        response = client.post("/api/dispatches/start", json={"concurrency": n})
+        response = client.post(
+            "/api/dispatches/start", json={"concurrency": n, "max_claims": None}
+        )
         assert response.status_code == 422
     assert sent == []
     assert client.get("/api/dispatches/latest").json() is None

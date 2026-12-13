@@ -285,7 +285,34 @@ it("starts a dispatch with 3 claim agents by default, up to 25", async () => {
   const start = fetchMock.mock.calls.find(
     ([path]) => path === "/api/dispatches/start",
   );
-  expect(start?.[1]?.body).toBe(JSON.stringify({ concurrency: 5 }));
+  expect(start?.[1]?.body).toBe(
+    JSON.stringify({ concurrency: 5, max_claims: 5 }),
+  );
+});
+
+it.each([
+  ["2", 2, /at most, oldest first/],
+  ["", null, /every claim will be worked/],
+])("limits a dispatch's claims (%j)", async (typed, sent, hint) => {
+  const fetchMock = mockApi({
+    "GET /api/claims": [ROW],
+    "GET /api/dispatches/latest": null,
+    "POST /api/dispatches/start": { status: "accepted" },
+  });
+  render(<QueuePage />);
+  await agentsInput();
+  const limit = startForm().getByRole("spinbutton", { name: /Claims to work/ });
+  expect((limit as HTMLInputElement).value).toBe("5");
+  fireEvent.change(limit, { target: { value: typed } });
+  expect(startForm().getByText(hint)).toBeDefined();
+  fireEvent.click(startForm().getByRole("button", { name: "Start dispatch" }));
+  await startForm().findByText("Dispatch started.");
+  const start = fetchMock.mock.calls.find(
+    ([path]) => path === "/api/dispatches/start",
+  );
+  expect(start?.[1]?.body).toBe(
+    JSON.stringify({ concurrency: 3, max_claims: sent }),
+  );
 });
 
 it.each([

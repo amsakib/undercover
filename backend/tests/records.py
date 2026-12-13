@@ -11,7 +11,7 @@ from backend.db import engine
 from backend.evaluation_records import create_evaluation
 from backend.routers import decisions, sent_back
 from backend.routers.rounds import create_round
-from backend.run_records import create_dispatch, run_record
+from backend.run_records import claims_to_work, create_dispatch, run_record
 from backend.schemas import EvalSet, EvaluationStart
 from backend.tables import calculations, claims
 from backend.version_records import current_version
@@ -78,10 +78,11 @@ def at_once(monkeypatch, requests):
         return [f.result() for f in [threads.submit(send) for send in requests]]
 
 
-def new_dispatch(concurrency=3):
+def new_dispatch(concurrency=3, max_claims=None):
     """Create a dispatch, and return its run."""
     with engine().begin() as conn:
-        return run_record(conn, create_dispatch(conn, concurrency))
+        claim_ids = claims_to_work(conn, max_claims)
+        return run_record(conn, create_dispatch(conn, concurrency, claim_ids))
 
 
 def new_evaluation(eval_set: EvalSet = "held_out", tiny=True, concurrency=5):

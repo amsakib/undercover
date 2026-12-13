@@ -203,9 +203,10 @@ def send_back(claim_id, note="Check the receipts again."):
     return api.request("POST", f"/claims/{claim_id}/send-back", json={"note": note})
 
 
-def new_dispatch(claim_ids=None, concurrency=3):
-    """A dispatch of only these of the claims it would take, or of them all."""
-    run = records.new_dispatch(concurrency)
+def new_dispatch(claim_ids=None, concurrency=3, max_claims=None):
+    """A dispatch of only these of the claims it would take, or of them all, up to
+    its limit."""
+    run = records.new_dispatch(concurrency, max_claims)
     if claim_ids is None:
         return run
     with engine().begin() as conn:

@@ -40,9 +40,10 @@ def create_run(conn: Connection, version: int, **values: Any) -> int:
     ).scalar_one()
 
 
-def create_dispatch(conn: Connection, concurrency: int) -> int:
-    """Create a dispatch of every claim in progress, sent back or waiting, oldest
-    submitted first, leaving out those the agent is resuming."""
+def claims_to_work(conn: Connection, max_claims: int | None) -> list[str]:
+    """The claims in progress, sent back or waiting, oldest submitted first, leaving
+    out those the agent is resuming: the first max_claims of them, or with None
+    every one."""
     rows = conn.execute(
         select(
             claims.c.claim_id,
@@ -53,7 +54,16 @@ def create_dispatch(conn: Connection, concurrency: int) -> int:
         .where(claims.c.status.in_(WORKED), claims.c.evaluation_id.is_(None))
         .order_by(claims.c.position)
     )
-    oldest_first = sorted(rows, key=lambda row: row.data["submitted_on"])
+    found = [
+        row.claim_id
+        for row in sorted(rows, key=lambda row: row.data["submitted_on"])
+        if not being_resumed(row.status, row.resume_heard_at)
+    ]
+    return found[:max_claims]
+
+
+def create_dispatch(conn: Connection, concurrency: int, claim_ids: list[str]) -> int:
+    """Create a dispatch of these claims, in order."""
     run_id = create_run(
         conn,
         current_version(conn),
@@ -61,15 +71,7 @@ def create_dispatch(conn: Connection, concurrency: int) -> int:
         concurrency=concurrency,
         tiny=False,
     )
-    add_claims(
-        conn,
-        run_id,
-        [
-            row.claim_id
-            for row in oldest_first
-            if not being_resumed(row.status, row.resume_heard_at)
-        ],
-    )
+    add_claims(conn, run_id, claim_ids)
     return run_id
 
 

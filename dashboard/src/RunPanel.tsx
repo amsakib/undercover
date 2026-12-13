@@ -1,7 +1,6 @@
-import { api, type Run, type RunSummary } from "./api";
-import { ConcurrencyInput, StartMessage } from "./ConcurrencyInput";
+import type { Run, RunSummary } from "./api";
+import { StartDispatch } from "./StartDispatch";
 import { StopReason } from "./StopReason";
-import { useStart } from "./useStart";
 import { ClaimBadge, DecisionBadge, RunBadge } from "./StatusBadge";
 import { cost, duration, money, RUN_STATUS_LABELS, time } from "./format";
 
@@ -37,26 +36,6 @@ function Summary({ summary }: Readonly<{ summary: RunSummary }>) {
         <li>Still in progress: {claimList(summary.in_progress)}</li>
       )}
     </ul>
-  );
-}
-
-function StartDispatch() {
-  const start = useStart(api.startDispatch);
-  return (
-    <form
-      className="start-form"
-      aria-label="Start a dispatch"
-      onSubmit={(event) => {
-        event.preventDefault();
-        start.submit((n) => n);
-      }}
-    >
-      <ConcurrencyInput concurrency={start.concurrency} />
-      <button type="submit" disabled={start.concurrency.value === null}>
-        Start dispatch
-      </button>
-      <StartMessage start={start} started="Dispatch started." />
-    </form>
   );
 }
 
