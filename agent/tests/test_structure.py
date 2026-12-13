@@ -79,7 +79,9 @@ def test_modules_depend_in_one_direction():
             "harness",
             "improver",
             "improver_api",
+            "payloads",
         },
+        "payloads.py": set(),
         "entrypoint.py": {"harness", "operations", "readiness"},
     }
     assert {p.name for p in MODULES} == set(allowed)
@@ -89,7 +91,24 @@ def test_modules_depend_in_one_direction():
 
 def test_the_copilots_modules_depend_in_one_direction():
     """The Copilot may use the shared modules, and nothing else may use the Copilot."""
-    allowed = {}
+    allowed = {
+        "api.py": {"api"},
+        "needs.py": set(),
+        "tools.py": {"api", "context_tools", "copilot.api", "copilot.needs"},
+        "cards.py": {"api", "copilot.api", "copilot.tools"},
+        "graph.py": {"connections", "copilot.cards", "copilot.tools", "graph"},
+        "turns.py": {
+            "connections",
+            "context_tools",
+            "copilot.api",
+            "copilot.cards",
+            "copilot.graph",
+            "copilot.tools",
+            "graph",
+        },
+        "operations.py": {"api", "background", "copilot.turns", "payloads"},
+        "entrypoint.py": {"copilot.operations", "readiness"},
+    }
     assert {p.name for p in COPILOT} == set(allowed)
     for path in COPILOT:
         assert imports(path) <= allowed[path.name], path

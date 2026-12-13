@@ -90,9 +90,11 @@ The Copilot is a package of its own, `agent/copilot/`, so its modules don't mix 
 | Module | Its one job |
 |---|---|
 | `agent/context_tools.py` (new) | The route a tool takes and the seven context tools, moved out of `tools.py`, for both agents |
+| `agent/payloads.py` (new) | Reading a payload strictly, and what's wrong with it, moved out of `operations.py`, for both agents |
 | `agent/copilot/api.py` | Every call the Copilot makes to the app, each with the sign-in it is given, through `agent/api.py`'s connection |
 | `agent/copilot/tools.py` | The Copilot's own tools, the kind of each, and `CopilotContext` |
-| `agent/copilot/waiting.py` | Waiting for a run in code, and what needs a handler, worked out from the records |
+| `agent/copilot/needs.py` | What needs a handler, worked out from the records |
+| `agent/copilot/waiting.py` | Waiting for a run in code |
 | `agent/copilot/criteria.py` | The three success criteria as a table of figures: plain functions with no calls |
 | `agent/copilot/memory.py` | What is saved to and searched in a handler's memory |
 | `agent/copilot/cards.py` | Recording each tool call with the app as it starts and ends |
@@ -215,28 +217,28 @@ The largest phase. The tests run the real app with a stub model.
 
 Success criteria:
 
-- [ ] Test: the loop calls a tool, reads its answer and replies. Its card, its answer, its count of model calls and their cost are in the app
-- [ ] Test: each lookup in the table above returns what the dashboard shows, and no tool returns our handlers' decisions on a labeled set
-- [ ] Test: `start_dispatch`, `start_evaluation` and `send_back_claim` are recorded under the handler's name where our records name one, and use the number in Settings when the handler gives none
-- [ ] Test: a refusal by the app, such as a dispatch already running, is a refused card and reaches the model with its reason
-- [ ] Test: Dana's sign-off pauses with a card whose claim, customer, amount and reason come from the records, even when the model wrote something else
-- [ ] Test: Marcus gets no card and no pause, and the Copilot is told why
-- [ ] Test: a pause is answered by a freshly built Copilot on the same saved state. It pays once, and nothing from before the pause runs again
-- [ ] Test: Cancel pays nothing and the model is told. Two sign-offs in one step give two cards in turn
-- [ ] Test: a claim decided again, or signed off by someone else, while its card waits isn't paid, and the Copilot says what changed
-- [ ] Test: a turn the model's provider fails ends as failed with a short reason, and the next message works. So does one after a turn cut short partway through a step
-- [ ] Test: a turn the app has stopped ends at its next step, without running the tool
-- [ ] Test: the 26th model call in a turn fails it, a resume keeps the turn's count, and the next turn starts from zero
-- [ ] Test: a sign-in the app doesn't accept ends the turn, and the answer to a confirmation, before any call to the model
-- [ ] Test: the agent's key is in no request the Copilot makes, with the key set in its environment
-- [ ] Test: on the stand-in Gateway the Copilot calls only `undercover-context___` tools, and its cards show the tools' own names
-- [ ] Test: the sign-in is in no checkpoint, step or log line, after turns that succeed, fail and are refused
-- [ ] Test: importing the entrypoint opens no connection and fetches nothing. The ping is busy while a turn works and healthy after
-- [ ] Test: the model is `openrouter/free` at low effort, or the one in `MODEL_NAME`
-- [ ] Test: the instructions name the handler, their role, whether they may sign off, and the criteria with the targets from our records. They say which things the Copilot can't do yet and which page does them
-- [ ] `npm run dev` also serves the Copilot on 127.0.0.1:8081, with reload
-- [ ] `npm run check` passes with `.env` moved out of the way
-- [ ] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
+- [x] Test: the loop calls a tool, reads its answer and replies. Its card, its answer, its count of model calls and their cost are in the app
+- [x] Test: each lookup in the table above returns what the dashboard shows, and no tool returns our handlers' decisions on a labeled set
+- [x] Test: `start_dispatch`, `start_evaluation` and `send_back_claim` are recorded under the handler's name where our records name one, and use the number in Settings when the handler gives none
+- [x] Test: a refusal by the app, such as a dispatch already running, is a refused card and reaches the model with its reason
+- [x] Test: Dana's sign-off pauses with a card whose claim, customer, amount and reason come from the records, even when the model wrote something else
+- [x] Test: Marcus gets no card and no pause, and the Copilot is told why
+- [x] Test: a pause is answered by a freshly built Copilot on the same saved state. It pays once, and nothing from before the pause runs again
+- [x] Test: Cancel pays nothing and the model is told. Two sign-offs in one step give two cards in turn
+- [x] Test: a claim decided again, or signed off by someone else, while its card waits isn't paid, and the Copilot says what changed
+- [x] Test: a turn the model's provider fails ends as failed with a short reason, and the next message works. So does one after a turn cut short partway through a step
+- [x] Test: a turn the app has stopped ends at its next step, without running the tool
+- [x] Test: the 26th model call in a turn fails it, a resume keeps the turn's count, and the next turn starts from zero
+- [x] Test: a sign-in the app doesn't accept ends the turn, and the answer to a confirmation, before any call to the model
+- [x] Test: the agent's key is in no request the Copilot makes, with the key set in its environment
+- [x] Test: on the stand-in Gateway the Copilot calls only `undercover-context___` tools, and its cards show the tools' own names
+- [x] Test: the sign-in is in no checkpoint, step or log line, after turns that succeed, fail and are refused
+- [x] Test: importing the entrypoint opens no connection and fetches nothing. The ping is busy while a turn works and healthy after
+- [x] Test: the model is `openrouter/free` at low effort, or the one in `MODEL_NAME`
+- [x] Test: the instructions name the handler, their role, whether they may sign off, and the criteria with the targets from our records. They say which things the Copilot can't do yet and which page does them
+- [x] `npm run dev` also serves the Copilot on 127.0.0.1:8081, with reload
+- [x] `npm run check` passes with `.env` moved out of the way
+- [x] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
 
 ## Phase 4: Waiting, the success criteria and memory
 

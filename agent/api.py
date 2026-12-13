@@ -20,7 +20,12 @@ def backend() -> httpx.Client:
 
 
 class Refused(Exception):
-    """The backend refused a request, such as a payment that waits for sign-off."""
+    """The backend refused a request, such as a payment that waits for sign-off, with
+    its reason alone for a person to read."""
+
+    def __init__(self, message: str, reason: str | None = None) -> None:
+        super().__init__(message)
+        self.reason = reason or message
 
 
 FAILED = (Refused, httpx.HTTPError)
@@ -35,7 +40,7 @@ def send(method: str, path: str, headers: dict[str, str], **kwargs: Any) -> Any:
             reason = response.json()["detail"]
         except (ValueError, KeyError, TypeError):
             reason = response.text or response.reason_phrase
-        raise Refused(f"Refused ({response.status_code}): {reason}")
+        raise Refused(f"Refused ({response.status_code}): {reason}", str(reason))
     return response.json()
 
 

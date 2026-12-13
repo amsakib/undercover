@@ -9,10 +9,10 @@ may go at once, and creates each run and round before it asks for it to be worke
 from typing import Annotated, Any, Literal
 
 from bedrock_agentcore import BedrockAgentCoreApp
-from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
-from starlette.exceptions import HTTPException
+from pydantic import Field, TypeAdapter
 
 from agent import api, background, dispatcher, harness, improver, improver_api
+from agent.payloads import Health, Payload, read
 
 
 class CannotWork(Exception):
@@ -20,18 +20,6 @@ class CannotWork(Exception):
 
 
 REFUSALS = (CannotWork, api.Refused, harness.CannotResume)
-
-
-class Payload(BaseModel):
-    """A payload, with exactly its operation's inputs."""
-
-    model_config = ConfigDict(extra="forbid", strict=True)
-
-
-class Health(Payload):
-    """Check that the agent is ready to work."""
-
-    operation: Literal["health"]
 
 
 class WorkRun(Payload):
@@ -129,21 +117,10 @@ PAYLOAD: TypeAdapter[Health | Work] = TypeAdapter(
 )
 
 
-def what_is_wrong(error: ValidationError) -> str:
-    """What's wrong with a payload, naming each input at fault."""
-    return "; ".join(
-        ": ".join([*(str(part) for part in found["loc"]), found["msg"]])
-        for found in error.errors()
-    )
-
-
 def answer(app: BedrockAgentCoreApp, payload: Any) -> dict[str, Any]:
     """Start what a payload asks for and say it's accepted, or why it's refused; a
     400 when the payload is wrong."""
-    try:
-        asked = PAYLOAD.validate_python(payload)
-    except ValidationError as error:
-        raise HTTPException(400, what_is_wrong(error)) from error
+    asked = read(PAYLOAD, payload)
     if isinstance(asked, Health):
         return {"healthy": True}
     try:
