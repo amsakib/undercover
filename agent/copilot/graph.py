@@ -168,14 +168,13 @@ def add_memory(
     builder.add_edge("remember", END)
 
 
-def copilot_graph(
+def add_agent(
+    builder: StateGraph[CopilotState, CopilotContext, Any, Any],
     llm: BaseChatModel,
     instructions: str,
     standing: str,
-    store: BaseStore | None = None,
-) -> CopilotGraph:
-    """Build the Copilot's graph on its instructions for this turn and what needs a
-    handler as it starts, saving the conversation after every step."""
+) -> None:
+    """Add the node that calls the model with its tools."""
     model_with_tools = llm.bind_tools(COPILOT_TOOLS)
 
     def agent(state: CopilotState) -> dict[str, Any]:
@@ -193,8 +192,19 @@ def copilot_graph(
             "cost": state["cost"] + connections.usage(reply)["cost"],
         }
 
-    builder = StateGraph(CopilotState, context_schema=CopilotContext)
     builder.add_node("agent", agent, retry_policy=retry_policies())
+
+
+def copilot_graph(
+    llm: BaseChatModel,
+    instructions: str,
+    standing: str,
+    store: BaseStore | None = None,
+) -> CopilotGraph:
+    """Build the Copilot's graph on its instructions for this turn and what needs a
+    handler as it starts, saving the conversation after every step."""
+    builder = StateGraph(CopilotState, context_schema=CopilotContext)
+    add_agent(builder, llm, instructions, standing)
     builder.add_node(
         "tools",
         ToolNode(
