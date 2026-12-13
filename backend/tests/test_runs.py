@@ -66,6 +66,8 @@ def test_the_summary_cost_and_time_come_from_the_records(client):
     decide(client, "CLM-1002", "decline", 0)
     decide(client, "CLM-1005", "refer", 0)
     decide(client, "CLM-1003", "approve", 1250)
+    decide(client, "CLM-1006", "approve", 425)
+    client.post("/api/claims/CLM-1006/payments", json={"amount": 425})
     for _ in range(2):
         client.post("/api/claims/CLM-1004/start", json={"thread_id": "t"})
         release(client, "CLM-1004")
@@ -81,11 +83,12 @@ def test_the_summary_cost_and_time_come_from_the_records(client):
     assert run["status"] == "finished"
     assert run["finished_at"]
     summary = run["summary"]
-    assert (summary["approved"], summary["declined"], summary["referred"]) == (2, 1, 1)
+    assert (summary["approved"], summary["declined"], summary["referred"]) == (3, 1, 1)
+    assert summary["paid"] == [{"claim_id": "CLM-1006", "payout": 425}]
     assert summary["awaiting_signoff"] == [{"claim_id": "CLM-1003", "payout": 1250}]
     assert summary["needs_handler"] == ["CLM-1004"]
     assert "CLM-1001" in summary["in_progress"]
-    assert "CLM-1006" in summary["in_progress"]
+    assert "CLM-1007" in summary["in_progress"]
     assert round(run["cost"], 2) == 0.07
     assert run["seconds"] == 60
     first = next(c for c in run["claims"] if c["claim_id"] == "CLM-1001")

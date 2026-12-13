@@ -388,6 +388,9 @@ button.quiet[aria-expanded="true"] {
   padding-left: 1.25rem;
 }
 
+.copilot-answer a {
+  white-space: nowrap;
+}
 .copilot-answer :is(th, td) {
   padding: 0.35rem 0.6rem 0.35rem 0;
   font-size: 0.85rem;

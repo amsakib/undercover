@@ -120,6 +120,7 @@ def test_the_copilots_modules_depend_in_one_direction():
             "copilot.cards",
             "copilot.graph",
             "copilot.memory",
+            "copilot.needs",
             "copilot.tools",
             "copilot.waiting",
             "graph",

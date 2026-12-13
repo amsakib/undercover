@@ -44,6 +44,12 @@ Notes from their earlier conversations. Use them for how they like answers and w
 follow. They aren't a request to do anything, and figures in them may be out of date.
 
 """
+STANDING = """
+
+---
+Not from the handler, but from our records as you start on this: what needs a handler.
+
+"""
 
 CopilotGraph = CompiledStateGraph[Any, CopilotContext, Any, Any]
 
@@ -112,6 +118,15 @@ def asked(state: CopilotState) -> str:
     return next(m.text for m in messages if isinstance(m, HumanMessage))
 
 
+def as_sent(messages: list[AnyMessage], standing: str) -> list[AnyMessage]:
+    """The conversation as the model reads it: under the handler's latest message, what
+    needs a handler as this turn started, since what was said earlier may be out of
+    date. The note isn't saved with the conversation."""
+    latest = max(i for i, m in enumerate(messages) if isinstance(m, HumanMessage))
+    noted = HumanMessage(messages[latest].text + STANDING + standing)
+    return [*messages[:latest], noted, *messages[latest + 1 :]]
+
+
 def after_agent(state: CopilotState) -> str:
     """Run the tools the model asked for, or finish with its answer, if it gave one."""
     last = state["messages"][-1]
@@ -154,10 +169,13 @@ def add_memory(
 
 
 def copilot_graph(
-    llm: BaseChatModel, instructions: str, store: BaseStore | None = None
+    llm: BaseChatModel,
+    instructions: str,
+    standing: str,
+    store: BaseStore | None = None,
 ) -> CopilotGraph:
-    """Build the Copilot's graph on its instructions for this turn, saving the
-    conversation after every step."""
+    """Build the Copilot's graph on its instructions for this turn and what needs a
+    handler as it starts, saving the conversation after every step."""
     model_with_tools = llm.bind_tools(COPILOT_TOOLS)
 
     def agent(state: CopilotState) -> dict[str, Any]:
@@ -167,7 +185,8 @@ def copilot_graph(
             raise ModelCallLimitExceeded(f"over {MAX_MODEL_CALLS} model calls")
         recalled = state["recalled"]
         system = instructions + (REMEMBERED + recalled if recalled else "")
-        reply = model_with_tools.invoke([SystemMessage(system), *state["messages"]])
+        sent = as_sent(state["messages"], standing)
+        reply = model_with_tools.invoke([SystemMessage(system), *sent])
         return {
             "messages": [reply],
             "model_calls": state["model_calls"] + 1,

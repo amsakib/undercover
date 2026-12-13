@@ -165,7 +165,10 @@ def held_out_measures(context: CopilotContext) -> tuple[dict[str, Any] | None, s
     try:
         run_id = api.start_evaluation(context.sign_in, asked)["run_id"]
     except Refused as refusal:
-        return None, f"The evaluation wasn't started: {refusal.reason}."
+        return None, (
+            f"This check's own evaluation wasn't started: {refusal.reason}."
+            " No other evaluation gives the first two figures."
+        )
     run = waiting.ended_run(context.sign_in, run_id, context.started)
     if run is None:
         return None, still_going(run_id)

@@ -317,25 +317,25 @@ Before starting:
 
 In one conversation, as Dana:
 
-- [ ] "Work the queue with 3 agents and tell me what needs me": the claims move behind the sidebar, the records show exactly five worked, and the answer matches the dispatch's summary
-- [ ] "Why does CLM-... need me?": the reason and amount match the claim's page
-- [ ] "Send it back with a note": the claim's page shows the note under Dana's name
-- [ ] "Sign off on another one": the card matches the claim's page, and pressing it pays once
-- [ ] "Run the held-out set's five tiny claims and tell me how it went": the Copilot starts five claims with 3 claim agents, waits, and its figures match the Scoreboard
-- [ ] After restarting `npm run dev`, a follow-up in the same conversation still knows which claims were dealt with
+- [x] "Work the queue with 3 agents and tell me what needs me": the claims move behind the sidebar, the records show exactly five worked, and the answer matches the dispatch's summary
+- [x] "Why does CLM-... need me?": the reason and amount match the claim's page
+- [x] "Send it back with a note": the claim's page shows the note under Dana's name
+- [x] "Sign off on another one": the card matches the claim's page, and pressing it pays once
+- [x] "Run the held-out set's five tiny claims and tell me how it went": the Copilot starts five claims with 3 claim agents, waits, and its figures match the Scoreboard
+- [x] After restarting `npm run dev`, a follow-up in the same conversation still knows which claims were dealt with
 
 In a second conversation, while that evaluation runs:
 
-- [ ] "Are we meeting the success criteria we agreed?": the Copilot passes on that an evaluation is running, gives no figures for the first two criteria, and its counts for the third match the claims' pages, with the claim just signed off among them
+- [x] "Are we meeting the success criteria we agreed?": the Copilot passes on that an evaluation is running, gives no figures for the first two criteria, and its counts for the third match the claims' pages, with the claim just signed off among them
 
 The records must show the five-claim evaluation still running just before this is asked, with claims left to work. If the whole evaluation starts anyway, I stop the agent at once and report what it spent.
 
 Then:
 
 - [ ] As Marcus, a request to sign off is declined with the reason, and Dana's conversations aren't in their list
-- [ ] The sidebar looks right in light and dark mode, through the Playwright MCP server
-- [ ] The 21 claims set aside are back to `waiting`, and "claim agents at once" is back to 25
-- [ ] The model calls and cost of each run are reported from the records
+- [x] The sidebar looks right in light and dark mode, through the Playwright MCP server
+- [x] The 21 claims set aside are back to `waiting`, and "claim agents at once" is back to 25
+- [x] The model calls and cost of each run are reported from the records
 
 If fewer than two payouts are held, since free models vary, the approval limit is lowered in Settings and one claim is worked again, and that is reported.
 

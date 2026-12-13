@@ -54,11 +54,9 @@ def test_the_next_message_goes_on_from_the_last(dana, monkeypatch):
     seen = []
     scripted(monkeypatch, lambda messages: seen.extend(messages) or ANSWER)
     asked(dana, "And tomorrow?", conversation_id)
-    assert [m.text for m in seen[1:]] == [
-        "What needs me today?",
-        ANSWER.text,
-        "And tomorrow?",
-    ]
+    *earlier, latest = [m.text for m in seen[1:]]
+    assert earlier == ["What needs me today?", ANSWER.text]
+    assert latest.startswith("And tomorrow?")
 
 
 @pytest.mark.parametrize(
@@ -219,11 +217,31 @@ def test_the_instructions_say_who_its_for_and_the_criteria(
     assert "{" not in text
 
 
+def test_each_turn_starts_with_what_needs_a_handler_now(dana, monkeypatch):
+    """So an answer never goes by what an earlier one in the conversation said."""
+    given = []
+
+    def reads(messages):
+        given.append([m.text for m in messages if m.type == "human"])
+        return ANSWER
+
+    scripted(monkeypatch, reads, reads)
+    conversation_id, _ = asked(dana, "First.")
+    assert "Held for a sign-off, and not paid: none" in given[0][0]
+    claim = held("CLM-1008")
+    asked(dana, "Second.", conversation_id)
+    first, second = given[1]
+    assert first == "First."
+    assert "Held for a sign-off, and not paid: CLM-1008 $2,240.00" in second
+    assert claim["summary"] not in second
+
+
 def test_turns_of_a_conversation_are_kept_apart_from_another(dana, monkeypatch):
     scripted(monkeypatch, ANSWER)
     first, _ = asked(dana, "First.")
     seen = []
     scripted(monkeypatch, lambda messages: seen.extend(messages) or ANSWER)
     second, _ = asked(dana, "Second.")
-    assert [m.text for m in seen[1:]] == ["Second."]
+    (only,) = seen[1:]
+    assert only.text.startswith("Second.")
     assert len(turns_of(dana, first)) == len(turns_of(dana, second)) == 1

@@ -28,6 +28,7 @@ from agent.copilot.graph import (
     waiting_sign_offs,
 )
 from agent.copilot.memory import COPILOT_MEMORY
+from agent.copilot.needs import where_things_stand
 from agent.copilot.tools import CopilotContext
 from agent.graph import ModelCallLimitExceeded
 
@@ -87,7 +88,8 @@ def prepare(sign_in: SecretStr, conversation_id: str, turn_id: int) -> Turn:
     )
     llm = connections.own_model(COPILOT_MODEL, COPILOT_EFFORT)
     store = connections.memory_store(COPILOT_MEMORY)
-    graph = copilot_graph(llm, instructions_for(context), store)
+    standing = where_things_stand(api.claims(sign_in))
+    graph = copilot_graph(llm, instructions_for(context), standing, store)
     return Turn(context, graph, {"configurable": {"thread_id": conversation_id}})
 
 

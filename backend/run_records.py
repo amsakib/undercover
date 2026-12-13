@@ -170,20 +170,26 @@ def in_status(rows: list[dict[str, Any]], *statuses: str) -> list[str]:
     return [r["claim_id"] for r in rows if r["status"] in statuses]
 
 
+def approvals(rows: list[dict[str, Any]], status: str) -> list[dict[str, Any]]:
+    """A run's approved claims in a status, in order, with their payouts."""
+    return [
+        {"claim_id": r["claim_id"], "payout": r["decision"]["payout"]}
+        for r in rows
+        if r["status"] == status and r["decision"]["decision"] == "approve"
+    ]
+
+
 def summary(rows: list[dict[str, Any]]) -> dict[str, Any]:
-    """What a run came to, from the records: decisions by kind, payouts waiting
-    for a sign-off, and claims sent back since, left for a handler or still in
-    progress."""
+    """What a run came to, from the records: decisions by kind, the approvals paid
+    and those waiting for a sign-off, and claims sent back since, left for a handler
+    or still in progress. An approved claim is only `decided` once it's paid."""
     made = [r["decision"]["decision"] for r in rows if r["decision"]]
     return {
         "approved": made.count("approve"),
         "declined": made.count("decline"),
         "referred": made.count("refer"),
-        "awaiting_signoff": [
-            {"claim_id": r["claim_id"], "payout": r["decision"]["payout"]}
-            for r in rows
-            if r["status"] == "awaiting_signoff"
-        ],
+        "paid": approvals(rows, "decided"),
+        "awaiting_signoff": approvals(rows, "awaiting_signoff"),
         "sent_back": in_status(rows, "sent_back"),
         "needs_handler": in_status(rows, "needs_handler"),
         "in_progress": in_status(rows, "in_progress", "waiting"),
