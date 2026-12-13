@@ -58,6 +58,7 @@ export const CLAIM: Claim = {
     { name: "Hotel receipt", type: "receipt", content: "Total paid: $420.00." },
   ],
   evaluation_id: null,
+  stopping: false,
   decision: null,
   payment: null,
   sent_back: [],
@@ -101,9 +102,10 @@ export function mockApi(routes: Routes) {
 
 export const RUN: Run = {
   run_id: 1,
-  kind: "dispatch",
   concurrency: 3,
   status: "running",
+  stopping: false,
+  unfinished: ["CLM-1002", "CLM-1003"],
   model: "openai/gpt-6-luna",
   reasoning_effort: "low",
   started_at: "2026-12-01T10:00:00+00:00",
@@ -113,6 +115,7 @@ export const RUN: Run = {
     {
       claim_id: "CLM-1001",
       status: "decided",
+      stopping: false,
       decision: {
         decision: "approve",
         payout: 420,
@@ -127,6 +130,7 @@ export const RUN: Run = {
     {
       claim_id: "CLM-1002",
       status: "in_progress",
+      stopping: false,
       decision: null,
       started_at: "2026-12-01T10:00:02+00:00",
       finished_at: null,
@@ -136,6 +140,7 @@ export const RUN: Run = {
     {
       claim_id: "CLM-1003",
       status: "waiting",
+      stopping: false,
       decision: null,
       started_at: null,
       finished_at: null,
@@ -152,6 +157,8 @@ export const RUN: Run = {
     awaiting_signoff: [],
     sent_back: [],
     needs_handler: [],
-    in_progress: ["CLM-1002", "CLM-1003"],
+    stopped: [],
+    in_progress: ["CLM-1002"],
+    not_started: ["CLM-1003"],
   },
 };

@@ -73,6 +73,7 @@ it("counts the claims in each status on the cards", async () => {
     "5In progress",
     "5Waiting for sign-off",
     "5Sent back",
+    "0Stopped",
     "0Left for a handler",
     "5Decided",
   ]);
@@ -168,7 +169,9 @@ it("shows the summary of a finished dispatch", async () => {
         awaiting_signoff: [{ claim_id: "CLM-1003", payout: 1250 }],
         sent_back: ["CLM-1007"],
         needs_handler: ["CLM-1004"],
+        stopped: ["CLM-1008"],
         in_progress: ["CLM-1005", "CLM-1006"],
+        not_started: ["CLM-1009"],
       },
     },
   });
@@ -182,7 +185,9 @@ it("shows the summary of a finished dispatch", async () => {
     "CLM-1003: $1,250.00 waiting for a handler's sign-off",
     "Sent back to the agent: CLM-1007",
     "Left for a handler: CLM-1004",
+    "Stopped: CLM-1008",
     "Still in progress: CLM-1005, CLM-1006",
+    "Not started: CLM-1009",
   ]);
   expect(summary.getByText("CLM-1006").getAttribute("href")).toBe(
     "#/claims/CLM-1006",

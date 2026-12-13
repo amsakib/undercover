@@ -352,6 +352,14 @@ dd {
   margin: 0.15rem 0 0.35rem;
 }
 
+.run-actions {
+  margin: 0 0 1rem;
+}
+
+.run-actions:empty {
+  display: none;
+}
+
 .run-totals {
   display: flex;
   flex-wrap: wrap;
@@ -386,6 +394,10 @@ dd {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem;
+}
+
+.start-form input[type="number"] {
+  width: 4.5rem;
 }
 
 select,
@@ -459,7 +471,8 @@ button:disabled {
   --kpi-color: var(--cerulean);
 }
 
-.kpi-awaiting_signoff {
+.kpi-awaiting_signoff,
+.kpi-stopped {
   --kpi-color: var(--coral);
 }
 

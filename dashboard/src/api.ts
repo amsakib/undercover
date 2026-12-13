@@ -5,6 +5,7 @@ export type Status =
   | "in_progress"
   | "awaiting_signoff"
   | "sent_back"
+  | "stopped"
   | "decided"
   | "needs_handler";
 
@@ -82,6 +83,8 @@ export interface Claim extends ClaimBase {
   items: Item[];
   documents: ClaimDocument[];
   evaluation_id: number | null;
+  /** A handler has stopped the agent's work on it, and the agent hasn't let go yet. */
+  stopping: boolean;
   decision: Decision | null;
   payment: Payment | null;
   sent_back: SentBackDecision[];
@@ -147,6 +150,7 @@ export type Step =
         | "tool_result"
         | "message"
         | "memory_save"
+        | "stopped"
         | "error";
       detail: null;
     });
@@ -165,6 +169,7 @@ export type RunStatus = "running" | "finished" | "stopped";
 export interface RunClaim {
   claim_id: string;
   status: Status;
+  stopping: boolean;
   decision: Pick<Decision, "decision" | "payout" | "section" | "reason"> | null;
   started_at: string | null;
   finished_at: string | null;
@@ -179,12 +184,13 @@ export interface RunSummary {
   awaiting_signoff: { claim_id: string; payout: number }[];
   sent_back: string[];
   needs_handler: string[];
+  stopped: string[];
   in_progress: string[];
+  not_started: string[];
 }
 
-export interface Run {
+interface RunBase {
   run_id: number;
-  kind: "dispatch" | "evaluation";
   concurrency: number;
   status: RunStatus;
   model: string;
@@ -192,10 +198,16 @@ export interface Run {
   started_at: string;
   finished_at: string | null;
   stop_reason: string | null;
-  claims: RunClaim[];
   cost: number;
   seconds: number;
   summary: RunSummary;
+}
+
+export interface Run extends RunBase {
+  stopping: boolean;
+  /** Its claims that are left to work, which a resume would take. */
+  unfinished: string[];
+  claims: RunClaim[];
 }
 
 export type EvalSet = "evaluation" | "held_out";
@@ -234,8 +246,7 @@ export interface Measures {
   run_seconds: number;
 }
 
-export interface EvaluationRun extends Omit<Run, "claims" | "kind"> {
-  kind: "evaluation";
+export interface EvaluationRun extends RunBase {
   eval_set: EvalSet;
   tiny: boolean;
   measures: Measures;
@@ -486,7 +497,7 @@ async function request<T>(path: string): Promise<T> {
 
 async function post<T>(
   path: string,
-  body: unknown,
+  body: unknown = {},
   token?: Promise<string | null>,
 ): Promise<T> {
   const response = await fetch(path, {
@@ -513,6 +524,11 @@ function ask(
   return post(`/api/conversations${path}`, body, longAccessToken());
 }
 
+/** Start some of the agent's work. */
+function start(path: string, body: unknown = {}): Promise<{ status: string }> {
+  return post(path, body);
+}
+
 export const api = {
   conversations: () => request<ConversationRow[]>("/api/conversations"),
   conversation: (id: string) =>
@@ -534,24 +550,26 @@ export const api = {
   settings: () => request<SettingsRecord>("/api/settings"),
   changeSettings: (settings: PlatformSettings) =>
     post<SettingsRecord>("/api/settings", settings),
-  signOff: (id: string) => post<Claim>(`/api/claims/${id}/sign-off`, {}),
+  signOff: (id: string) => post<Claim>(`/api/claims/${id}/sign-off`),
   sendBack: (id: string, note: string) =>
     post<Claim>(`/api/claims/${id}/send-back`, { note }),
   runSettings: () => request<RunSettings>("/api/runs/settings"),
-  startDispatch: (start: DispatchStart) =>
-    post<{ status: string }>("/api/dispatches/start", start),
+  startDispatch: (body: DispatchStart) => start("/api/dispatches/start", body),
+  stopDispatch: (id: number) => post<Run>(`/api/dispatches/${String(id)}/stop`),
+  resumeDispatch: (id: number) => start(`/api/dispatches/${String(id)}/resume`),
+  stopClaim: (id: string) => post<Claim>(`/api/claims/${id}/stop`),
+  resumeClaim: (id: string) => post<Claim>(`/api/claims/${id}/resume`),
   evaluations: () => request<EvaluationRun[]>("/api/evaluations"),
   evaluation: (id: number) =>
     request<Evaluation>(`/api/evaluations/${String(id)}`),
-  startEvaluation: (start: EvaluationStart) =>
-    post<{ status: string }>("/api/evaluations/start", start),
+  startEvaluation: (body: EvaluationStart) =>
+    start("/api/evaluations/start", body),
   rounds: () => request<Round[]>("/api/rounds"),
-  startRound: () => post<{ status: string }>("/api/rounds/start", {}),
-  stopRound: (id: number) => post<Round>(`/api/rounds/${String(id)}/stop`, {}),
-  approve: (id: number) =>
-    post<{ status: string }>(`/api/rounds/${String(id)}/approve`, {}),
+  startRound: () => start("/api/rounds/start"),
+  stopRound: (id: number) => post<Round>(`/api/rounds/${String(id)}/stop`),
+  approve: (id: number) => start(`/api/rounds/${String(id)}/approve`),
   reject: (id: number, reason: string) =>
-    post<{ status: string }>(`/api/rounds/${String(id)}/reject`, { reason }),
+    start(`/api/rounds/${String(id)}/reject`, { reason }),
   recipes: () => request<Recipe[]>("/api/recipes"),
   recipe: (version: number) =>
     request<RecipeDetail>(`/api/recipes/${String(version)}`),

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { api, POLL_MS, type ClaimRow, type Run } from "./api";
 import { PageHeader } from "./PageHeader";
 import { ClaimBadge, DecisionBadge } from "./StatusBadge";
@@ -11,24 +11,25 @@ export function QueuePage() {
   const [run, setRun] = useState<Run | null>(null);
   const [error, setError] = useState(false);
 
+  const load = useCallback(() => {
+    Promise.all([api.claims(), api.latestDispatch()])
+      .then(([rows, latest]) => {
+        setClaims(rows);
+        setRun(latest);
+        setError(false);
+      })
+      .catch(() => {
+        setError(true);
+      });
+  }, []);
+
   useEffect(() => {
-    const load = () => {
-      Promise.all([api.claims(), api.latestDispatch()])
-        .then(([rows, latest]) => {
-          setClaims(rows);
-          setRun(latest);
-          setError(false);
-        })
-        .catch(() => {
-          setError(true);
-        });
-    };
     load();
     const timer = setInterval(load, POLL_MS);
     return () => {
       clearInterval(timer);
     };
-  }, []);
+  }, [load]);
 
   const header = (
     <PageHeader
@@ -60,7 +61,7 @@ export function QueuePage() {
     <>
       {header}
       <StatusCards claims={claims} />
-      <RunPanel run={run} />
+      <RunPanel run={run} onAsked={load} />
       <section className="panel">
         <h2>Claims</h2>
         <div className="table-wrap">

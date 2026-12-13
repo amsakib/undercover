@@ -39,7 +39,6 @@ const NEWER: EvaluationRun = {
   cost: RUN.cost,
   seconds: RUN.seconds,
   summary: RUN.summary,
-  kind: "evaluation",
   status: "stopped",
   eval_set: "held_out",
   tiny: true,

@@ -11,6 +11,7 @@ const KIND_LABELS: Record<
   lookup: "Looked up",
   memory_search: "Searched memory",
   memory_save: "Saved to memory",
+  stopped: "Stopped",
   error: "Problem",
 };
 

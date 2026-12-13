@@ -140,15 +140,15 @@ All with stub models.
 
 ### Phase 4: the dashboard
 
-- [ ] A running dispatch has "Stop dispatch", which becomes a disabled "Stopping" until it ends
-- [ ] A dispatch that ended with claims unfinished has "Resume dispatch", with how many are left
-- [ ] A claim has "Stop" while it's in progress and "Resume" once it's stopped, on its page and on its row in the dispatch
-- [ ] `stopped` has a badge, a status card and a line in the dispatch's summary; claims never started are listed as not started, no longer as in progress
-- [ ] The claim's activity shows who stopped it and doesn't say "Working" while it's stopped
-- [ ] A refusal from the backend shows beside the button
-- [ ] End-to-end tests cover stopping and resuming a dispatch and a claim against the stand-in agent
-- [ ] Light and dark mode checked through the Playwright MCP server on the end-to-end stand-ins
-- [ ] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
+- [x] A running dispatch has "Stop dispatch", which becomes a disabled "Stopping" until it ends
+- [x] A dispatch that ended with claims unfinished has "Resume dispatch", with how many are left
+- [x] A claim has "Stop" while it's in progress and "Resume" once it's stopped, on its page and on its row in the dispatch
+- [x] `stopped` has a badge, a status card and a line in the dispatch's summary; claims never started are listed as not started, no longer as in progress
+- [x] The claim's activity shows who stopped it and doesn't say "Working" while it's stopped
+- [x] A refusal from the backend shows beside the button
+- [x] End-to-end tests cover stopping and resuming a dispatch and a claim against the stand-in agent
+- [x] Light and dark mode checked through the Playwright MCP server on the end-to-end stand-ins
+- [x] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
 
 ### Phase 5: the Copilot, the documents and a live check
 

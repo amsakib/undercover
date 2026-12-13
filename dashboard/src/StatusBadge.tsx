@@ -42,6 +42,7 @@ const CLAIM_TONES: Record<Status, Tone> = {
   in_progress: "blue",
   awaiting_signoff: "orange",
   sent_back: "grey",
+  stopped: "orange",
   decided: "green",
   needs_handler: "red",
 };

@@ -15,6 +15,7 @@ import { ClaimBadge } from "./StatusBadge";
 import { label, money } from "./format";
 import { SentBack } from "./SentBack";
 import { SignOff } from "./SignOff";
+import { ClaimStopResume } from "./StopResume";
 
 function PolicyPanel({ policy }: Readonly<{ policy: Policy }>) {
   return (
@@ -86,6 +87,40 @@ function ClaimPanel({ claim }: Readonly<{ claim: Claim }>) {
   );
 }
 
+/** What a claim waits for, and the handler's part in it. */
+function Waiting({
+  claim,
+  onAnswered,
+}: Readonly<{ claim: Claim; onAnswered: (claim: Claim) => void }>) {
+  if (claim.evaluation_id !== null)
+    return (
+      <p className="panel muted">
+        A copy worked by{" "}
+        <a href={`#/scoreboard/${String(claim.evaluation_id)}`}>
+          evaluation {claim.evaluation_id}
+        </a>
+        . Nobody signs off an evaluation&apos;s copies.
+      </p>
+    );
+  if (claim.status === "awaiting_signoff")
+    return <SignOff claim={claim} onAnswered={onAnswered} />;
+  if (claim.status === "sent_back")
+    return (
+      <p className="panel muted">
+        Sent back to the agent. If the agent doesn&apos;t pick it up, the next
+        dispatch will.
+      </p>
+    );
+  if (claim.status === "stopped")
+    return (
+      <p className="panel muted">
+        Stopped by a handler, with its progress kept. New dispatches leave it
+        alone until it&apos;s resumed.
+      </p>
+    );
+  return null;
+}
+
 /** Where nothing more happens to a claim by itself. */
 const SETTLED: Status[] = ["decided", "needs_handler"];
 
@@ -133,6 +168,9 @@ export function ClaimPage({ claimId }: Readonly<{ claimId: string }>) {
       purpose={PURPOSE}
     >
       {claim && <ClaimBadge status={claim.status} />}
+      {claim?.evaluation_id === null && (
+        <ClaimStopResume claim={claim} onAsked={load} />
+      )}
       {claim && claim.attempts > 0 && (
         <span className="muted">
           Failed {claim.attempts} {claim.attempts === 1 ? "time" : "times"}
@@ -165,25 +203,7 @@ export function ClaimPage({ claimId }: Readonly<{ claimId: string }>) {
       <div className="claim-grid">
         <div className="column">
           <DecisionPanel claim={claim} />
-          {claim.evaluation_id !== null ? (
-            <p className="panel muted">
-              A copy worked by{" "}
-              <a href={`#/scoreboard/${String(claim.evaluation_id)}`}>
-                evaluation {claim.evaluation_id}
-              </a>
-              . Nobody signs off an evaluation&apos;s copies.
-            </p>
-          ) : (
-            claim.status === "awaiting_signoff" && (
-              <SignOff claim={claim} onAnswered={setClaim} />
-            )
-          )}
-          {claim.status === "sent_back" && (
-            <p className="panel muted">
-              Sent back to the agent. If the agent doesn&apos;t pick it up, the
-              next dispatch will.
-            </p>
-          )}
+          <Waiting claim={claim} onAnswered={setClaim} />
           <SentBack decisions={claim.sent_back} />
           <ClaimPanel claim={claim} />
         </div>

@@ -1,5 +1,6 @@
 import type { Run, RunSummary } from "./api";
 import { StartDispatch } from "./StartDispatch";
+import { ClaimStopResume, DispatchStopResume } from "./StopResume";
 import { StopReason } from "./StopReason";
 import { ClaimBadge, DecisionBadge, RunBadge } from "./StatusBadge";
 import { cost, duration, money, RUN_STATUS_LABELS, time } from "./format";
@@ -32,14 +33,23 @@ function Summary({ summary }: Readonly<{ summary: RunSummary }>) {
       {summary.needs_handler.length > 0 && (
         <li>Left for a handler: {claimList(summary.needs_handler)}</li>
       )}
+      {summary.stopped.length > 0 && (
+        <li>Stopped: {claimList(summary.stopped)}</li>
+      )}
       {summary.in_progress.length > 0 && (
         <li>Still in progress: {claimList(summary.in_progress)}</li>
+      )}
+      {summary.not_started.length > 0 && (
+        <li>Not started: {claimList(summary.not_started)}</li>
       )}
     </ul>
   );
 }
 
-function RunDetails({ run }: Readonly<{ run: Run }>) {
+function RunDetails({
+  run,
+  onAsked,
+}: Readonly<{ run: Run; onAsked: () => void }>) {
   const running = run.status === "running";
   return (
     <>
@@ -53,7 +63,16 @@ function RunDetails({ run }: Readonly<{ run: Run }>) {
           {RUN_STATUS_LABELS[run.status]} · {run.model}
         </p>
       </div>
-      <StopReason run={run} />
+      {run.stopping && (
+        <p>
+          {run.stop_reason}. Each claim stops before its next model call, which
+          can take a couple of minutes.
+        </p>
+      )}
+      {!running && <StopReason run={run} />}
+      <div className="run-actions">
+        <DispatchStopResume run={run} onAsked={onAsked} />
+      </div>
       <div className="run-totals">
         <span>
           <span className="muted">Claims</span>
@@ -81,6 +100,7 @@ function RunDetails({ run }: Readonly<{ run: Run }>) {
                 <th>Started</th>
                 <th className="num">Time</th>
                 <th className="num">Model cost</th>
+                <th>Stop or resume</th>
               </tr>
             </thead>
             <tbody>
@@ -111,6 +131,9 @@ function RunDetails({ run }: Readonly<{ run: Run }>) {
                   </td>
                   <td className="num mono">{duration(claim.seconds)}</td>
                   <td className="num mono">{cost(claim.cost)}</td>
+                  <td>
+                    <ClaimStopResume claim={claim} onAsked={onAsked} />
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -122,13 +145,16 @@ function RunDetails({ run }: Readonly<{ run: Run }>) {
   );
 }
 
-export function RunPanel({ run }: Readonly<{ run: Run | null }>) {
+export function RunPanel({
+  run,
+  onAsked,
+}: Readonly<{ run: Run | null; onAsked: () => void }>) {
   return (
     <section className="panel" aria-label="Dispatch">
       <h2>Dispatch</h2>
       <StartDispatch />
       {run ? (
-        <RunDetails run={run} />
+        <RunDetails run={run} onAsked={onAsked} />
       ) : (
         <p className="muted">No dispatch has run yet.</p>
       )}
