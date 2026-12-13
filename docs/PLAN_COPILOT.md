@@ -332,7 +332,7 @@ The records must show the five-claim evaluation still running just before this i
 
 Then:
 
-- [ ] As Marcus, a request to sign off is declined with the reason, and Dana's conversations aren't in their list
+- [x] As Marcus, a request to sign off is declined with the reason, and Dana's conversations aren't in their list
 - [x] The sidebar looks right in light and dark mode, through the Playwright MCP server
 - [x] The 21 claims set aside are back to `waiting`, and "claim agents at once" is back to 25
 - [x] The model calls and cost of each run are reported from the records
