@@ -1,0 +1,78 @@
+services:
+  - type: web
+    name: undercover-app
+    runtime: python
+    plan: free
+    region: singapore
+    branch: main
+    autoDeployTrigger: "off"
+    buildCommand: uv sync --frozen --only-group server && npm ci --ignore-scripts && npm run build
+    startCommand: uv run --no-sync uvicorn backend.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: WEB_CONCURRENCY
+        value: "1"
+      - key: MODEL_NAME
+        value: nvidia/nemotron-3.5-super-vl:free
+      - key: UNDERCOVER_AGENT
+        value: https://undercover-agent.onrender.com
+      - key: UNDERCOVER_COPILOT
+        value: https://undercover-copilot.onrender.com
+      - key: DATABASE_URL
+        sync: false
+      - key: VITE_SUPABASE_URL
+        sync: false
+      - key: VITE_SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: UNDERCOVER_API_KEY
+        sync: false
+
+  - type: web
+    name: undercover-agent
+    runtime: python
+    plan: free
+    region: singapore
+    branch: main
+    autoDeployTrigger: "off"
+    buildCommand: uv sync --frozen --only-group runtime --only-group context
+    startCommand: uv run --no-sync python -m context & uv run --no-sync uvicorn agent.entrypoint:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /ping
+    envVars:
+      - key: WEB_CONCURRENCY
+        value: "1"
+      - key: MODEL_NAME
+        value: nvidia/nemotron-3.5-super-vl:free
+      - key: MODEL_REQUESTS_PER_MINUTE
+        value: "18"
+      - key: UNDERCOVER_API
+        value: https://undercover-app.onrender.com
+      - key: DATABASE_URL
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: UNDERCOVER_API_KEY
+        sync: false
+
+  - type: web
+    name: undercover-copilot
+    runtime: python
+    plan: free
+    region: singapore
+    branch: main
+    autoDeployTrigger: "off"
+    buildCommand: uv sync --frozen --only-group runtime --only-group context
+    startCommand: uv run --no-sync python -m context & uv run --no-sync uvicorn agent.copilot.entrypoint:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /ping
+    envVars:
+      - key: WEB_CONCURRENCY
+        value: "1"
+      - key: MODEL_NAME
+        value: nvidia/nemotron-3.5-super-vl:free
+      - key: MODEL_REQUESTS_PER_MINUTE
+        value: "18"
+      - key: UNDERCOVER_API
+        value: https://undercover-app.onrender.com
+      - key: DATABASE_URL
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
