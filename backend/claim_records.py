@@ -165,6 +165,8 @@ def queue(conn: Connection, customer_id: str | None = None) -> list[dict[str, An
     )
     if customer_id is not None:
         query = query.where(claims.c.customer_id == customer_id)
+    rows = conn.execute(query).all()
+    asked = stopping(conn, [row.data["claim_id"] for row in rows])
     return [
         {k: row.data[k] for k in QUEUE_FIELDS}
         | {
@@ -172,13 +174,14 @@ def queue(conn: Connection, customer_id: str | None = None) -> list[dict[str, An
             "status": row.status,
             "attempts": row.attempts,
             "thread_id": row.thread_id,
+            "stopping": row.data["claim_id"] in asked,
             "decision": (
                 {"decision": row.decision, "payout": row.payout}
                 if row.decision
                 else None
             ),
         }
-        for row in conn.execute(query)
+        for row in rows
     ]
 
 

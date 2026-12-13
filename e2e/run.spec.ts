@@ -1,38 +1,66 @@
-import { expect } from "@playwright/test";
-import { askedFor, DANA, decide, signIn, test } from "./helpers";
+import { expect, type Page } from "@playwright/test";
+import {
+  askedFor,
+  claimRow,
+  DANA,
+  decide,
+  openDialog,
+  queue,
+  signIn,
+  test,
+} from "./helpers";
+
+const strip = (page: Page) => page.getByRole("region", { name: "Dispatch" });
+
+/** Start a dispatch of some claims, and return its id and its claims' ids. */
+async function dispatch(page: Page, claims: number) {
+  const dialog = await openDialog(page, "Start dispatch");
+  const agents = dialog.getByRole("spinbutton", {
+    name: /Claim agents at once/,
+  });
+  await expect(agents).toHaveValue("3");
+  await agents.fill("5");
+  const limit = dialog.getByRole("spinbutton", { name: /Claims to work/ });
+  await expect(limit).toHaveValue("5");
+  await limit.fill(String(claims));
+  const asked = await askedFor(page, "/api/dispatches/start", () =>
+    dialog.getByRole("button", { name: "Start dispatch" }).click(),
+  );
+  await expect(dialog).toHaveCount(0);
+  const runId = Number(asked.run_id);
+  expect(asked).toEqual({ operation: "work_run", run_id: runId });
+  await strip(page)
+    .getByRole("button", { name: "Show only its claims" })
+    .click();
+  return { runId, claimIds: await claimsShown(page, claims) };
+}
+
+/** The ids of the claims the page lists, once it lists so many. */
+async function claimsShown(page: Page, count: number) {
+  const ids = queue(page).locator(".mono");
+  await expect(ids).toHaveCount(count);
+  return ids.allTextContents();
+}
 
 test("a dispatch started on the Claims page shows its claims and summary", async ({
   page,
   agent,
 }) => {
   await signIn(page, DANA, "/");
-  const panel = page.getByRole("region", { name: "Dispatch" });
-  const form = panel.getByRole("form", { name: "Start a dispatch" });
-  const agents = form.getByRole("spinbutton", { name: /Claim agents at once/ });
-  await expect(agents).toHaveValue("3");
-  await agents.fill("5");
-  const limit = form.getByRole("spinbutton", { name: /Claims to work/ });
-  await expect(limit).toHaveValue("5");
-  await limit.fill("2");
-  const asked = await askedFor(page, "/api/dispatches/start", () =>
-    form.getByRole("button", { name: "Start dispatch" }).click(),
-  );
-  const runId = Number(asked.run_id);
-  expect(asked).toEqual({ operation: "work_run", run_id: runId });
-  await expect(form.getByText("Dispatch started.")).toBeVisible();
+  const panel = strip(page);
+  const { runId, claimIds } = await dispatch(page, 2);
   await expect(
     panel.getByRole("heading", { name: "Current dispatch" }),
   ).toBeVisible();
+  await panel.getByText("Details").click();
   await expect(panel.getByText(/5 claim agents at once/)).toBeVisible();
 
-  await form.getByRole("button", { name: "Start dispatch" }).click();
-  await expect(form.getByText("A dispatch is running")).toBeVisible();
+  const again = await openDialog(page, "Start dispatch");
+  await again.getByRole("button", { name: "Start dispatch" }).click();
+  await expect(again.getByRole("alert")).toContainText("A dispatch is running");
+  await again.getByRole("button", { name: "Cancel" }).click();
 
-  const claims = panel
-    .getByRole("table", { name: "Dispatch claims" })
-    .getByRole("link");
-  await expect(claims).toHaveCount(2);
-  const [declined = "", held = ""] = await claims.allTextContents();
+  const [declined = "", held = ""] = claimIds;
   await decide(agent, declined, "decline", 0);
   await decide(agent, held, "approve", 1250);
   await agent.post(`/api/claims/${declined}/work-periods`, {
@@ -45,9 +73,9 @@ test("a dispatch started on the Claims page shows its claims and summary", async
   await agent.post(`/api/runs/${String(runId)}/finish`);
 
   await expect(
-    panel.getByRole("heading", { name: "Last dispatch" }),
+    panel.getByRole("heading", { name: "Latest dispatch" }),
   ).toBeVisible();
-  const row = panel.getByRole("row", { name: declined });
+  const row = claimRow(page, declined);
   await expect(row).toContainText("Declined");
   await expect(row).toContainText("42s");
   const summary = panel.getByRole("list", { name: "Summary" });
@@ -62,18 +90,10 @@ test("a dispatch and a claim are stopped, and resumed from the dashboard", async
   agent,
 }) => {
   await signIn(page, DANA, "/");
-  const panel = page.getByRole("region", { name: "Dispatch" });
-  const form = panel.getByRole("form", { name: "Start a dispatch" });
-  await form.getByRole("spinbutton", { name: /Claims to work/ }).fill("3");
-  const asked = await askedFor(page, "/api/dispatches/start", () =>
-    form.getByRole("button", { name: "Start dispatch" }).click(),
-  );
-  const claims = panel
-    .getByRole("table", { name: "Dispatch claims" })
-    .getByRole("link");
-  await expect(claims).toHaveCount(3);
-  const [first = "", second = "", third = ""] = await claims.allTextContents();
-  const row = (claimId: string) => panel.getByRole("row", { name: claimId });
+  const panel = strip(page);
+  const { runId, claimIds } = await dispatch(page, 3);
+  const [first = "", second = "", third = ""] = claimIds;
+  const row = (claimId: string) => claimRow(page, claimId);
   for (const claimId of [first, second])
     await agent.post(`/api/claims/${claimId}/start`, {
       data: { thread_id: `${claimId}-e2e` },
@@ -97,15 +117,16 @@ test("a dispatch and a claim are stopped, and resumed from the dashboard", async
   await expect(
     panel.getByText(/^Stopped by Dana Whitfield\. Each claim stops/),
   ).toBeVisible();
-  await agent.post(`/api/runs/${String(asked.run_id)}/finish`);
+  await agent.post(`/api/runs/${String(runId)}/finish`);
   await expect(
     panel.getByText("Why it stopped: Stopped by Dana Whitfield"),
   ).toBeVisible();
+  await panel.getByText("Details").click();
   const summary = panel.getByRole("list", { name: "Summary" });
   await expect(summary).toContainText(`Stopped: ${first}, ${second}`);
   await expect(summary).toContainText(`Not started: ${third}`);
 
-  await row(first).getByRole("link").click();
+  await row(first).getByRole("link").first().click();
   await expect(page.getByText(/with its progress kept/)).toBeVisible();
   expect(
     await askedFor(page, `/api/claims/${first}/resume`, () =>
@@ -120,13 +141,14 @@ test("a dispatch and a claim are stopped, and resumed from the dashboard", async
   await page.goto("/");
   const resumed = await askedFor(
     page,
-    `/api/dispatches/${String(asked.run_id)}/resume`,
+    `/api/dispatches/${String(runId)}/resume`,
     () =>
       panel
         .getByRole("button", { name: "Resume dispatch (2 claims left)" })
         .click(),
   );
-  await expect(claims).toHaveText([second, third]);
+  await panel.getByRole("button", { name: "Show only its claims" }).click();
+  await expect.poll(() => claimsShown(page, 2)).toEqual([second, third]);
   await agent.post(`/api/claims/${second}/take`, {
     data: { taken_by: "dispatch" },
   });
@@ -134,7 +156,7 @@ test("a dispatch and a claim are stopped, and resumed from the dashboard", async
     await decide(agent, claimId, "decline", 0);
   await agent.post(`/api/runs/${String(resumed.run_id)}/finish`);
   await expect(
-    panel.getByRole("heading", { name: "Last dispatch" }),
+    panel.getByRole("heading", { name: "Latest dispatch" }),
   ).toBeVisible();
   await expect(
     panel.getByRole("button", { name: /Resume dispatch/ }),

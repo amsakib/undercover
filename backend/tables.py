@@ -183,6 +183,12 @@ work_periods = Table(
     Column("finished_at", Text),
     Column("seconds", Float),
 )
+work_started = Table(
+    "work_started",
+    metadata,
+    Column("claim_id", Text, primary_key=True),
+    Column("started_at", Text),
+)
 versions = Table(
     "versions",
     metadata,

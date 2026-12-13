@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { askedFor, DANA, decide, signIn, test } from "./helpers";
+import { askedFor, DANA, decide, openDialog, signIn, test } from "./helpers";
 
 test("an evaluation started on the Performance page shows its scores there", async ({
   page,
@@ -7,7 +7,7 @@ test("an evaluation started on the Performance page shows its scores there", asy
 }) => {
   await signIn(page, DANA, "/");
   await page.getByRole("link", { name: "Performance" }).click();
-  const form = page.getByRole("form", { name: "Start an evaluation" });
+  const form = await openDialog(page, "New evaluation");
   await form.getByRole("combobox", { name: "Set" }).selectOption("held_out");
   await form.getByRole("checkbox", { name: /five tiny claims/ }).check();
   const agents = form.getByRole("spinbutton", { name: /Claim agents at once/ });
@@ -18,7 +18,7 @@ test("an evaluation started on the Performance page shows its scores there", asy
   );
   const id = String(asked.run_id);
   expect(asked).toEqual({ operation: "work_run", run_id: Number(id) });
-  await expect(form.getByText("Evaluation started.")).toBeVisible();
+  await expect(form).toHaveCount(0);
 
   await decide(agent, `E${id}-CLM-1104`, "approve", 250);
   await decide(agent, `E${id}-CLM-1112`, "decline", 0);

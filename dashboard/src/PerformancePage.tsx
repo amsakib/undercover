@@ -1,33 +1,27 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { api, POLL_MS, type EvalSet, type EvaluationRun } from "./api";
-import { ConcurrencyInput, StartMessage } from "./ConcurrencyInput";
 import { EVAL_SET_LABELS } from "./format";
-import { Icon } from "./icons";
 import { ModelName } from "./ModelFigures";
 import { PageHeader } from "./PageHeader";
+import { StartDialog } from "./StartDialog";
 import { RunBadge } from "./StatusBadge";
 import { MEASURES, measure } from "./measures";
 import { useStart } from "./useStart";
 
-function StartEvaluation() {
-  const start = useStart(api.startEvaluation);
+function StartEvaluation({ onStarted }: Readonly<{ onStarted: () => void }>) {
+  const start = useStart(api.startEvaluation, onStarted);
   const [evalSet, setEvalSet] = useState<EvalSet>("evaluation");
   const [tiny, setTiny] = useState(false);
   return (
-    <form
-      className="start-form"
-      aria-label="Start an evaluation"
-      onSubmit={(event) => {
-        event.preventDefault();
-        start.submit((concurrency) => ({
-          concurrency,
-          eval_set: evalSet,
-          tiny,
-        }));
-      }}
+    <StartDialog
+      start={start}
+      button="New evaluation"
+      title="Start an evaluation"
+      confirm="Start evaluation"
+      body={(concurrency) => ({ concurrency, eval_set: evalSet, tiny })}
     >
-      <label>
-        Set{" "}
+      <label className="field">
+        <span>Set</span>
         <select
           value={evalSet}
           onChange={(event) => {
@@ -51,17 +45,7 @@ function StartEvaluation() {
         />{" "}
         Only its five tiny claims
       </label>
-      <ConcurrencyInput concurrency={start.concurrency} />
-      <button
-        type="submit"
-        className="primary"
-        disabled={start.concurrency.value === null}
-      >
-        <Icon name="start" />
-        Start evaluation
-      </button>
-      <StartMessage start={start} started="Evaluation started." />
-    </form>
+    </StartDialog>
   );
 }
 
@@ -98,35 +82,34 @@ export function PerformancePage() {
   const [runs, setRuns] = useState<EvaluationRun[] | null>(null);
   const [error, setError] = useState(false);
 
+  const load = useCallback(() => {
+    api
+      .evaluations()
+      .then((found) => {
+        setRuns(found);
+        setError(false);
+      })
+      .catch(() => {
+        setError(true);
+      });
+  }, []);
+
   useEffect(() => {
-    const load = () => {
-      api
-        .evaluations()
-        .then((found) => {
-          setRuns(found);
-          setError(false);
-        })
-        .catch(() => {
-          setError(true);
-        });
-    };
     load();
     const timer = setInterval(load, POLL_MS);
     return () => {
       clearInterval(timer);
     };
-  }, []);
+  }, [load]);
 
   return (
     <>
       <PageHeader
         title="Performance"
         purpose="The agent against the handlers: each evaluation works a labelled set and scores the agent's decisions and explanations."
-      />
-      <section className="panel" aria-label="New evaluation">
-        <h2>New evaluation</h2>
-        <StartEvaluation />
-      </section>
+      >
+        <StartEvaluation onStarted={load} />
+      </PageHeader>
       <section className="panel" aria-label="Evaluations">
         <h2>Evaluations</h2>
         {error && !runs && (

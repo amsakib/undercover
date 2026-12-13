@@ -19,6 +19,7 @@ from backend.tables import (
     runs,
     work_periods,
 )
+from backend.usage_records import working_since
 from backend.version_records import current_version, version_model
 
 WORKED = ("in_progress", "waiting", "sent_back")
@@ -160,7 +161,8 @@ def run_row(conn: Connection, run_id: int) -> dict[str, Any]:
 
 def claim_rows(conn: Connection, run_id: int) -> list[dict[str, Any]]:
     """Each of a run's claims in order: where it stands, its decision, and the
-    first start, time and model cost of the agent's work on it in this run."""
+    first start, time and model cost of the agent's work on it in this run, with when
+    it started this time if it's working now."""
     cost = (
         select(model_calls.c.claim_id, func.sum(model_calls.c.cost).label("cost"))
         .where(model_calls.c.run_id == run_id)
@@ -199,7 +201,9 @@ def claim_rows(conn: Connection, run_id: int) -> list[dict[str, Any]]:
         .where(run_claims.c.run_id == run_id)
         .order_by(run_claims.c.position)
     ).all()
-    asked = stopping(conn, [row.claim_id for row in rows])
+    claim_ids = [row.claim_id for row in rows]
+    asked = stopping(conn, claim_ids)
+    since = working_since(conn, claim_ids)
     return [
         {
             "claim_id": row.claim_id,
@@ -218,6 +222,7 @@ def claim_rows(conn: Connection, run_id: int) -> list[dict[str, Any]]:
             ),
             "started_at": row.started_at,
             "finished_at": row.finished_at,
+            "working_since": since.get(row.claim_id),
             "seconds": row.seconds or 0.0,
             "cost": row.cost or 0.0,
         }

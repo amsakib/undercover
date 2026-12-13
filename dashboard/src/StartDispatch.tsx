@@ -1,75 +1,43 @@
 import { useState } from "react";
 import { api } from "./api";
-import { ConcurrencyInput, StartMessage } from "./ConcurrencyInput";
-import { Icon } from "./icons";
+import { StartDialog } from "./StartDialog";
 import { useStart } from "./useStart";
 
-/** How many claims a dispatch may work, where an empty box means every claim. */
-function MaxClaimsInput({
-  value,
-  disabled,
-  onChange,
-}: Readonly<{
-  value: string;
-  disabled: boolean;
-  onChange: (value: string) => void;
-}>) {
-  return (
-    <label>
-      Claims to work{" "}
-      <input
-        type="number"
-        min={1}
-        value={value}
-        disabled={disabled}
-        onChange={(event) => {
-          onChange(event.target.value);
-        }}
-      />
-      {!disabled && (
-        <span className="muted">
-          {" "}
-          {value === ""
-            ? "(every claim will be worked)"
-            : "(at most, oldest first; empty for all)"}
-        </span>
-      )}
-    </label>
-  );
-}
-
-export function StartDispatch() {
-  const start = useStart(api.startDispatch);
+export function StartDispatch({
+  onStarted,
+}: Readonly<{ onStarted: () => void }>) {
+  const start = useStart(api.startDispatch, onStarted);
   const [chosen, setChosen] = useState<string | null>(null);
   const { settings } = start.concurrency;
   const maxClaims = chosen ?? settings?.default_max_claims.toString() ?? "";
   return (
-    <form
-      className="start-form"
-      aria-label="Start a dispatch"
-      onSubmit={(event) => {
-        event.preventDefault();
-        start.submit((concurrency) => ({
-          concurrency,
-          max_claims: maxClaims === "" ? null : Number(maxClaims),
-        }));
-      }}
+    <StartDialog
+      start={start}
+      button="Start dispatch"
+      title="Start a dispatch"
+      confirm="Start dispatch"
+      body={(concurrency) => ({
+        concurrency,
+        max_claims: maxClaims === "" ? null : Number(maxClaims),
+      })}
     >
-      <ConcurrencyInput concurrency={start.concurrency} />
-      <MaxClaimsInput
-        value={maxClaims}
-        disabled={settings === null}
-        onChange={setChosen}
-      />
-      <button
-        type="submit"
-        className="primary"
-        disabled={start.concurrency.value === null}
-      >
-        <Icon name="start" />
-        Start dispatch
-      </button>
-      <StartMessage start={start} started="Dispatch started." />
-    </form>
+      <label className="field">
+        <span>Claims to work</span>
+        <input
+          type="number"
+          min={1}
+          value={maxClaims}
+          disabled={settings === null}
+          onChange={(event) => {
+            setChosen(event.target.value);
+          }}
+        />
+        <span className="muted small">
+          {maxClaims === ""
+            ? "Every claim will be worked"
+            : "At most, oldest first. Leave it empty for every claim."}
+        </span>
+      </label>
+    </StartDialog>
   );
 }

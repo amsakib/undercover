@@ -225,6 +225,13 @@ main {
   font-weight: 600;
 }
 
+.tabs .count {
+  margin-left: 0.125rem;
+  color: var(--muted);
+  font-size: var(--small);
+  font-variant-numeric: tabular-nums;
+}
+
 .panel {
   margin: 0;
   padding: 1.25rem 1.5rem;
@@ -452,7 +459,8 @@ button {
   color: var(--ink);
 }
 
-button {
+button,
+a.button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -462,7 +470,17 @@ button {
   cursor: pointer;
 }
 
-button:hover:enabled {
+a.button {
+  padding: 0.45rem 0.75rem;
+  border: 1px solid var(--control);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+button:hover:enabled,
+a.button:hover {
   background: var(--subtle);
 }
 
@@ -509,14 +527,12 @@ button.quiet[aria-expanded="true"] {
 }
 
 .start-form {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem;
+  display: grid;
+  gap: 1rem;
 }
 
-.start-form input[type="number"] {
-  width: 4.5rem;
+.start-form p {
+  margin: 0;
 }
 
 .field {

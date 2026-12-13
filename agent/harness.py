@@ -93,13 +93,14 @@ def clock() -> datetime:
 
 
 def run_graph(work: ClaimWork, thread_id: str, inputs: Any) -> None:
-    """Run a claim's thread until it ends or waits, recording every step and the
-    time it worked as one work period.
+    """Run a claim's thread until it ends or waits, recording when it started, every
+    step and the time it worked as one work period.
 
     It runs in a fresh context, so even inside another graph's node it is a
     trace of its own in the claim's Langfuse session. A wait for a sign-off
     ends the period, and the resume is a period of its own.
     """
+    api.record_work_started(work.context.claim_id)
     started = clock()
     config = thread_config(thread_id, tuple(work.assignment.tags()))
     try:

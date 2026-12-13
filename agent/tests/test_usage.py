@@ -19,7 +19,7 @@ from agent.tests.stubs import (
     work,
 )
 from backend.db import engine
-from backend.tables import model_calls, work_periods
+from backend.tables import model_calls, work_periods, work_started
 
 
 def rows(table, claim_id):
@@ -74,3 +74,18 @@ def test_a_failed_attempt_keeps_its_cost_and_time():
     assert claim("CLM-1001")["status"] == "waiting"
     assert [c["run_id"] for c in rows(model_calls, "CLM-1001")] == [7, 7]
     assert [p["run_id"] for p in rows(work_periods, "CLM-1001")] == [7]
+
+
+def test_a_claim_is_being_worked_only_while_its_agent_works(monkeypatch):
+    seen = []
+    record_step = harness.api.record_step
+
+    def step(claim_id, *args):
+        seen.append(len(rows(work_started, claim_id)))
+        record_step(claim_id, *args)
+
+    monkeypatch.setattr(harness.api, "record_step", step)
+    work("CLM-1001", stub(call("get_claim"), decision("decline", 0)), run_id=7)
+    assert seen
+    assert set(seen) == {1}
+    assert rows(work_started, "CLM-1001") == []

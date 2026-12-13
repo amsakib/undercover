@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
 import type { ContextFile, CopilotStep, CopilotStepKind } from "../api";
 import { duration } from "../format";
+import { RunningTime } from "../RunningTime";
 import { Icon, type IconName } from "../icons";
 
 const KIND_ICONS: Record<CopilotStepKind, IconName> = {
@@ -16,19 +16,6 @@ function took(seconds: number): string {
   return seconds < 10 ? `${seconds.toFixed(1)}s` : duration(seconds);
 }
 
-function SecondsSoFar({ since }: Readonly<{ since: string }>) {
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setNow(Date.now());
-    }, 1000);
-    return () => {
-      clearInterval(timer);
-    };
-  }, []);
-  return <>{duration(Math.max(0, (now - Date.parse(since)) / 1000))}</>;
-}
-
 function State({ step }: Readonly<{ step: CopilotStep }>) {
   switch (step.status) {
     case "working":
@@ -36,7 +23,7 @@ function State({ step }: Readonly<{ step: CopilotStep }>) {
         <>
           <span className="spinner" aria-hidden="true" />
           <span className="sr-only">Working, </span>
-          <SecondsSoFar since={step.started_at} />
+          <RunningTime since={step.started_at} />
         </>
       );
     case "waiting":

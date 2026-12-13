@@ -41,6 +41,7 @@ const BASE = {
 export const ROW: ClaimRow = {
   ...BASE,
   customer_name: "Maya Patel",
+  stopping: false,
   decision: null,
 };
 
@@ -85,6 +86,16 @@ export function windowWidth(pixels: number) {
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
   }));
+}
+
+/** jsdom has no dialogs, so play their opening and closing. */
+export function playDialogs() {
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+  };
 }
 
 export type Routes = Record<string, unknown>;
@@ -133,6 +144,7 @@ export const RUN: Run = {
       },
       started_at: "2026-12-01T10:00:01+00:00",
       finished_at: "2026-12-01T10:00:41+00:00",
+      working_since: null,
       seconds: 40,
       cost: 0.0123,
     },
@@ -141,8 +153,9 @@ export const RUN: Run = {
       status: "in_progress",
       stopping: false,
       decision: null,
-      started_at: "2026-12-01T10:00:02+00:00",
+      started_at: null,
       finished_at: null,
+      working_since: "2026-12-01T10:00:02+00:00",
       seconds: 0,
       cost: 0,
     },
@@ -153,6 +166,7 @@ export const RUN: Run = {
       decision: null,
       started_at: null,
       finished_at: null,
+      working_since: null,
       seconds: 0,
       cost: 0,
     },

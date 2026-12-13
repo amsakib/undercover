@@ -205,6 +205,7 @@ Recruiters may open the live link on a phone, so every page fits a screen 390 pi
 | `copilot/Sidebar.tsx`, `remembered.ts` | Below the header; open by default when there is room |
 | `ClaimsPage.tsx`, `ClaimTable.tsx` (new), `claimTabs.ts` (new) | The page; the table; which claims are in which tab. `ClaimsPage.tsx` is renamed from `QueuePage.tsx` |
 | `DispatchStrip.tsx` (new), `StartDispatch.tsx` | Takes over from `RunPanel.tsx` and `StatusCards.tsx`, which go; the form in a dialog |
+| `HeldPayouts.tsx`, `StartDialog.tsx`, `RunningTime.tsx`, `records.ts` (new) | The banner; a page's main button with its dialog; a time that counts up; the records' types, out of `api.ts` |
 | `ClaimPage.tsx`, `DecisionPanel.tsx`, `SignOff.tsx` | The new order; sign-off within the decision |
 | `timeline.ts` (new), `Timeline.tsx` (new) | Steps into stages, with no rendering; showing them. `Activity.tsx` goes |
 | `ContextUsed.tsx` | Becomes the closed Sources panel |
@@ -212,7 +213,7 @@ Recruiters may open the live link on a phone, so every page fits a screen 390 pi
 | `AgentHeader.tsx` (new), `ImprovementPage.tsx`, `VersionsPage.tsx` | The title and tabs, and what each tab holds. `VersionsPage.tsx` is renamed from `ConfigurationPage.tsx` |
 | `RoundPanel.tsx`, `RoundList.tsx`, `VersionChart.tsx` | Four steps; one line a round; two charts |
 | `SignInPage.tsx` | The split page |
-| `backend/tables.py`, `routers/usage.py`, `run_records.py`, `schemas.py` | `work_started`, its routes, and `working_since` on a run's claims |
+| `backend/tables.py`, `usage_records.py` (new), `routers/usage.py`, `run_records.py`, `claim_records.py` | `work_started`, its routes, and `working_since` on a run's claims |
 | `agent/api.py`, `harness.py` | Saying that work has started |
 | `agent/copilot/instructions.md`, `tools.py` | The pages' new names |
 
@@ -244,19 +245,19 @@ Each phase leaves the dashboard working and consistent, so the work can stop aft
 
 ### Phase 3: the Claims page
 
-- [ ] With a stub model, a claim being worked has `working_since`; once its work ends it has none, and its time is recorded as before
-- [ ] After a crash, the claim's next start replaces the old time. A claim that isn't in progress never shows one
-- [ ] An existing database without `work_started` gets the table on start, with its records unchanged
-- [ ] The new routes refuse the wrong caller, and neither is among the Gateway's operations
-- [ ] Every status and decision falls in exactly one tab, and the tabs' counts add up to All
-- [ ] The banner's count and total match the held claims, and it's gone when there are none
-- [ ] A handler who can't sign off sees the banner without being told that they can
-- [ ] A claim in progress shows a time that counts up between polls
-- [ ] The strip shows a running, stopping, stopped and finished dispatch, and Details has every part of the summary in `docs/SPEC.md`
-- [ ] Starting, stopping and resuming work as before in the end-to-end tests
-- [ ] At 1440 by 900 with the Copilot open, at least six claims show without scrolling, and the table isn't cut off
-- [ ] At 390 pixels wide, the claims show as cards with their status and action
-- [ ] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
+- [x] With a stub model, a claim being worked has `working_since`; once its work ends it has none, and its time is recorded as before
+- [x] After a crash, the claim's next start replaces the old time. A claim that isn't in progress never shows one
+- [x] An existing database without `work_started` gets the table on start, with its records unchanged
+- [x] The new routes refuse the wrong caller, and neither is among the Gateway's operations
+- [x] Every status and decision falls in exactly one tab, and the tabs' counts add up to All
+- [x] The banner's count and total match the held claims, and it's gone when there are none
+- [x] A handler who can't sign off sees the banner without being told that they can
+- [x] A claim in progress shows a time that counts up between polls
+- [x] The strip shows a running, stopping, stopped and finished dispatch, and Details has every part of the summary in `docs/SPEC.md`
+- [x] Starting, stopping and resuming work as before in the end-to-end tests
+- [x] At 1440 by 900 with the Copilot open, at least six claims show without scrolling, and the table isn't cut off
+- [x] At 390 pixels wide, the claims show as cards with their status and action
+- [x] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
 
 ### Phase 4: the claim page
 

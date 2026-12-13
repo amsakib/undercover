@@ -6,6 +6,7 @@ export function ConfirmDialog({
   confirm,
   danger = false,
   disabled = false,
+  form,
   onConfirm,
   onCancel,
   children,
@@ -15,7 +16,9 @@ export function ConfirmDialog({
   confirm: string;
   danger?: boolean;
   disabled?: boolean;
-  onConfirm: () => void;
+  /** The id of a form among the children, which confirming submits. */
+  form?: string;
+  onConfirm?: () => void;
   onCancel: () => void;
   children: ReactNode;
 }>) {
@@ -46,7 +49,8 @@ export function ConfirmDialog({
           Cancel
         </button>
         <button
-          type="button"
+          type={form ? "submit" : "button"}
+          form={form}
           className={danger ? "danger" : "primary"}
           disabled={disabled}
           onClick={onConfirm}

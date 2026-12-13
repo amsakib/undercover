@@ -32,7 +32,7 @@ const STOPPED: Run = {
   summary: { ...RUN.summary, in_progress: [], stopped: ["CLM-1002"] },
 };
 
-/** The Claims page with a dispatch, the panel on it, and what the page reads next. */
+/** The Claims page with a dispatch, the strip on it, and what the page reads next. */
 async function dispatchPanel(run: Run, routes: Record<string, unknown> = {}) {
   const shown: Record<string, unknown> = {
     "GET /api/claims": [ROW],
@@ -124,22 +124,26 @@ it("says why a resume was refused beside the button", async () => {
   expect((resume as HTMLButtonElement).disabled).toBe(false);
 });
 
-it("stops or resumes a claim on its row in the dispatch", async () => {
-  const { fetchMock, panel } = await dispatchPanel(
-    {
-      ...STOPPED,
-      claims: [...RUN.claims, { ...STOPPED.claims[1], claim_id: "CLM-1004" }],
-    },
-    {
-      "POST /api/claims/CLM-1002/stop": CLAIM,
-      "POST /api/claims/CLM-1004/resume": CLAIM,
-    },
-  );
-  const row = (name: RegExp) => within(panel.getByRole("row", { name }));
+it("stops or resumes a claim on its row", async () => {
+  const { fetchMock } = await dispatchPanel(STOPPED, {
+    "GET /api/claims": [
+      { ...ROW, claim_id: "CLM-1001", status: "decided" },
+      { ...ROW, claim_id: "CLM-1002", status: "in_progress" },
+      { ...ROW, claim_id: "CLM-1003", status: "in_progress", stopping: true },
+      { ...ROW, claim_id: "CLM-1004", status: "stopped" },
+    ],
+    "POST /api/claims/CLM-1002/stop": CLAIM,
+    "POST /api/claims/CLM-1004/resume": CLAIM,
+  });
+  const row = (name: RegExp) => within(screen.getByRole("row", { name }));
   fireEvent.click(row(/CLM-1002/).getByRole("button", { name: "Stop" }));
   fireEvent.click(row(/CLM-1004/).getByRole("button", { name: "Resume" }));
   expect(row(/CLM-1001/).queryByRole("button")).toBeNull();
-  expect(row(/CLM-1003/).queryByRole("button")).toBeNull();
+  expect(
+    row(/CLM-1003/).getByRole<HTMLButtonElement>("button", {
+      name: "Stopping",
+    }).disabled,
+  ).toBe(true);
   await waitFor(() => {
     expect(posted(fetchMock)).toEqual([
       "/api/claims/CLM-1002/stop",

@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { menu, signIn, test } from "./helpers";
+import { claimRow, decide, menu, queue, signIn, test } from "./helpers";
 
 const copilot = (page: Page) =>
   page.getByRole("complementary", { name: "Copilot" });
@@ -89,4 +89,41 @@ test("every page fits a phone", async ({ page }) => {
   await button(page).click();
   const bar = await copilot(page).boundingBox();
   expect(bar?.width).toBe(390);
+});
+
+test("a laptop shows six claims or more beside the Copilot", async ({
+  page,
+  agent,
+}) => {
+  await decide(agent, "CLM-1014", "approve", 1250);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page);
+  await expect(copilot(page)).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Payouts held" }),
+  ).toBeVisible();
+  await expect(queue(page).getByRole("row").nth(6)).toBeInViewport({
+    ratio: 1,
+  });
+  const hidden = await queue(page).evaluate(
+    (table) =>
+      table.scrollWidth - (table.parentElement?.clientWidth ?? Infinity),
+  );
+  expect(hidden).toBeLessThanOrEqual(0);
+});
+
+test("a phone shows a claim with its status and action", async ({
+  page,
+  agent,
+}) => {
+  await decide(agent, "CLM-1014", "approve", 1250);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  const card = claimRow(page, "CLM-1014");
+  const review = card.getByRole("link", { name: "Review CLM-1014" });
+  await review.scrollIntoViewIfNeeded();
+  await expect(review).toBeInViewport({ ratio: 1 });
+  await expect(card.getByText("Waiting for sign-off")).toBeInViewport({
+    ratio: 1,
+  });
 });

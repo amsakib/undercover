@@ -62,6 +62,17 @@ export function queue(page: Page) {
   return page.getByRole("table", { name: "Claims", exact: true });
 }
 
+/** A claim's row on the Claims page. */
+export function claimRow(page: Page, claimId: string) {
+  return queue(page).getByRole("row", { name: new RegExp(claimId) });
+}
+
+/** Open the dialog that starts some work, and return it. */
+export async function openDialog(page: Page, button: string) {
+  await page.getByRole("button", { name: button }).click();
+  return page.getByRole("dialog");
+}
+
 function hospitalBill(amount: number) {
   const line = {
     description: "Hospital bill",

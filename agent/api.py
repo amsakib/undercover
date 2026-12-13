@@ -92,6 +92,10 @@ def record_model_call(claim_id: str, call: dict[str, Any]) -> None:
     request("POST", f"/claims/{claim_id}/model-calls", json=call)
 
 
+def record_work_started(claim_id: str) -> None:
+    request("POST", f"/claims/{claim_id}/work-started")
+
+
 def record_work_period(claim_id: str, period: dict[str, Any]) -> None:
     request("POST", f"/claims/{claim_id}/work-periods", json=period)
 

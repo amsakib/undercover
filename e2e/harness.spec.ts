@@ -1,5 +1,5 @@
 import { expect, type APIRequestContext } from "@playwright/test";
-import { DANA, queue, signIn, test } from "./helpers";
+import { claimRow, DANA, signIn, test } from "./helpers";
 
 async function release(request: APIRequestContext, claimId: string) {
   await request.post(`/api/claims/${claimId}/start`, {
@@ -62,10 +62,8 @@ test("a claim that fails twice is left for a handler", async ({
   await release(agent, "CLM-1011");
   await release(agent, "CLM-1011");
   await signIn(page, DANA, "/");
-  await expect(
-    queue(page).getByRole("row", { name: /CLM-1011/ }),
-  ).toContainText("Left for a handler");
-  await queue(page).getByRole("link", { name: "CLM-1011" }).click();
+  await expect(claimRow(page, "CLM-1011")).toContainText("Left for a handler");
+  await page.getByRole("link", { name: "Review CLM-1011" }).click();
   await expect(page.getByText("Failed 2 times")).toBeVisible();
   await expect(page.getByText("The model timed out.").first()).toBeVisible();
 });

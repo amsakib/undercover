@@ -5,12 +5,14 @@ import {
   screen,
   within,
 } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Evaluation, EvaluationRun } from "./api";
 import { ClaimPage } from "./ClaimPage";
 import { EvaluationPage } from "./EvaluationPage";
 import { PerformancePage } from "./PerformancePage";
-import { CLAIM, mockApi, POLICY, RUN } from "./testApi";
+import { CLAIM, mockApi, playDialogs, POLICY, RUN } from "./testApi";
+
+beforeEach(playDialogs);
 
 afterEach(() => {
   cleanup();
@@ -98,8 +100,9 @@ it("starts an evaluation with the set, tiny and N", async () => {
     "POST /api/evaluations/start": { status: "accepted" },
   });
   render(<PerformancePage />);
+  fireEvent.click(screen.getByRole("button", { name: "New evaluation" }));
   const form = within(
-    screen.getByRole("form", { name: "Start an evaluation" }),
+    screen.getByRole("dialog", { name: "Start an evaluation" }),
   );
   const agents = form.getByRole("spinbutton", { name: /Claim agents at once/ });
   await vi.waitFor(() => {
@@ -111,7 +114,9 @@ it("starts an evaluation with the set, tiny and N", async () => {
   fireEvent.click(form.getByRole("checkbox", { name: /five tiny claims/ }));
   fireEvent.change(agents, { target: { value: "5" } });
   fireEvent.click(form.getByRole("button", { name: "Start evaluation" }));
-  expect(await form.findByText("Evaluation started.")).toBeDefined();
+  await vi.waitFor(() => {
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
   const start = fetchMock.mock.calls.find(
     ([path]) => path === "/api/evaluations/start",
   );

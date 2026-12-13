@@ -1,25 +1,96 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, POLL_MS, type ClaimRow, type Run } from "./api";
+import "./claims.css";
+import { ClaimTable } from "./ClaimTable";
+import { CLAIM_TABS, tabOf, type ClaimTab } from "./claimTabs";
+import { DispatchStrip } from "./DispatchStrip";
+import { HeldPayouts } from "./HeldPayouts";
 import { PageHeader } from "./PageHeader";
-import { ClaimBadge, DecisionBadge } from "./StatusBadge";
-import { date, label, money } from "./format";
-import { RunPanel } from "./RunPanel";
-import { StatusCards } from "./StatusCards";
+import { StartDispatch } from "./StartDispatch";
 
-export function ClaimsPage() {
-  const [claims, setClaims] = useState<ClaimRow[] | null>(null);
-  const [run, setRun] = useState<Run | null>(null);
-  const [error, setError] = useState(false);
+function Tabs({
+  claims,
+  chosen,
+  onChoose,
+}: Readonly<{
+  claims: ClaimRow[];
+  chosen: ClaimTab | null;
+  onChoose: (tab: ClaimTab | null) => void;
+}>) {
+  const tabs = CLAIM_TABS.map(({ tab, label, always }) => ({
+    tab,
+    label,
+    always,
+    count: claims.filter((claim) => tabOf(claim) === tab).length,
+  })).filter(({ tab, count, always }) => always || count > 0 || tab === chosen);
+  return (
+    <div className="tabs" role="group" aria-label="Claims by where they stand">
+      {[{ tab: null, label: "All", count: claims.length }, ...tabs].map(
+        ({ tab, label, count }) => (
+          <button
+            key={label}
+            type="button"
+            aria-pressed={tab === chosen}
+            onClick={() => {
+              onChoose(tab);
+            }}
+          >
+            {label} <span className="count">{count}</span>
+          </button>
+        ),
+      )}
+    </div>
+  );
+}
+
+/** The claims in a tab, of all of them or of the latest dispatch's. */
+function Claims({
+  claims,
+  run,
+  onlyRun,
+  onAsked,
+}: Readonly<{
+  claims: ClaimRow[];
+  run: Run | null;
+  onlyRun: boolean;
+  onAsked: () => void;
+}>) {
+  const [tab, setTab] = useState<ClaimTab | null>(null);
+  const worked = run?.claims ?? [];
+  const inRun = new Set(worked.map((claim) => claim.claim_id));
+  const listed = onlyRun ? claims.filter((c) => inRun.has(c.claim_id)) : claims;
+  const shown = tab ? listed.filter((claim) => tabOf(claim) === tab) : listed;
+  return (
+    <section className="panel claims-panel" aria-label="Claims">
+      <Tabs claims={listed} chosen={tab} onChoose={setTab} />
+      {shown.length === 0 ? (
+        <p className="muted">
+          {tab === "needs_you"
+            ? "Nothing needs you right now."
+            : "There are no claims here."}
+        </p>
+      ) : (
+        <ClaimTable claims={shown} worked={worked} onAsked={onAsked} />
+      )}
+    </section>
+  );
+}
+
+function useClaims() {
+  const [loaded, setLoaded] = useState<{
+    claims: ClaimRow[];
+    run: Run | null;
+  } | null>(null);
+  const [failed, setFailed] = useState(false);
 
   const load = useCallback(() => {
     Promise.all([api.claims(), api.latestDispatch()])
-      .then(([rows, latest]) => {
-        setClaims(rows);
-        setRun(latest);
-        setError(false);
+      .then(([claims, run]) => {
+        setLoaded({ claims, run });
+        setFailed(false);
       })
       .catch(() => {
-        setError(true);
+        setFailed(true);
       });
   }, []);
 
@@ -31,87 +102,48 @@ export function ClaimsPage() {
     };
   }, [load]);
 
-  const header = (
-    <PageHeader
-      title="Claims"
-      purpose="Every claim in the order it arrived, with where it stands and what the agent decided. Start a dispatch to have the agent work the waiting claims."
-    />
-  );
-  if (error && !claims)
-    return (
-      <>
-        {header}
+  return { loaded, failed, load };
+}
+
+export function ClaimsPage() {
+  const { loaded, failed, load } = useClaims();
+  const [onlyRun, setOnlyRun] = useState(false);
+  return (
+    <>
+      <PageHeader
+        title="Claims"
+        purpose="Every claim in the order it arrived. Start a dispatch to have the agent work the waiting ones."
+      >
+        <StartDispatch onStarted={load} />
+      </PageHeader>
+      {!loaded && failed && (
         <section className="panel error">
           <p>The backend is not responding.</p>
           <p>
             Check that it is running. The page tries again every few seconds.
           </p>
         </section>
-      </>
-    );
-  if (!claims)
-    return (
-      <>
-        {header}
-        <p className="panel muted">Loading the claims.</p>
-      </>
-    );
-
-  return (
-    <>
-      {header}
-      <StatusCards claims={claims} />
-      <RunPanel run={run} onAsked={load} />
-      <section className="panel">
-        <h2>Claims</h2>
-        <div className="table-wrap">
-          <table aria-label="Claims">
-            <thead>
-              <tr>
-                <th>Claim</th>
-                <th>Customer</th>
-                <th>Type</th>
-                <th>Summary</th>
-                <th>Submitted</th>
-                <th className="num">Claimed</th>
-                <th>Status</th>
-                <th>Decision</th>
-              </tr>
-            </thead>
-            <tbody>
-              {claims.map((claim) => (
-                <tr key={claim.claim_id}>
-                  <td>
-                    <a className="mono" href={`#/claims/${claim.claim_id}`}>
-                      {claim.claim_id}
-                    </a>
-                  </td>
-                  <td>{claim.customer_name}</td>
-                  <td>{label(claim.claim_type)}</td>
-                  <td>{claim.summary}</td>
-                  <td className="nowrap">{date(claim.submitted_on)}</td>
-                  <td className="num">{money(claim.amount_claimed)}</td>
-                  <td>
-                    <ClaimBadge status={claim.status} />
-                  </td>
-                  <td>
-                    {claim.decision ? (
-                      <span className="decision-cell">
-                        <DecisionBadge decision={claim.decision.decision} />
-                        <span className="figure decision-amount">
-                          {money(claim.decision.payout)}
-                        </span>
-                      </span>
-                    ) : (
-                      <span className="muted">None yet</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
+      )}
+      {!loaded && !failed && <p className="panel muted">Loading the claims.</p>}
+      {loaded && (
+        <>
+          <HeldPayouts claims={loaded.claims} />
+          {loaded.run && (
+            <DispatchStrip
+              run={loaded.run}
+              onlyRun={onlyRun}
+              onOnlyRun={setOnlyRun}
+              onAsked={load}
+            />
+          )}
+          <Claims
+            claims={loaded.claims}
+            run={loaded.run}
+            onlyRun={onlyRun}
+            onAsked={load}
+          />
+        </>
+      )}
     </>
   );
 }

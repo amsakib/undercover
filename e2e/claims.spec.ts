@@ -1,5 +1,6 @@
 import { expect } from "@playwright/test";
 import {
+  claimRow,
   DANA,
   decide,
   MARCUS,
@@ -19,9 +20,7 @@ test("the queue lists every claim in order", async ({ page }) => {
   await expect(rows).toHaveCount(27);
   await expect(rows.nth(1)).toContainText("CLM-1001");
   await expect(rows.nth(1)).toContainText("Maya Patel");
-  await expect(
-    page.getByRole("list", { name: "Claims by status" }),
-  ).toContainText("26Claims");
+  await expect(page.getByRole("button", { name: "All 26" })).toBeVisible();
 });
 
 test("a decided claim shows the decision, reasons and steps", async ({
@@ -30,10 +29,11 @@ test("a decided claim shows the decision, reasons and steps", async ({
 }) => {
   await decide(agent, "CLM-1003", "decline", 0);
   await signIn(page, DANA, "/");
-  const row = queue(page).getByRole("row", { name: /CLM-1003/ });
+  await page.getByRole("button", { name: /^Decided/ }).click();
+  const row = claimRow(page, "CLM-1003");
   await expect(row).toContainText("Decided");
   await expect(row).toContainText("Declined");
-  await queue(page).getByRole("link", { name: "CLM-1003" }).click();
+  await row.getByRole("link").click();
   await expect(page.getByText("Reasons for CLM-1003.")).toBeVisible();
   await expect(page.getByText("Declined", { exact: true })).toBeVisible();
   await expect(
@@ -57,7 +57,11 @@ test("a sign-off on the dashboard pays and tells the agent's service", async ({
   });
   expect(early.status()).toBe(403);
 
-  await signIn(page, DANA, "/#/claims/CLM-1004");
+  await signIn(page, DANA, "/");
+  await expect(
+    page.getByRole("region", { name: "Payouts held" }),
+  ).toContainText("$1,250.00 held");
+  await page.getByRole("link", { name: "Review CLM-1004" }).click();
   await expect(page.getByText("Waiting for sign-off")).toBeVisible();
   await expect(page.getByText("Not paid yet")).toBeVisible();
   await page
@@ -103,9 +107,7 @@ test("sending a claim back shows the old decision, the note and the new status",
     .toContainEqual({ operation: "resume_claim", claim_id: "CLM-1006" });
 
   await page.getByRole("link", { name: "Back to claims" }).click();
-  await expect(
-    queue(page).getByRole("row", { name: /CLM-1006/ }),
-  ).toContainText("Sent back");
+  await expect(claimRow(page, "CLM-1006")).toContainText("Sent back");
 });
 
 test("signing in shows the queue and who is signed in", async ({ page }) => {
