@@ -63,6 +63,12 @@ def work_run(run_id: int, undo: Callable[[str], None]) -> None:
     ask({"operation": "work_run", "run_id": run_id}, undo)
 
 
+def carry_claim_on(claim_id: str) -> None:
+    """Ask the agent to carry a stopped claim on. The agent takes the claim itself, so
+    there's nothing to undo if it doesn't."""
+    ask({"operation": "carry_claim_on", "claim_id": claim_id}, lambda reason: None)
+
+
 def work_round(round_id: int, undo: Callable[[str], None]) -> None:
     """Ask the agent to work a round of improvement from its start."""
     ask({"operation": "work_round", "round_id": round_id}, undo)

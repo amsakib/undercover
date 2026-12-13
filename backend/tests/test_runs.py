@@ -118,7 +118,7 @@ def test_the_summary_cost_and_time_come_from_the_records(client):
     assert summary["awaiting_signoff"] == [{"claim_id": "CLM-1003", "payout": 1250}]
     assert summary["needs_handler"] == ["CLM-1004"]
     assert "CLM-1001" in summary["in_progress"]
-    assert "CLM-1007" in summary["in_progress"]
+    assert "CLM-1007" in summary["not_started"]
     assert round(run["cost"], 2) == 0.07
     assert run["seconds"] == 60
     first = next(c for c in run["claims"] if c["claim_id"] == "CLM-1001")

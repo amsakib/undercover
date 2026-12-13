@@ -10,6 +10,7 @@ from backend.claim_records import (
     add_step,
     claim_record,
     claim_row,
+    mark_stopped,
     queue,
     require_status,
     set_claim,
@@ -17,6 +18,7 @@ from backend.claim_records import (
 from backend.db import DB
 from backend.round_records import spending
 from backend.schemas import ClaimStart, Release, Step
+from backend.stop_records import refuse_while_stopping, stops_asked
 from backend.tables import claims, runs, steps
 
 MAX_ATTEMPTS = 2
@@ -60,6 +62,7 @@ def start_claim(claim_id: str, start: ClaimStart, conn: DB) -> dict[str, Any]:
     """Start work on a waiting claim on a new thread of the agent's."""
     require_status(conn, claim_id, "waiting")
     refuse_for_a_round_that_cant_go_on(conn, claim_id)
+    refuse_while_stopping(conn, claim_id)
     set_claim(
         conn,
         claim_id,
@@ -76,14 +79,20 @@ def start_claim(claim_id: str, start: ClaimStart, conn: DB) -> dict[str, Any]:
 )
 def release_claim(claim_id: str, release: Release, conn: DB) -> dict[str, Any]:
     """Put a claim that failed before its decision back in the queue, counting
-    the attempt."""
+    the attempt, or stop it if a handler has asked for that."""
     require_status(conn, claim_id, "in_progress")
     if claim_record(conn, claim_id)["decision"] is not None:
         raise HTTPException(409, f"Claim {claim_id} has a decision")
     attempts = claim_row(conn, claim_id).attempts + 1
-    status = "needs_handler" if attempts >= MAX_ATTEMPTS else "waiting"
-    set_claim(conn, claim_id, status=status, attempts=attempts)
+    stop = stops_asked(conn, [claim_id]).get(claim_id)
     add_step(conn, claim_id, "error", release.reason)
+    set_claim(conn, claim_id, attempts=attempts)
+    if attempts >= MAX_ATTEMPTS:
+        set_claim(conn, claim_id, status="needs_handler")
+    elif stop:
+        mark_stopped(conn, claim_id, stop)
+    else:
+        set_claim(conn, claim_id, status="waiting")
     conn.commit()
     return claim_record(conn, claim_id)
 

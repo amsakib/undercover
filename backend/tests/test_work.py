@@ -4,7 +4,6 @@ what's undone when the agent doesn't take a start or a review."""
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
-from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import update
@@ -17,7 +16,7 @@ from backend.routers import rounds as rounds_router
 from backend.routers import runs as runs_router
 from backend.schemas import EvaluationStart
 from backend.tables import rounds, runs, work_lock
-from backend.tests.records import new_dispatch, new_evaluation, new_round
+from backend.tests.records import minutes_ago, new_dispatch, new_evaluation, new_round
 
 DISPATCH = ("/api/dispatches/start", {"concurrency": 3, "max_claims": None})
 EVALUATION = (
@@ -70,10 +69,9 @@ def waiting_round(client):
     return round_id
 
 
-def last_heard(table, minutes_ago):
-    at = datetime.now(UTC) - timedelta(minutes=minutes_ago)
+def last_heard(table, minutes):
     with engine().begin() as conn:
-        conn.execute(update(table).values(heard_at=at.isoformat(timespec="seconds")))
+        conn.execute(update(table).values(heard_at=minutes_ago(minutes)))
 
 
 def all_runs(client):

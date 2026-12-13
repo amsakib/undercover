@@ -26,6 +26,10 @@ HANDLER_ACTIONS = [
     ("/api/rounds/start", None),
     ("/api/rounds/1/approve", None),
     ("/api/settings", {"spending_limit": 0.75}),
+    ("/api/claims/CLM-1001/stop", None),
+    ("/api/claims/CLM-1001/resume", None),
+    ("/api/dispatches/1/stop", None),
+    ("/api/dispatches/1/resume", None),
 ]
 
 GUARDS = {auth.agent_key, auth.agent_or_handler, auth.signed_in, auth.approver}

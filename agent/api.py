@@ -104,7 +104,7 @@ def release(claim_id: str, reason: str) -> dict[str, Any]:
     )
 
 
-def take_sent_back_claim(claim_id: str, taken_by: str) -> dict[str, Any]:
+def take_claim(claim_id: str, taken_by: str) -> dict[str, Any]:
     return request("POST", f"/claims/{claim_id}/take", json={"taken_by": taken_by})
 
 

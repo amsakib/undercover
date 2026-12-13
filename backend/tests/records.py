@@ -4,6 +4,7 @@ without asking the agent, whatever else is going."""
 
 import threading
 from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import delete, insert, select
 
@@ -15,6 +16,12 @@ from backend.run_records import claims_to_work, create_dispatch, run_record
 from backend.schemas import EvalSet, EvaluationStart
 from backend.tables import calculations, claims
 from backend.version_records import current_version
+
+
+def minutes_ago(minutes):
+    """A time in the records, some minutes ago."""
+    at = datetime.now(UTC) - timedelta(minutes=minutes)
+    return at.isoformat(timespec="seconds")
 
 
 def calculated(claim_id, payout):

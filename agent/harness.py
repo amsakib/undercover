@@ -257,7 +257,7 @@ def work(
         return f"{claim_id} is being resumed, so it is left alone"
     if claim["status"] == "sent_back":
         try:
-            claim = api.take_sent_back_claim(claim_id, "dispatch")
+            claim = api.take_claim(claim_id, "dispatch")
         except api.Refused as refusal:
             return f"{claim_id} is left alone: {refusal}"
     begin = {"waiting": start, "in_progress": carry_on}.get(claim["status"])
@@ -278,7 +278,7 @@ def paused_work(claim_id: str, llm: BaseChatModel | None = None) -> ClaimWork:
         raise CannotResume(f"{claim_id} is {claim['status']}, so it can't be resumed")
     if claim["status"] == "sent_back":
         try:
-            api.take_sent_back_claim(claim_id, "resume")
+            api.take_claim(claim_id, "resume")
         except api.Refused as refusal:
             raise CannotResume(str(refusal)) from refusal
     return found

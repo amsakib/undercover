@@ -1,6 +1,6 @@
-"""A decision sent back: a handler sends it back with a note, and the agent takes
-the claim once, in a resume or in a dispatch, and says when its resume is still
-going."""
+"""A decision sent back: a handler sends it back with a note. The agent takes the
+claim once, in a resume or in a dispatch, as it takes one that was stopped, and says
+when its resume is still going."""
 
 from typing import Any
 
@@ -20,6 +20,7 @@ from backend.claim_records import (
 from backend.clock import now
 from backend.db import DB
 from backend.schemas import SendBack, Take
+from backend.stop_records import clear_stop, refuse_while_stopping
 from backend.tables import calculations, decisions, sent_back_decisions
 
 router = APIRouter(prefix="/api/claims")
@@ -66,15 +67,18 @@ def send_back_claim(
     return claim_record(conn, claim_id)
 
 
-@router.post(
-    "/{claim_id}/take", operation_id="take_sent_back_claim", dependencies=[AgentKey]
-)
-def take_sent_back_claim(claim_id: str, take: Take, conn: DB) -> dict[str, Any]:
-    """Take a sent-back claim for work, which only the first caller gets. A resume
-    then holds it while the agent says it is going; a dispatch leaves it to its
-    run."""
+@router.post("/{claim_id}/take", operation_id="take_claim", dependencies=[AgentKey])
+def take_claim(claim_id: str, take: Take, conn: DB) -> dict[str, Any]:
+    """Take a sent-back or a stopped claim for work, which only the first caller gets.
+    A resume then holds it while the agent says it is going; a dispatch leaves it to
+    its run, and takes none while it's being stopped."""
+    if take.taken_by == "dispatch":
+        refuse_while_stopping(conn, claim_id)
     heard = now() if take.taken_by == "resume" else None
-    move_claim(conn, claim_id, "sent_back", status="in_progress", resume_heard_at=heard)
+    stopped = claim_row(conn, claim_id).status == "stopped"
+    found = "stopped" if stopped else "sent_back"
+    move_claim(conn, claim_id, found, status="in_progress", resume_heard_at=heard)
+    clear_stop(conn, claim_id)
     conn.commit()
     return claim_record(conn, claim_id)
 

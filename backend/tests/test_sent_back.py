@@ -2,7 +2,6 @@
 takes the claim for work afterwards."""
 
 import logging
-from datetime import UTC, datetime, timedelta
 
 import httpx
 import pytest
@@ -17,6 +16,7 @@ from backend.tables import claims, payments
 from backend.tests.records import (
     at_once,
     decide,
+    minutes_ago,
     new_dispatch,
     new_evaluation,
     record,
@@ -39,13 +39,12 @@ def payments_made():
         return conn.scalar(select(func.count()).select_from(payments))
 
 
-def heard(claim_id, minutes_ago):
-    at = datetime.now(UTC) - timedelta(minutes=minutes_ago)
+def heard(claim_id, minutes):
     with engine().begin() as conn:
         conn.execute(
             update(claims)
             .where(claims.c.claim_id == claim_id)
-            .values(resume_heard_at=at.isoformat(timespec="seconds"))
+            .values(resume_heard_at=minutes_ago(minutes))
         )
 
 
@@ -171,7 +170,7 @@ def test_a_dispatch_leaves_a_claim_being_resumed_until_it_goes_quiet(client):
     send_back(client)
     assert take(client, "resume").json()["being_resumed"] is True
     assert "CLM-1001" not in dispatched()
-    heard("CLM-1001", minutes_ago=6)
+    heard("CLM-1001", minutes=6)
     assert client.get("/api/claims/CLM-1001").json()["being_resumed"] is False
     assert "CLM-1001" in dispatched()
     client.post("/api/claims/CLM-1001/heartbeat")
@@ -222,4 +221,4 @@ def test_sending_back_isnt_in_the_agents_api(client):
         op["operationId"] for p in spec["paths"].values() for op in p.values()
     ]
     assert len(operations) == 6
-    assert not {"send_back_claim", "take_sent_back_claim"} & set(operations)
+    assert not {"send_back_claim", "take_claim"} & set(operations)

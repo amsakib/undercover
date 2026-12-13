@@ -26,7 +26,7 @@ from agent.context_tools import (
 from agent.mcp_calls import APP, CONTEXT, GATEWAY_REFUSAL
 
 AGENT_NAME = "UnderCover Agent"
-NOT_FOR_THE_MODEL = {"sent_back", "being_resumed"}
+NOT_FOR_THE_MODEL = {"sent_back", "being_resumed", "stopping"}
 
 APP_TOOLS = (
     "get_claim",

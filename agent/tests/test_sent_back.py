@@ -136,7 +136,7 @@ def test_the_model_has_its_full_allowance_again(monkeypatch):
 
 def test_a_resume_after_a_dispatch_took_the_claim_is_refused():
     held_and_sent_back()
-    api.take_sent_back_claim("CLM-1001", "dispatch")
+    api.take_claim("CLM-1001", "dispatch")
     with pytest.raises(harness.CannotResume, match="CLM-1001 is in_progress"):
         resume("CLM-1001")
 
@@ -147,7 +147,7 @@ def test_a_claim_taken_between_the_check_and_the_take_is_refused(monkeypatch):
     def beaten(claim_id, taken_by):
         raise api.Refused("Refused (409): Claim CLM-1001 is in_progress")
 
-    monkeypatch.setattr(api, "take_sent_back_claim", beaten)
+    monkeypatch.setattr(api, "take_claim", beaten)
     with pytest.raises(harness.CannotResume, match="is in_progress"):
         resume("CLM-1001")
     assert work("CLM-1001", stub()).startswith("CLM-1001 is left alone")
@@ -166,7 +166,7 @@ def test_a_dispatch_works_a_send_back_the_agent_never_received(monkeypatch):
 def test_a_dispatch_that_listed_a_claim_before_its_resume_leaves_it_alone(monkeypatch):
     held_and_sent_back()
     run = new_dispatch(["CLM-1001"])
-    api.take_sent_back_claim("CLM-1001", "resume")
+    api.take_claim("CLM-1001", "resume")
     on_model(monkeypatch, stub)
     finished = dispatcher.dispatch(run)
     assert claim("CLM-1001")["status"] == "in_progress"
@@ -175,7 +175,7 @@ def test_a_dispatch_that_listed_a_claim_before_its_resume_leaves_it_alone(monkey
 
 def test_a_dispatch_carries_on_a_resume_that_died_before_it_began():
     held_and_sent_back()
-    api.take_sent_back_claim("CLM-1001", "resume")
+    api.take_claim("CLM-1001", "resume")
     assert work("CLM-1001", stub()) == (
         "CLM-1001 is being resumed, so it is left alone"
     )
@@ -261,6 +261,7 @@ def test_the_note_is_in_neither_the_claim_the_model_reads_nor_the_check(
     assert NOTE not in read
     assert "sent_back_by" not in read
     assert "being_resumed" not in read
+    assert "stopping" not in read
     screened = []
     real = check.screen
 
@@ -269,7 +270,7 @@ def test_the_note_is_in_neither_the_claim_the_model_reads_nor_the_check(
         return real(text, record)
 
     monkeypatch.setattr(check, "screen", screen)
-    api.take_sent_back_claim("CLM-1001", "dispatch")
+    api.take_claim("CLM-1001", "dispatch")
     api.release("CLM-1001", "It failed.")
     work("CLM-1001", declines())
     assert NOTE not in screened[0]

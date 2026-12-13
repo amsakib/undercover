@@ -35,6 +35,13 @@ claims = Table(
     Column("data", JSON),
     Column("resume_heard_at", Text),
 )
+claim_stops = Table(
+    "claim_stops",
+    metadata,
+    Column("claim_id", Text, primary_key=True),
+    Column("asked_by", Text),
+    Column("asked_at", Text),
+)
 policies = record("policies", "policy_id")
 held_out_claims = record("held_out_claims", "claim_id")
 customers = record("customers", "customer_id")

@@ -72,10 +72,10 @@ Any signed-in handler can stop and resume, as any can start a dispatch.
 
 | Module | Change |
 |---|---|
-| `backend/stop_records.py` (new) | Asking for a stop, whether one is asked for, whether an agent is working on a claim, and settling stops when a run ends |
+| `backend/stop_records.py` (new) | Asking for a stop, whether one is asked for, and whether an agent is working on a claim |
 | `backend/routers/stops.py` (new) | The claim's stop, stopped and resume routes |
 | `backend/routers/runs.py` | The dispatch's stop and resume routes; `finish_run` ends a stopping run |
-| `backend/run_records.py` | `max_claims`; a dispatch from a run's unfinished claims; `stopping`, `unfinished` and the summary's `stopped` and `not_started` |
+| `backend/run_records.py` | `max_claims`; a dispatch from a run's unfinished claims; settling stops when a run ends; `stopping`, `unfinished` and the summary's `stopped` and `not_started` |
 | `backend/routers/claims.py`, `sent_back.py` | Refuse to start a claim of a stopping dispatch; `release` respects a waiting stop; `take` also takes a stopped claim, and becomes `take_claim` |
 | `backend/agent_service.py` | `carry_claim_on` |
 | `agent/api.py`, `graph.py`, `harness.py` | The question, `Stopped`, and telling the app |
@@ -111,17 +111,17 @@ Useful by itself, so it goes first.
 
 ### Phase 2: stops and resumes in the app
 
-- [ ] Stopping a claim an agent is working leaves it `in_progress` with `stopping` true; once the agent says it has stopped, it's `stopped`, with a step naming who asked
-- [ ] Stopping one that no agent is working makes it `stopped` at once
-- [ ] Stopping a dispatch leaves it `running` with `stopping` true, refuses to start its waiting claims, and refuses a new dispatch
-- [ ] `finish_run` on a stopping dispatch makes it `stopped` with the reason, or `finished` if nothing was left
-- [ ] A stopping run whose agent goes quiet is stopped by the next start, with the handler's reason kept, and its claims in progress become `stopped`
-- [ ] A new dispatch leaves out `stopped` claims; resuming a dispatch takes exactly its unfinished ones
-- [ ] If the agent can't be reached, a resume says so and the claims keep their statuses
-- [ ] Two requests to take one stopped claim: one gets it, the other a 409
-- [ ] Handler routes refuse the agent's key, agent routes refuse a handler, and none of the new routes is among the Gateway's operations
-- [ ] An existing database without `claim_stops` gets the table on start, with its records unchanged
-- [ ] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
+- [x] Stopping a claim an agent is working leaves it `in_progress` with `stopping` true; once the agent says it has stopped, it's `stopped`, with a step naming who asked
+- [x] Stopping one that no agent is working makes it `stopped` at once
+- [x] Stopping a dispatch leaves it `running` with `stopping` true, refuses to start its waiting claims, and refuses a new dispatch
+- [x] `finish_run` on a stopping dispatch makes it `stopped` with the reason, or `finished` if nothing was left
+- [x] A stopping run whose agent goes quiet is stopped by the next start, with the handler's reason kept, and its claims in progress become `stopped`
+- [x] A new dispatch leaves out `stopped` claims; resuming a dispatch takes exactly its unfinished ones
+- [x] If the agent can't be reached, a resume says so and the claims keep their statuses
+- [x] Two requests to take one stopped claim: one gets it, the other a 409
+- [x] Handler routes refuse the agent's key, agent routes refuse a handler, and none of the new routes is among the Gateway's operations
+- [x] An existing database without `claim_stops` gets the table on start, with its records unchanged
+- [x] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
 
 ### Phase 3: the agent stops and carries on
 

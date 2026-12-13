@@ -7,7 +7,8 @@ from typing import Any
 from fastapi import HTTPException
 from sqlalchemy import Connection, Label, Row, Table, insert, select, update
 
-from backend.clock import heard_recently, now
+from backend.clock import now
+from backend.stop_records import being_resumed, clear_stop, stopping
 from backend.tables import (
     claims,
     customers,
@@ -73,6 +74,13 @@ def add_step(
     )
 
 
+def mark_stopped(conn: Connection, claim_id: str, reason: str) -> None:
+    """Stop a claim in progress, so it waits until a handler has it resumed."""
+    move_claim(conn, claim_id, "in_progress", status="stopped", resume_heard_at=None)
+    clear_stop(conn, claim_id)
+    add_step(conn, claim_id, "stopped", reason)
+
+
 def labelled(table: Table, prefix: str) -> list[Label[Any]]:
     """A decision's or payment's columns, labelled so they can share one row."""
     return [c.label(prefix + c.name) for c in table.c if c.name != "claim_id"]
@@ -86,12 +94,6 @@ def part(row: Row[*tuple[Any, ...]], prefix: str, key: str) -> dict[str, Any] | 
         if k.startswith(prefix)
     }
     return found if found[key] is not None else None
-
-
-def being_resumed(status: str, resume_heard_at: str | None) -> bool:
-    """Whether a claim in progress is held by the agent's resume, so a dispatch
-    leaves it alone."""
-    return status == "in_progress" and heard_recently(resume_heard_at)
 
 
 def sent_back(conn: Connection, claim_id: str) -> list[dict[str, Any]]:
@@ -139,6 +141,7 @@ def claim_record(conn: Connection, claim_id: str) -> dict[str, Any]:
         "payment": part(row, "payment_", "amount"),
         "sent_back": sent_back(conn, claim_id),
         "being_resumed": being_resumed(row.status, row.resume_heard_at),
+        "stopping": bool(stopping(conn, [claim_id])),
     }
 
 

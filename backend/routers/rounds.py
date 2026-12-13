@@ -43,6 +43,7 @@ from backend.schemas import (
     RoundModelCall,
     RoundStage,
 )
+from backend.stop_records import stopped_by
 from backend.tables import model_calls, recipes, round_decisions, rounds, versions
 from backend.verdict import estimate, keep_or_roll_back
 from backend.version_records import (
@@ -143,7 +144,7 @@ def start_round(handler: Approver, conn: DB) -> dict[str, str]:
 def stop_open_round(round_id: int, handler: Approver, conn: DB) -> dict[str, Any]:
     """Stop an open round: it records nothing more and starts no more claims."""
     writable(conn, round_id)
-    stop_round(conn, round_id, f"Stopped by {handler['name']}", while_in=OPEN)
+    stop_round(conn, round_id, stopped_by(handler), while_in=OPEN)
     conn.commit()
     return round_record(conn, round_id)
 

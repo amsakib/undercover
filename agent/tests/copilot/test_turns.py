@@ -9,7 +9,7 @@ from pydantic import SecretStr
 from sqlalchemy import update
 
 from agent import connections
-from agent.copilot import api, turns
+from agent.copilot import api, cards, turns
 from agent.tests.copilot.playing import (
     answered,
     asked,
@@ -45,7 +45,7 @@ def test_the_copilot_looks_something_up_and_answers(dana, monkeypatch):
     )
     assert card["status"] == "done"
     assert "Maya Patel" in shown[0]
-    assert card["result"] == shown[0]
+    assert card["result"] == cards.shortened(shown[0], cards.RESULT_LIMIT)
 
 
 def test_the_next_message_goes_on_from_the_last(dana, monkeypatch):
