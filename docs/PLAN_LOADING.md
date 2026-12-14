@@ -64,7 +64,7 @@ While a page loads for the first time, its title is in place and gray blocks sta
 
 - A skeleton appears only after 150 milliseconds, so a fast load doesn't flicker.
 - The refresh every 2 seconds never shows one: what is on the page stays there.
-- On a claim, the policy and the timeline each have their own skeleton until their data arrives. The policy's is as tall as the policy with one line in each row, so the timeline doesn't move.
+- On a claim, the policy and the timeline each have their own skeleton until their data arrives. The policy's is as tall as the policy with one line in each row, so the timeline doesn't move. The trip's dates get a row of their own, because beside the Copilot the place and the dates took two lines.
 - If the policy can't be loaded, its panel says so. Today it is left out with no word.
 
 ### 4. Motion and screen readers
@@ -110,15 +110,15 @@ One commit at the end of each phase. Nothing is pushed or deployed.
 
 ### Phase 2: skeletons
 
-- [ ] Every page in decision 3 shows its skeleton on a slow first load, and none on a refresh
-- [ ] A load faster than 150 milliseconds shows no skeleton
-- [ ] "The agent has not worked on this claim yet" shows only once the steps have loaded and there are none
-- [ ] A browser test holds back the policy and finds the timeline in the same place before and after it arrives
-- [ ] A policy that can't be loaded says so
-- [ ] The skeletons are checked in light and dark, at 1440 by 900 and at 390 pixels wide, and no page scrolls sideways
-- [ ] `docs/CODE_STANDARDS.md` (the module list) and `docs/STATUS.md` are up to date
-- [ ] `npm run check` passes
-- [ ] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
+- [x] Every page in decision 3 shows its skeleton on a slow first load, and none on a refresh
+- [x] A load faster than 150 milliseconds shows no skeleton
+- [x] "The agent has not worked on this claim yet" shows only once the steps have loaded and there are none
+- [x] A browser test holds back the policy and finds the timeline in the same place before and after it arrives
+- [x] A policy that can't be loaded says so
+- [x] The skeletons are checked in light and dark, at 1440 by 900 and at 390 pixels wide, and no page scrolls sideways
+- [x] `docs/CODE_STANDARDS.md` (the module list) and `docs/STATUS.md` are up to date
+- [x] `npm run check` passes
+- [x] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
 
 ## Not included
 

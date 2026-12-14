@@ -6,6 +6,7 @@ import {
   type ClaimWork,
   type Customer,
   type Policy,
+  type Read,
   type Status,
   type Step,
 } from "./api";
@@ -16,6 +17,7 @@ import { date, money } from "./format";
 import { PageHeader } from "./PageHeader";
 import { PageState } from "./PageState";
 import { SentBack } from "./SentBack";
+import { Line, Lines, PanelSkeleton, Skeleton } from "./Skeleton";
 import { Sources } from "./Sources";
 import { ClaimBadge } from "./StatusBadge";
 import { ClaimStopResume } from "./StopResume";
@@ -57,7 +59,7 @@ const SETTLED: Status[] = ["decided", "needs_handler"];
 /** A claim with the agent's steps and time on it, read again until it's settled. */
 function useClaim(claimId: string) {
   const [claim, setClaim] = useState<Claim | null>(null);
-  const [steps, setSteps] = useState<Step[]>([]);
+  const [steps, setSteps] = useState<Read<Step[]>>("loading");
   const [work, setWork] = useState<ClaimWork | null>(null);
   const [missing, setMissing] = useState(false);
 
@@ -68,8 +70,10 @@ function useClaim(claimId: string) {
       newest(api.claim(claimId), setClaim)
         .then(async () => {
           await Promise.all([
-            api.steps(claimId).then(setSteps),
-            api.claimWork(claimId).then(setWork),
+            api.steps(claimId).then(setSteps, () => {
+              setSteps((had) => (had === "loading" ? "failed" : had));
+            }),
+            api.claimWork(claimId).then(setWork, () => undefined),
           ]);
         })
         .catch(() => {
@@ -102,7 +106,7 @@ function useClaim(claimId: string) {
 /** The customer and the policy a claim is on. */
 function useHolder(claim: Claim | null) {
   const [customer, setCustomer] = useState<Customer | null>(null);
-  const [policy, setPolicy] = useState<Policy | null>(null);
+  const [policy, setPolicy] = useState<Read<Policy>>("loading");
   const customerId = claim?.customer_id;
   const policyId = claim?.policy_id;
 
@@ -110,7 +114,10 @@ function useHolder(claim: Claim | null) {
     if (customerId) api.customer(customerId).then(setCustomer, () => undefined);
   }, [customerId]);
   useEffect(() => {
-    if (policyId) api.policy(policyId).then(setPolicy, () => undefined);
+    if (policyId)
+      api.policy(policyId).then(setPolicy, () => {
+        setPolicy("failed");
+      });
   }, [policyId]);
 
   return { customer, policy };
@@ -130,56 +137,91 @@ function About({
   );
 }
 
+function ClaimHeader({
+  claim,
+  customer,
+  onAsked,
+}: Readonly<{
+  claim: Claim;
+  customer: Customer | null;
+  onAsked: () => Promise<void>;
+}>) {
+  return (
+    <PageHeader
+      title={claim.summary}
+      purpose={<About claim={claim} customer={customer} />}
+    >
+      {claim.attempts > 0 && (
+        <span className="muted">
+          Failed {claim.attempts} {claim.attempts === 1 ? "time" : "times"}
+        </span>
+      )}
+      <ClaimBadge status={claim.status} />
+      {claim.evaluation_id === null && (
+        <ClaimStopResume claim={claim} onAsked={onAsked} />
+      )}
+    </PageHeader>
+  );
+}
+
+function ClaimSkeleton({ claimId }: Readonly<{ claimId: string }>) {
+  return (
+    <Skeleton label={`Loading ${claimId}`}>
+      <PanelSkeleton title="Decision">
+        <p className="payout">
+          <Line width="25%" />
+        </p>
+        <Lines />
+      </PanelSkeleton>
+      <PanelSkeleton title="The claim">
+        <Lines />
+        <Lines />
+      </PanelSkeleton>
+    </Skeleton>
+  );
+}
+
+/** A claim beside its policy and timeline, each of which loads on its own. */
 export function ClaimPage({ claimId }: Readonly<{ claimId: string }>) {
   const { claim, answered, steps, work, missing, load } = useClaim(claimId);
   const { customer, policy } = useHolder(claim);
-
-  if (!claim)
-    return (
-      <>
-        <a href="#/">Back to claims</a>
+  return (
+    <>
+      <a href="#/">Back to claims</a>
+      {claim ? (
+        <ClaimHeader claim={claim} customer={customer} onAsked={load} />
+      ) : (
         <PageHeader
           title={claimId}
           purpose="The claim, its decision and the agent's work on it."
         />
-        <PageState kind={missing ? "problem" : "loading"}>
-          {missing
-            ? `Claim ${claimId} didn't load. Check its id, and that the backend is running.`
-            : `Loading ${claimId}.`}
+      )}
+      {!claim && missing ? (
+        <PageState>
+          Claim {claimId} didn&apos;t load. Check its id, and that the backend
+          is running.
         </PageState>
-      </>
-    );
-
-  return (
-    <>
-      <a href="#/">Back to claims</a>
-      <PageHeader
-        title={claim.summary}
-        purpose={<About claim={claim} customer={customer} />}
-      >
-        {claim.attempts > 0 && (
-          <span className="muted">
-            Failed {claim.attempts} {claim.attempts === 1 ? "time" : "times"}
-          </span>
-        )}
-        <ClaimBadge status={claim.status} />
-        {claim.evaluation_id === null && (
-          <ClaimStopResume claim={claim} onAsked={load} />
-        )}
-      </PageHeader>
-      <div className="claim-grid">
-        <div className="column">
-          <DecisionPanel claim={claim} onAnswered={answered} />
-          <Waiting claim={claim} />
-          <SentBack decisions={claim.sent_back} />
-          <ClaimPanel claim={claim} />
+      ) : (
+        <div className="claim-grid">
+          <div className="column">
+            {claim ? (
+              <>
+                <DecisionPanel claim={claim} onAnswered={answered} />
+                <Waiting claim={claim} />
+                <SentBack decisions={claim.sent_back} />
+                <ClaimPanel claim={claim} />
+              </>
+            ) : (
+              <ClaimSkeleton claimId={claimId} />
+            )}
+          </div>
+          <div className="column">
+            <PolicyPanel policy={policy} />
+            <Timeline claim={claim} steps={steps} work={work} />
+            {Array.isArray(steps) && <Sources steps={steps} />}
+          </div>
         </div>
-        <div className="column">
-          {policy && <PolicyPanel policy={policy} />}
-          <Timeline claim={claim} steps={steps} work={work} />
-          <Sources steps={steps} />
-        </div>
-      </div>
+      )}
     </>
   );
 }

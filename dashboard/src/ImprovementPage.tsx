@@ -14,10 +14,12 @@ import { Icon } from "./icons";
 import { RecipeVersions } from "./RecipeVersions";
 import { RoundList } from "./RoundList";
 import { RoundPanel } from "./RoundPanel";
+import { Lines, PanelSkeleton, Skeleton } from "./Skeleton";
 import { useAction } from "./useAction";
 import { VersionChart } from "./VersionChart";
 
 const ENDED = new Set(["finished", "stopped"]);
+const CHARTS = "Each version on claims it has never seen";
 
 interface Loaded {
   rounds: Round[];
@@ -156,12 +158,20 @@ export function ImprovementPage() {
       <>
         {header}
         {failed ? (
-          <PageState kind="problem">
+          <PageState>
             The rounds didn&apos;t load. Check that the backend is running, then
             refresh the page.
           </PageState>
         ) : (
-          <PageState kind="loading">Loading the rounds.</PageState>
+          <Skeleton label="Loading the rounds">
+            <PanelSkeleton>
+              <Lines />
+            </PanelSkeleton>
+            <PanelSkeleton title={CHARTS}>
+              <Lines />
+              <Lines />
+            </PanelSkeleton>
+          </Skeleton>
         )}
       </>
     );
@@ -170,7 +180,7 @@ export function ImprovementPage() {
     <>
       {header}
       {failed && (
-        <PageState kind="problem">
+        <PageState>
           The page couldn&apos;t refresh. It shows what it last loaded and tries
           again every few seconds.
         </PageState>
@@ -188,7 +198,7 @@ export function ImprovementPage() {
         </section>
       )}
       <section className="panel">
-        <h2>Each version on claims it has never seen</h2>
+        <h2>{CHARTS}</h2>
         <VersionChart versions={configuration.versions} />
       </section>
       {rounds.length > 0 && (

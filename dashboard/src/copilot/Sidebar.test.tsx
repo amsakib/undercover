@@ -289,7 +289,7 @@ it("keeps trying while our app doesn't answer", async () => {
   rememberConversation(DANA.handler_id, ID);
   render(<Sidebar handler={DANA} onClose={vi.fn()} />);
   await pass();
-  expect(screen.getByText("Loading the conversation.")).toBeDefined();
+  expect(screen.getByText("Loading the conversation")).toBeDefined();
   await pass(1000);
   expect(screen.getByText("Nothing does.")).toBeDefined();
 });

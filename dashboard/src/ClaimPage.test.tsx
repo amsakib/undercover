@@ -2,7 +2,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { Claim, Step } from "./api";
 import { ClaimPage } from "./ClaimPage";
-import { CLAIM, mockApi, POLICY } from "./testApi";
+import { CLAIM, heldBack, mockApi, POLICY } from "./testApi";
 
 afterEach(() => {
   cleanup();
@@ -46,8 +46,12 @@ it("is titled with the claim's summary, and whose it is under it", async () => {
     },
   });
   render(<ClaimPage claimId="CLM-1001" />);
-  const title = await screen.findByRole("heading", { level: 1 });
-  expect(title.textContent).toBe("Flight home canceled");
+  expect(
+    await screen.findByRole("heading", {
+      level: 1,
+      name: "Flight home canceled",
+    }),
+  ).toBeDefined();
   expect(
     await screen.findByText(
       (_, element) =>
@@ -123,6 +127,30 @@ it("shows an approved claim that is not paid yet", async () => {
   );
   render(<ClaimPage claimId="CLM-1001" />);
   expect(await screen.findByText("Not paid yet")).toBeDefined();
+});
+
+it("says the agent hasn't worked on a claim only once its steps have loaded", async () => {
+  const steps = heldBack<Step[]>();
+  mockApi({
+    ...routes(CLAIM),
+    "GET /api/claims/CLM-1001/steps": steps.promise,
+  });
+  render(<ClaimPage claimId="CLM-1001" />);
+  expect(await screen.findByText("Hotel receipt")).toBeDefined();
+  expect(await screen.findByText("Loading the timeline")).toBeDefined();
+  expect(screen.queryByText(/has not worked on this claim/)).toBeNull();
+  steps.resolve([]);
+  expect(await screen.findByText(/has not worked on this claim/)).toBeDefined();
+  expect(screen.queryByText("Loading the timeline")).toBeNull();
+});
+
+it("says when the policy and the timeline can't be loaded", async () => {
+  mockApi({ "GET /api/claims/CLM-1001": CLAIM });
+  render(<ClaimPage claimId="CLM-1001" />);
+  expect(await screen.findByText(/^The policy didn't load/)).toBeDefined();
+  expect(await screen.findByText(/^The timeline didn't load/)).toBeDefined();
+  expect(screen.queryByText(/has not worked on this claim/)).toBeNull();
+  expect(screen.queryByRole("heading", { name: "Sources" })).toBeNull();
 });
 
 it("says when there is no such claim", async () => {

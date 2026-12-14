@@ -26,6 +26,9 @@ import type {
 
 export type * from "./records";
 
+/** What a page has of something it reads once it has the rest. */
+export type Read<T> = T | "loading" | "failed";
+
 export const POLL_MS = 2000;
 export const TURN_POLL_MS = 1000;
 

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, type ConversationRow } from "../api";
 import { dateTime } from "../format";
+import { Rows, Skeleton } from "../Skeleton";
 
 export function EarlierConversations({
   onChoose,
@@ -23,7 +24,12 @@ export function EarlierConversations({
         Your earlier conversations can&apos;t be read right now.
       </p>
     );
-  if (!rows) return <p className="muted">Loading your conversations.</p>;
+  if (!rows)
+    return (
+      <Skeleton label="Loading your conversations">
+        <Rows />
+      </Skeleton>
+    );
   if (rows.length === 0)
     return <p className="muted">You have no earlier conversations.</p>;
   return (

@@ -1,35 +1,60 @@
-import type { Claim, Policy } from "./api";
+import { Fragment, type ReactNode } from "react";
+import type { Claim, Policy, Read } from "./api";
 import { date, label, money } from "./format";
+import { Line, Skeleton } from "./Skeleton";
 
-export function PolicyPanel({ policy }: Readonly<{ policy: Policy }>) {
+const POLICY: [string, (policy: Policy) => ReactNode][] = [
+  ["Policy", ({ policy_id }) => <span className="mono">{policy_id}</span>],
+  ["Plan", ({ plan }) => label(plan)],
+  ["Add-ons", ({ add_ons }) => add_ons.map(label).join(", ") || "None"],
+  ["Bought", ({ purchased_on }) => date(purchased_on)],
+  ["Trip", ({ trip }) => trip.destination],
+  [
+    "Dates",
+    ({ trip }) => `${date(trip.departs_on)} to ${date(trip.returns_on)}`,
+  ],
+  [
+    "Trip cost",
+    ({ trip }) => <span className="figure">{money(trip.trip_cost)}</span>,
+  ],
+  ["Travelers", ({ travelers }) => travelers.join(", ")],
+];
+
+function PolicyRows({ policy }: Readonly<{ policy: Policy | null }>) {
   return (
     <section className="panel">
       <h2>Policy</h2>
       <dl>
-        <dt>Policy</dt>
-        <dd className="mono">{policy.policy_id}</dd>
-        <dt>Plan</dt>
-        <dd>{label(policy.plan)}</dd>
-        <dt>Add-ons</dt>
-        <dd>
-          {policy.add_ons.length
-            ? policy.add_ons.map(label).join(", ")
-            : "None"}
-        </dd>
-        <dt>Bought</dt>
-        <dd>{date(policy.purchased_on)}</dd>
-        <dt>Trip</dt>
-        <dd>
-          {policy.trip.destination}, {date(policy.trip.departs_on)} to{" "}
-          {date(policy.trip.returns_on)}
-        </dd>
-        <dt>Trip cost</dt>
-        <dd className="figure">{money(policy.trip.trip_cost)}</dd>
-        <dt>Travelers</dt>
-        <dd>{policy.travelers.join(", ")}</dd>
+        {POLICY.map(([term, value]) => (
+          <Fragment key={term}>
+            <dt>{term}</dt>
+            <dd>{policy ? value(policy) : <Line width="60%" />}</dd>
+          </Fragment>
+        ))}
       </dl>
     </section>
   );
+}
+
+/** The policy a claim is on. Its skeleton has the same rows, so what is under it stays
+ * where it is when the policy arrives. */
+export function PolicyPanel({ policy }: Readonly<{ policy: Read<Policy> }>) {
+  if (policy === "failed")
+    return (
+      <section className="panel">
+        <h2>Policy</h2>
+        <p className="error">
+          The policy didn&apos;t load. Refresh the page to try again.
+        </p>
+      </section>
+    );
+  if (policy === "loading")
+    return (
+      <Skeleton label="Loading the policy">
+        <PolicyRows policy={null} />
+      </Skeleton>
+    );
+  return <PolicyRows policy={policy} />;
 }
 
 export function ClaimPanel({ claim }: Readonly<{ claim: Claim }>) {

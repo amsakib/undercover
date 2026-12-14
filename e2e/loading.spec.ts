@@ -81,3 +81,20 @@ test("a start keeps its dialog open until it's answered", async ({
   const runId = /^Dispatch (\d+)/.exec(line ?? "")?.[1] ?? "";
   expect((await agent.post(`/api/runs/${runId}/finish`)).ok()).toBe(true);
 });
+
+test("the timeline stays where it is when the policy arrives", async ({
+  page,
+}) => {
+  await signIn(page);
+  const { letThrough } = await holdBack(page, "/api/policies/*");
+  await page.goto("/#/claims/CLM-1002");
+  const timeline = page.getByRole("region", { name: "Timeline" });
+  await expect(timeline).toBeVisible();
+  const loading = page.getByRole("status").filter({ hasText: "the policy" });
+  await expect(loading).toBeVisible();
+  const before = await timeline.boundingBox();
+  letThrough();
+  await expect(page.getByText("POL-2002")).toBeVisible();
+  await expect(loading).toHaveCount(0);
+  expect(await timeline.boundingBox()).toEqual(before);
+});

@@ -12,7 +12,7 @@ import { PageHeader } from "./PageHeader";
 import { PageState } from "./PageState";
 import { StartDialog } from "./StartDialog";
 import { RunBadge } from "./StatusBadge";
-import { MeasureCards } from "./MeasureCards";
+import { MeasureCards, MeasuresSkeleton } from "./MeasureCards";
 import { measure, previousRun } from "./measures";
 import "./performance.css";
 import { useStart } from "./useStart";
@@ -185,13 +185,13 @@ export function PerformancePage() {
         <StartEvaluation onStarted={load} />
       </PageHeader>
       {error && (
-        <PageState kind="problem">
+        <PageState>
           The backend is not responding. Check that it is running. The page
           tries again every few seconds.
         </PageState>
       )}
       {!runs && !error && (
-        <PageState kind="loading">Loading the evaluations.</PageState>
+        <MeasuresSkeleton label="Loading the evaluations" table="Evaluations" />
       )}
       {runs && <Latest runs={runs} />}
       {runs && (

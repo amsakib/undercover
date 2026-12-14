@@ -117,7 +117,7 @@ it("keeps its layout as it polls", async () => {
   });
   expect(await screen.findByText("Evaluation 2 of 3")).toBeDefined();
   expect(screen.getByRole("region", { name: "The open round" })).toBe(panel);
-  expect(screen.queryByText("Loading the rounds.")).toBeNull();
+  expect(screen.queryByText("Loading the rounds")).toBeNull();
   expect(fetchMock).toHaveBeenCalled();
 });
 

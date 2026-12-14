@@ -13,6 +13,7 @@ import { Instructions } from "./Instructions";
 import { grade } from "./measures";
 import { ModelCost, ModelName } from "./ModelFigures";
 import { ShowDetail } from "./ShowDetail";
+import { PanelSkeleton, Rows, Skeleton } from "./Skeleton";
 import { VersionBadge } from "./StatusBadge";
 import type { Action } from "./useAction";
 import { useDetail } from "./useDetail";
@@ -156,7 +157,7 @@ export function VersionsPage() {
     return (
       <>
         {header}
-        <PageState kind="problem">
+        <PageState>
           The versions didn&apos;t load. Check that the backend is running, then
           refresh the page.
         </PageState>
@@ -166,7 +167,11 @@ export function VersionsPage() {
     return (
       <>
         {header}
-        <PageState kind="loading">Loading the versions.</PageState>
+        <Skeleton label="Loading the versions">
+          <PanelSkeleton title="Every version">
+            <Rows />
+          </PanelSkeleton>
+        </Skeleton>
       </>
     );
   const current = configuration.versions.find(

@@ -11,6 +11,7 @@ import { useHandler } from "./handler";
 import { PageState } from "./PageState";
 import { ModelName } from "./ModelFigures";
 import { PageHeader } from "./PageHeader";
+import { Lines, PanelSkeleton, Skeleton } from "./Skeleton";
 import { useAction } from "./useAction";
 import "./settings.css";
 
@@ -317,13 +318,19 @@ export function SettingsPage() {
         purpose="The platform's settings, which every part of UnderCover reads, and the models the claim agent may use."
       />
       {failed && (
-        <PageState kind="problem">
+        <PageState>
           The settings didn&apos;t load. Check that the backend is running, then
           refresh the page.
         </PageState>
       )}
       {!failed && !record && (
-        <PageState kind="loading">Loading the settings.</PageState>
+        <Skeleton label="Loading the settings">
+          <PanelSkeleton title="Platform settings">
+            <Lines />
+            <Lines />
+            <Lines />
+          </PanelSkeleton>
+        </Skeleton>
       )}
       {record && (
         <>

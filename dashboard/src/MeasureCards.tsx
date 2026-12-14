@@ -1,5 +1,6 @@
 import type { Measures } from "./api";
 import { change, MAIN_MEASURES, measure, type Change } from "./measures";
+import { Line, PanelSkeleton, Rows, Skeleton } from "./Skeleton";
 
 function ChangeNote({ change }: Readonly<{ change: Change }>) {
   if (change.better === null)
@@ -31,5 +32,31 @@ export function MeasureCards({
         );
       })}
     </ul>
+  );
+}
+
+/** The five measures and the table under them, as both pages of evaluations load. */
+export function MeasuresSkeleton({
+  label,
+  table,
+}: Readonly<{ label: string; table?: string }>) {
+  return (
+    <Skeleton label={label}>
+      <div className="panel">
+        <ul className="measures">
+          {MAIN_MEASURES.map(({ key, label }) => (
+            <li key={key}>
+              <span className="measure-label">{label}</span>
+              <span className="measure-value">
+                <Line width="60%" />
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <PanelSkeleton title={table}>
+        <Rows />
+      </PanelSkeleton>
+    </Skeleton>
   );
 }

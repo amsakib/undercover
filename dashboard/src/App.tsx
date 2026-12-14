@@ -4,8 +4,8 @@ import { onSessionChange, signOut } from "./auth";
 import { rememberSidebar, sidebarIsOpen } from "./copilot/remembered";
 import { Sidebar } from "./copilot/Sidebar";
 import { HandlerContext } from "./handler";
-import { PageState } from "./PageState";
 import { Header } from "./Header";
+import { Skeleton } from "./Skeleton";
 import { SettingsPage } from "./SettingsPage";
 import { SignInPage } from "./SignInPage";
 import { ClaimPage } from "./ClaimPage";
@@ -87,7 +87,11 @@ export function App() {
     setOpen(chosen);
   };
   if (session.state === "checking")
-    return <PageState kind="loading">Checking who is signed in.</PageState>;
+    return (
+      <Skeleton label="Checking who is signed in">
+        <div className="topbar" />
+      </Skeleton>
+    );
   if (session.state === "signed_out")
     return <SignInPage notice={session.notice} />;
   const { handler } = session;

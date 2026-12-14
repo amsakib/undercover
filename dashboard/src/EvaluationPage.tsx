@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, POLL_MS, type Evaluation } from "./api";
 import { EVAL_SET_LABELS, modelName } from "./format";
-import { MeasureCards } from "./MeasureCards";
+import { MeasureCards, MeasuresSkeleton } from "./MeasureCards";
 import { measure, OTHER_MEASURES } from "./measures";
 import { PageHeader } from "./PageHeader";
 import { PageState } from "./PageState";
@@ -33,17 +33,15 @@ export function EvaluationPage({ runId }: Readonly<{ runId: number }>) {
   if (!run)
     return (
       <>
+        <a href="#/performance">Back to performance</a>
         <PageHeader
           title={`Evaluation ${String(runId)}`}
           purpose="One evaluation's measures, and each claim beside the handler's answer."
         />
         {missing ? (
-          <PageState kind="problem">
-            There is no evaluation {runId}.{" "}
-            <a href="#/performance">Back to performance</a>
-          </PageState>
+          <PageState>There is no evaluation {runId}.</PageState>
         ) : (
-          <PageState kind="loading">Loading the evaluation.</PageState>
+          <MeasuresSkeleton label="Loading the evaluation" />
         )}
       </>
     );

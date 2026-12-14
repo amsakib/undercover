@@ -4,6 +4,7 @@ import { Conversation } from "./Conversation";
 import "./copilot.css";
 import { EarlierConversations } from "./EarlierConversations";
 import { Icon } from "../icons";
+import { Lines, Skeleton } from "../Skeleton";
 import { MessageBox } from "./MessageBox";
 import { useConversation } from "./useConversation";
 
@@ -111,7 +112,13 @@ function Chatting({
   chat,
 }: Readonly<{ handler: Handler; chat: Chat }>) {
   const { conversation, sending } = chat;
-  if (chat.loading) return <p className="muted">Loading the conversation.</p>;
+  if (chat.loading)
+    return (
+      <Skeleton label="Loading the conversation">
+        <Lines />
+        <Lines />
+      </Skeleton>
+    );
   if (!conversation && sending === null)
     return (
       <Greeting

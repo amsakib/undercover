@@ -7,6 +7,7 @@ import { DispatchStrip } from "./DispatchStrip";
 import { HeldPayouts } from "./HeldPayouts";
 import { PageHeader } from "./PageHeader";
 import { PageState } from "./PageState";
+import { Line, Rows, Skeleton } from "./Skeleton";
 import { StartDispatch } from "./StartDispatch";
 import { useNewest } from "./useNewest";
 
@@ -78,6 +79,21 @@ function Claims({
   );
 }
 
+function ClaimsSkeleton() {
+  return (
+    <Skeleton label="Loading the claims">
+      <div className="panel tabbed-panel">
+        <div className="tabs">
+          {CLAIM_TABS.slice(0, 4).map(({ tab }) => (
+            <Line key={tab} width="4.5rem" />
+          ))}
+        </div>
+        <Rows count={6} />
+      </div>
+    </Skeleton>
+  );
+}
+
 function useClaims() {
   const [loaded, setLoaded] = useState<{
     claims: ClaimRow[];
@@ -125,14 +141,12 @@ export function ClaimsPage() {
         <StartDispatch onStarted={load} />
       </PageHeader>
       {failed && (
-        <PageState kind="problem">
+        <PageState>
           The backend is not responding. Check that it is running. The page
           tries again every few seconds.
         </PageState>
       )}
-      {!loaded && !failed && (
-        <PageState kind="loading">Loading the claims.</PageState>
-      )}
+      {!loaded && !failed && <ClaimsSkeleton />}
       {loaded && (
         <>
           <HeldPayouts claims={loaded.claims} />

@@ -1,10 +1,11 @@
 import { Fragment, useMemo } from "react";
-import type { Claim, ClaimWork, Step } from "./api";
+import type { Claim, ClaimWork, Read, Step } from "./api";
 import { clock, day, money } from "./format";
 import { Icon, type IconName } from "./icons";
 import { ModelCost } from "./ModelFigures";
 import { RecordedStep } from "./RecordedStep";
 import { WorkTime } from "./RunningTime";
+import { PanelSkeleton, Rows, Skeleton } from "./Skeleton";
 import { DecisionBadge, type Tone } from "./StatusBadge";
 import { operation, timeline, type Entry, type Stage } from "./stages";
 
@@ -129,23 +130,10 @@ function Next({ status }: Readonly<{ status: Claim["status"] }>) {
   return null;
 }
 
-/** The agent's work on a claim, and the handlers', stage by stage. */
-export function Timeline({
-  claim,
-  steps,
-  work,
-}: Readonly<{ claim: Claim; steps: Step[]; work: ClaimWork | null }>) {
+function Entries({ claim, steps }: Readonly<{ claim: Claim; steps: Step[] }>) {
   const entries = useMemo(() => timeline(claim, steps), [claim, steps]);
   return (
-    <section className="panel timeline" aria-label="Timeline">
-      <div className="panel-head">
-        <h2>Timeline</h2>
-        {work && (work.seconds > 0 || work.working_since) && (
-          <span className="figure muted">
-            <WorkTime work={work} /> · <ModelCost amount={work.cost} />
-          </span>
-        )}
-      </div>
+    <>
       {entries.length === 0 && (
         <p className="muted">The agent has not worked on this claim yet.</p>
       )}
@@ -160,6 +148,45 @@ export function Timeline({
         ))}
         <Next status={claim.status} />
       </ol>
+    </>
+  );
+}
+
+/** The agent's work on a claim, and the handlers', stage by stage. */
+export function Timeline({
+  claim,
+  steps,
+  work,
+}: Readonly<{
+  claim: Claim | null;
+  steps: Read<Step[]>;
+  work: ClaimWork | null;
+}>) {
+  if (!claim || steps === "loading")
+    return (
+      <Skeleton label="Loading the timeline">
+        <PanelSkeleton title="Timeline">
+          <Rows />
+        </PanelSkeleton>
+      </Skeleton>
+    );
+  return (
+    <section className="panel timeline" aria-label="Timeline">
+      <div className="panel-head">
+        <h2>Timeline</h2>
+        {work && (work.seconds > 0 || work.working_since) && (
+          <span className="figure muted">
+            <WorkTime work={work} /> · <ModelCost amount={work.cost} />
+          </span>
+        )}
+      </div>
+      {steps === "failed" ? (
+        <p className="error">
+          The timeline didn&apos;t load. Refresh the page to try again.
+        </p>
+      ) : (
+        <Entries claim={claim} steps={steps} />
+      )}
     </section>
   );
 }

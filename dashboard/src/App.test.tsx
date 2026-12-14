@@ -76,6 +76,14 @@ it("shows the sign-in page with no session", () => {
   expect(screen.queryByRole("navigation")).toBeNull();
 });
 
+it("shows the header's bar until it knows who is signed in", async () => {
+  mockApi(ROUTES);
+  render(<App />);
+  const checking = await screen.findByRole("status");
+  expect(checking.textContent).toBe("Checking who is signed in");
+  expect(checking.querySelector(".topbar")).not.toBeNull();
+});
+
 it("says what to do when the sign-in fails", async () => {
   mockApi(ROUTES);
   vi.mocked(auth.signIn).mockRejectedValue(new Error("Invalid login"));
