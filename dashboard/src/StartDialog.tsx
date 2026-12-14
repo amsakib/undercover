@@ -37,6 +37,9 @@ export function StartDialog<T>({
         open={start.open}
         title={title}
         confirm={confirm}
+        working="Starting"
+        busy={start.busy}
+        problem={start.problem}
         form={form}
         disabled={start.concurrency.value === null}
         onCancel={() => {
@@ -54,11 +57,6 @@ export function StartDialog<T>({
         >
           <ConcurrencyInput concurrency={start.concurrency} />
           {children}
-          {start.error && (
-            <p className="error" role="alert">
-              {start.error}
-            </p>
-          )}
         </form>
       </ConfirmDialog>
     </>

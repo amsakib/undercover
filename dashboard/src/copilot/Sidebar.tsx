@@ -55,7 +55,8 @@ function useNewestInView(shown: string) {
 }
 
 function boxState({ last, sending }: Chat) {
-  if (sending !== null || last?.status === "working") return "working";
+  if (sending !== null) return "sending";
+  if (last?.status === "working") return "working";
   return last?.status === "waiting" ? "waiting" : "ready";
 }
 

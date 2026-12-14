@@ -11,6 +11,7 @@ import type { ClaimRow, Run } from "./api";
 import { ClaimsPage } from "./ClaimsPage";
 import {
   DANA,
+  heldBack,
   MARCUS,
   mockApi,
   playDialogs,
@@ -333,4 +334,38 @@ it("shows why a start failed, until the dialog is opened again", async () => {
   expect(screen.queryByRole("dialog")).toBeNull();
   await startForm();
   expect(screen.queryByText(detail)).toBeNull();
+});
+
+it("starts one dispatch however often it's asked, and waits for it in the dialog", async () => {
+  const answer = heldBack();
+  const fetchMock = mockApi({
+    "GET /api/claims": [ROW],
+    "GET /api/dispatches/latest": null,
+    "POST /api/dispatches/start": answer.promise,
+  });
+  render(<ClaimsPage />);
+  const form = await startForm();
+  fireEvent.change(form.limit, { target: { value: "2" } });
+  const entered = screen.getByRole("form", { name: "Start a dispatch" });
+  fireEvent.submit(entered);
+  fireEvent.submit(entered);
+  const starting = form.dialog.getByRole("button", { name: "Starting" });
+  expect(starting.getAttribute("aria-busy")).toBe("true");
+  const dialog = screen.getByRole("dialog");
+  expect(fireEvent.keyDown(dialog, { key: "Escape" })).toBe(false);
+  fireEvent(dialog, new Event("cancel", { cancelable: true }));
+  fireEvent.click(form.dialog.getByRole("button", { name: "Cancel" }));
+  expect(screen.getByRole("dialog")).toBe(dialog);
+
+  answer.reject(new Error("The agent's service is not running"));
+  expect((await form.dialog.findByRole("alert")).textContent).toBe(
+    "The agent's service is not running",
+  );
+  expect(form.limit.value).toBe("2");
+  expect(
+    fetchMock.mock.calls.filter(([, init]) => init?.method === "POST"),
+  ).toHaveLength(1);
+  expect(fireEvent.keyDown(dialog, { key: "Escape" })).toBe(true);
+  fireEvent(dialog, new Event("cancel", { cancelable: true }));
+  expect(screen.queryByRole("dialog")).toBeNull();
 });

@@ -285,15 +285,6 @@
   overflow-wrap: anywhere;
 }
 
-.spinner {
-  width: 0.8rem;
-  height: 0.8rem;
-  border: 2px solid color-mix(in srgb, currentcolor 25%, transparent);
-  border-top-color: currentcolor;
-  border-radius: 50%;
-  animation: spin 800ms linear infinite;
-}
-
 .copilot-working {
   display: inline-flex;
   align-items: center;
@@ -404,12 +395,6 @@
   from {
     opacity: 0;
     transform: translateY(6px);
-  }
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(1turn);
   }
 }
 

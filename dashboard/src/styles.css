@@ -269,6 +269,25 @@ main {
   animation: pulse 1600ms ease-in-out infinite;
 }
 
+.spinner {
+  flex: none;
+  width: 0.8rem;
+  height: 0.8rem;
+  border: 2px solid color-mix(in srgb, currentcolor 25%, transparent);
+  border-top-color: currentcolor;
+  border-radius: 50%;
+  animation: spin 800ms linear infinite;
+}
+
+button .spinner {
+  width: 1rem;
+  height: 1rem;
+}
+
+.detail {
+  scroll-margin-top: calc(var(--header-height) + 1rem);
+}
+
 .tabbed-panel {
   padding-top: 0.375rem;
   padding-bottom: 0.5rem;
@@ -532,6 +551,11 @@ button:disabled {
   cursor: default;
 }
 
+button[aria-busy="true"] {
+  opacity: 1;
+  cursor: progress;
+}
+
 button.primary,
 button.primary:hover:enabled {
   background: var(--sea-green);
@@ -615,6 +639,12 @@ dialog.confirm .actions {
   border-radius: 8px;
   background: var(--subtle);
   white-space: pre-wrap;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
 }
 
 @keyframes pulse {

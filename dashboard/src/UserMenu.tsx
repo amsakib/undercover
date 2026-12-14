@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import type { Handler } from "./api";
 import { signOut } from "./auth";
+import { BusyButton } from "./BusyButton";
 import { Icon } from "./icons";
 import { appearance, setAppearance, type Appearance } from "./theme";
+import { useAction } from "./useAction";
 
 const APPEARANCES: [Appearance, string][] = [
   ["light", "Light"],
@@ -43,6 +45,7 @@ function initials(name: string): string {
 /** Who is signed in, over their settings, the appearance and signing out. */
 export function UserMenu({ handler }: Readonly<{ handler: Handler }>) {
   const [open, setOpen] = useState(false);
+  const { busy, send } = useAction();
   const menu = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
 
@@ -92,14 +95,16 @@ export function UserMenu({ handler }: Readonly<{ handler: Handler }>) {
             <Icon name="settings" /> Settings
           </a>
           <AppearanceChoice />
-          <button
-            type="button"
+          <BusyButton
+            icon="sign_out"
+            busy={busy !== null}
+            working="Signing out"
             onClick={() => {
-              void signOut();
+              send("sign_out", signOut);
             }}
           >
-            <Icon name="sign_out" /> Sign out
-          </button>
+            Sign out
+          </BusyButton>
         </div>
       )}
     </div>

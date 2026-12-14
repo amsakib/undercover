@@ -14,6 +14,7 @@ import { Icon } from "./icons";
 import { RecipeVersions } from "./RecipeVersions";
 import { RoundList } from "./RoundList";
 import { RoundPanel } from "./RoundPanel";
+import { useAction } from "./useAction";
 import { VersionChart } from "./VersionChart";
 
 const ENDED = new Set(["finished", "stopped"]);
@@ -28,20 +29,22 @@ function useImprovement() {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [failed, setFailed] = useState(false);
 
-  const load = useCallback(() => {
-    Promise.all([api.rounds(), api.configuration(), api.recipes()])
-      .then(([rounds, configuration, recipes]) => {
-        setLoaded({ rounds, configuration, recipes });
-        setFailed(false);
-      })
-      .catch(() => {
-        setFailed(true);
-      });
-  }, []);
+  const load = useCallback(
+    () =>
+      Promise.all([api.rounds(), api.configuration(), api.recipes()])
+        .then(([rounds, configuration, recipes]) => {
+          setLoaded({ rounds, configuration, recipes });
+          setFailed(false);
+        })
+        .catch(() => {
+          setFailed(true);
+        }),
+    [],
+  );
 
   useEffect(() => {
-    load();
-    const timer = setInterval(load, POLL_MS);
+    void load();
+    const timer = setInterval(() => void load(), POLL_MS);
     return () => {
       clearInterval(timer);
     };
@@ -50,27 +53,34 @@ function useImprovement() {
   return { loaded, failed, load };
 }
 
-type Asking = "start" | "stop" | null;
-
+/** Starting a round, or stopping the open one. Each dialog keeps what it asked about,
+ * as the page reads the round's new state before the request is answered. */
 function RoundActions({
   open,
   onChange,
-}: Readonly<{ open: Round | undefined; onChange: () => void }>) {
+}: Readonly<{ open: Round | undefined; onChange: () => Promise<void> }>) {
   const handler = useHandler();
-  const [asking, setAsking] = useState<Asking>(null);
-  const [problem, setProblem] = useState("");
+  const [starting, setStarting] = useState(false);
+  const [stopping, setStopping] = useState<Round | null>(null);
+  const { busy, failed, send, forget } = useAction();
   const refused = handler?.approval_refused ?? null;
 
-  const send = (action: Promise<unknown>) => {
-    setAsking(null);
-    action
-      .then(() => {
-        setProblem("");
-        onChange();
-      })
-      .catch((error: unknown) => {
-        setProblem(error instanceof Error ? error.message : String(error));
-      });
+  const close = () => {
+    forget();
+    setStarting(false);
+    setStopping(null);
+  };
+  const ask = (request: () => Promise<unknown>) => {
+    send("ask", async () => {
+      await request();
+      await onChange();
+      close();
+    });
+  };
+  const sending = {
+    busy: busy !== null,
+    problem: failed?.reason,
+    onCancel: close,
   };
 
   return (
@@ -81,7 +91,7 @@ function RoundActions({
           className="danger"
           disabled={refused !== null}
           onClick={() => {
-            setAsking("stop");
+            setStopping(open);
           }}
         >
           <Icon name="stop" />
@@ -93,7 +103,7 @@ function RoundActions({
           className="primary"
           disabled={refused !== null}
           onClick={() => {
-            setAsking("start");
+            setStarting(true);
           }}
         >
           <Icon name="start" />
@@ -101,20 +111,14 @@ function RoundActions({
         </button>
       )}
       {refused && <p className="muted">{refused}.</p>}
-      {problem && (
-        <p className="error" role="alert">
-          {problem}
-        </p>
-      )}
       <ConfirmDialog
-        open={asking === "start"}
+        {...sending}
+        open={starting}
         title="Start a round?"
         confirm="Start a round"
+        working="Starting"
         onConfirm={() => {
-          send(api.startRound());
-        }}
-        onCancel={() => {
-          setAsking(null);
+          ask(() => api.startRound());
         }}
       >
         The improver evaluates the current version if it needs to, then proposes
@@ -122,15 +126,14 @@ function RoundActions({
         spending limit.
       </ConfirmDialog>
       <ConfirmDialog
-        open={asking === "stop"}
-        title={`Stop round ${String(open?.round_id ?? "")}?`}
+        {...sending}
+        open={stopping !== null}
+        title={`Stop round ${String(stopping?.round_id ?? "")}?`}
         confirm="Stop round"
+        working="Stopping"
         danger
         onConfirm={() => {
-          if (open) send(api.stopRound(open.round_id));
-        }}
-        onCancel={() => {
-          setAsking(null);
+          if (stopping) ask(() => api.stopRound(stopping.round_id));
         }}
       >
         The round starts no more claims and records nothing more. A version it

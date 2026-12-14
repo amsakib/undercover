@@ -20,6 +20,7 @@ import { Sources } from "./Sources";
 import { ClaimBadge } from "./StatusBadge";
 import { ClaimStopResume } from "./StopResume";
 import { Timeline } from "./Timeline";
+import { useNewest } from "./useNewest";
 
 /** Why nothing happens to a claim for now. */
 function Waiting({ claim }: Readonly<{ claim: Claim }>) {
@@ -60,33 +61,42 @@ function useClaim(claimId: string) {
   const [work, setWork] = useState<ClaimWork | null>(null);
   const [missing, setMissing] = useState(false);
 
-  const load = useCallback(() => {
-    api
-      .claim(claimId)
-      .then((found) => {
-        setClaim(found);
-        return Promise.all([
-          api.steps(claimId).then(setSteps),
-          api.claimWork(claimId).then(setWork),
-        ]);
-      })
-      .catch(() => {
-        setMissing(true);
-      });
-  }, [claimId]);
+  const newest = useNewest();
 
-  useEffect(load, [load]);
+  const load = useCallback(
+    () =>
+      newest(api.claim(claimId), setClaim)
+        .then(async () => {
+          await Promise.all([
+            api.steps(claimId).then(setSteps),
+            api.claimWork(claimId).then(setWork),
+          ]);
+        })
+        .catch(() => {
+          setMissing(true);
+        }),
+    [claimId, newest],
+  );
+
+  const answered = useCallback(
+    (found: Claim) => newest(Promise.resolve(found), setClaim),
+    [newest],
+  );
+
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   const status = claim?.status;
   useEffect(() => {
     if (!status || SETTLED.includes(status)) return;
-    const timer = setInterval(load, POLL_MS);
+    const timer = setInterval(() => void load(), POLL_MS);
     return () => {
       clearInterval(timer);
     };
   }, [status, load]);
 
-  return { claim, setClaim, steps, work, missing, load };
+  return { claim, answered, steps, work, missing, load };
 }
 
 /** The customer and the policy a claim is on. */
@@ -121,7 +131,7 @@ function About({
 }
 
 export function ClaimPage({ claimId }: Readonly<{ claimId: string }>) {
-  const { claim, setClaim, steps, work, missing, load } = useClaim(claimId);
+  const { claim, answered, steps, work, missing, load } = useClaim(claimId);
   const { customer, policy } = useHolder(claim);
 
   if (!claim)
@@ -159,7 +169,7 @@ export function ClaimPage({ claimId }: Readonly<{ claimId: string }>) {
       </PageHeader>
       <div className="claim-grid">
         <div className="column">
-          <DecisionPanel claim={claim} onAnswered={setClaim} />
+          <DecisionPanel claim={claim} onAnswered={answered} />
           <Waiting claim={claim} />
           <SentBack decisions={claim.sent_back} />
           <ClaimPanel claim={claim} />

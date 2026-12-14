@@ -9,7 +9,7 @@ import {
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { SettingsRecord } from "./api";
 import { SettingsPage } from "./SettingsPage";
-import { DANA, MARCUS, mockApi, renderAs } from "./testApi";
+import { DANA, heldBack, MARCUS, mockApi, renderAs } from "./testApi";
 import { followAppearance } from "./theme";
 import { UserMenu } from "./UserMenu";
 
@@ -151,6 +151,27 @@ it("asks Dana to confirm before it saves", async () => {
       spending_limit: 0.75,
     });
   });
+});
+
+it("says it's saving, then Saved until a setting is changed", async () => {
+  const saved = { ...RECORD, settings: { ...SETTINGS, approval_limit: 900 } };
+  const answer = heldBack<SettingsRecord>();
+  mockApi({
+    "GET /api/settings": RECORD,
+    "POST /api/settings": answer.promise,
+  });
+  renderAs(DANA, <SettingsPage />);
+  fireEvent.click(await screen.findByRole("button", { name: "Save settings" }));
+  const dialog = within(screen.getByRole("dialog"));
+  fireEvent.click(dialog.getByRole("button", { name: "Save settings" }));
+  expect(dialog.getByRole("button", { name: "Saving" })).toBeDefined();
+  answer.resolve(saved);
+  expect(await screen.findByText("Saved")).toBeDefined();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  const limit = screen.getByLabelText("Approval limit");
+  expect(limit).toHaveProperty("value", "900");
+  fireEvent.change(limit, { target: { value: "800" } });
+  expect(screen.queryByText("Saved")).toBeNull();
 });
 
 it("says the settings weren't saved when the backend refuses", async () => {

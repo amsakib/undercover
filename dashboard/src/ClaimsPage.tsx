@@ -8,6 +8,7 @@ import { HeldPayouts } from "./HeldPayouts";
 import { PageHeader } from "./PageHeader";
 import { PageState } from "./PageState";
 import { StartDispatch } from "./StartDispatch";
+import { useNewest } from "./useNewest";
 
 function Tabs({
   claims,
@@ -54,7 +55,7 @@ function Claims({
   claims: ClaimRow[];
   run: Run | null;
   onlyRun: boolean;
-  onAsked: () => void;
+  onAsked: () => Promise<void>;
 }>) {
   const [tab, setTab] = useState<ClaimTab | null>(null);
   const worked = run?.claims ?? [];
@@ -84,20 +85,26 @@ function useClaims() {
   } | null>(null);
   const [failed, setFailed] = useState(false);
 
-  const load = useCallback(() => {
-    Promise.all([api.claims(), api.latestDispatch()])
-      .then(([claims, run]) => {
+  const newest = useNewest();
+
+  const load = useCallback(
+    () =>
+      newest(Promise.all([api.claims(), api.latestDispatch()]), (found) => {
+        const [claims, run] = found;
         setLoaded({ claims, run });
-        setFailed(false);
       })
-      .catch(() => {
-        setFailed(true);
-      });
-  }, []);
+        .then(() => {
+          setFailed(false);
+        })
+        .catch(() => {
+          setFailed(true);
+        }),
+    [newest],
+  );
 
   useEffect(() => {
-    load();
-    const timer = setInterval(load, POLL_MS);
+    void load();
+    const timer = setInterval(() => void load(), POLL_MS);
     return () => {
       clearInterval(timer);
     };

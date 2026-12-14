@@ -11,6 +11,7 @@ import { useHandler } from "./handler";
 import { PageState } from "./PageState";
 import { ModelName } from "./ModelFigures";
 import { PageHeader } from "./PageHeader";
+import { useAction } from "./useAction";
 import "./settings.css";
 
 const MEASURES: [MeasureName, string][] = [
@@ -58,9 +59,11 @@ function NumberField({
 
 function SettingsForm({
   record,
+  saved,
   onSaved,
 }: Readonly<{
   record: SettingsRecord;
+  saved: boolean;
   onSaved: (record: SettingsRecord) => void;
 }>) {
   const handler = useHandler();
@@ -68,7 +71,7 @@ function SettingsForm({
   const readOnly = !handler || refused !== null;
   const [draft, setDraft] = useState<PlatformSettings>(record.settings);
   const [confirming, setConfirming] = useState(false);
-  const [error, setError] = useState("");
+  const { busy, failed, send, forget } = useAction();
 
   const set = (change: Partial<PlatformSettings>) => {
     setDraft({ ...draft, ...change });
@@ -82,18 +85,7 @@ function SettingsForm({
   };
 
   const save = () => {
-    setConfirming(false);
-    api
-      .changeSettings(draft)
-      .then((saved) => {
-        setError("");
-        onSaved(saved);
-      })
-      .catch((e: unknown) => {
-        setError(
-          `The settings weren't saved: ${e instanceof Error ? e.message : "try again"}. Nothing changed.`,
-        );
-      });
+    send("save", () => api.changeSettings(draft).then(onSaved));
   };
 
   return (
@@ -196,19 +188,27 @@ function SettingsForm({
           <button type="submit" className="primary">
             Save settings
           </button>
+          {saved && draft === record.settings && (
+            <span className="muted" role="status">
+              Saved
+            </span>
+          )}
         </div>
-      )}
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
       )}
       <ConfirmDialog
         open={confirming}
         title="Save the settings?"
         confirm="Save settings"
+        working="Saving"
+        busy={busy !== null}
+        problem={
+          failed
+            ? `The settings weren't saved: ${failed.reason}. Nothing changed.`
+            : undefined
+        }
         onConfirm={save}
         onCancel={() => {
+          forget();
           setConfirming(false);
         }}
       >
@@ -298,6 +298,7 @@ function changedNames(before: PlatformSettings, after: PlatformSettings) {
 
 export function SettingsPage() {
   const [record, setRecord] = useState<SettingsRecord | null>(null);
+  const [saves, setSaves] = useState(0);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -327,9 +328,13 @@ export function SettingsPage() {
       {record && (
         <>
           <SettingsForm
-            key={JSON.stringify(record.settings)}
+            key={saves}
             record={record}
-            onSaved={setRecord}
+            saved={saves > 0}
+            onSaved={(changed) => {
+              setRecord(changed);
+              setSaves(saves + 1);
+            }}
           />
           <ModelsAllowed record={record} />
           <Changes record={record} />

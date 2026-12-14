@@ -14,7 +14,7 @@ function Row({
 }: Readonly<{
   claim: ClaimRow;
   work: RunClaim | undefined;
-  onAsked: () => void;
+  onAsked: () => Promise<void>;
 }>) {
   const page = `#/claims/${claim.claim_id}`;
   const { decision } = claim;
@@ -75,7 +75,7 @@ export function ClaimTable({
 }: Readonly<{
   claims: ClaimRow[];
   worked: RunClaim[];
-  onAsked: () => void;
+  onAsked: () => Promise<void>;
 }>) {
   const work = new Map(worked.map((claim) => [claim.claim_id, claim]));
   return (

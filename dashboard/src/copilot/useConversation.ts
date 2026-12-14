@@ -18,7 +18,7 @@ export function useConversation(handlerId: string) {
   const [found, setFound] = useState<Conversation | null>(null);
   const [outOfDate, setOutOfDate] = useState(id !== null);
   const [sending, setSending] = useState<string | null>(null);
-  const [answering, setAnswering] = useState(false);
+  const [answering, setAnswering] = useState<boolean | null>(null);
   const [error, setError] = useState("");
 
   const conversation = found && isOpen(found, id) ? found : null;
@@ -42,7 +42,7 @@ export function useConversation(handlerId: string) {
           setFound(latest);
           setOutOfDate(false);
           setSending(null);
-          setAnswering(false);
+          setAnswering(null);
         })
         .catch((problem: unknown) => {
           if (!current || !(problem instanceof NotFound)) return;
@@ -85,12 +85,12 @@ export function useConversation(handlerId: string) {
 
   const answer = (stepId: number, confirmed: boolean) => {
     if (!id) return;
-    setAnswering(true);
+    setAnswering(confirmed);
     setError("");
     api
       .answerConfirmation(id, stepId, confirmed)
       .catch((problem: unknown) => {
-        setAnswering(false);
+        setAnswering(null);
         setError(`Your answer didn't go through: ${said(problem)}`);
       })
       .finally(() => {

@@ -78,7 +78,7 @@ function Payment({ claim }: Readonly<{ claim: Claim }>) {
 export function DecisionPanel({
   claim,
   onAnswered,
-}: Readonly<{ claim: Claim; onAnswered: (claim: Claim) => void }>) {
+}: Readonly<{ claim: Claim; onAnswered: (claim: Claim) => Promise<void> }>) {
   const { decision } = claim;
   if (!decision) return <Undecided claim={claim} />;
   const held =

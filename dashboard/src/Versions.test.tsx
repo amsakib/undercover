@@ -5,10 +5,16 @@ import {
   screen,
   within,
 } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Configuration, VersionDetail, VersionRow } from "./api";
 import { VersionsPage } from "./VersionsPage";
-import { mockApi } from "./testApi";
+import { heldBack, mockApi, playScrolling } from "./testApi";
+
+let scrolled: ReturnType<typeof playScrolling>;
+
+beforeEach(() => {
+  scrolled = playScrolling();
+});
 
 afterEach(() => {
   cleanup();
@@ -132,6 +138,41 @@ it("shows what a version changed, with additions and removals marked", async () 
     within(diff).getByLabelText("Removed: Old rule.").textContent,
   ).toContain("-");
   expect(screen.getByText(/1 line added, 1 removed/)).toBeDefined();
+});
+
+it("says a version is loading on its button, then scrolls to it", async () => {
+  const detail = heldBack<VersionDetail>();
+  mockApi({
+    "GET /api/configuration": CONFIGURATION,
+    "GET /api/configuration/versions/2": detail.promise,
+  });
+  render(<VersionsPage />);
+  const [second, first] = await screen.findAllByRole<HTMLButtonElement>(
+    "button",
+    { name: "Show changes" },
+  );
+  fireEvent.click(second);
+  expect(second.textContent).toBe("Loading");
+  expect(first.disabled).toBe(true);
+  expect(scrolled).not.toHaveBeenCalled();
+  detail.resolve(DETAIL);
+  expect(await screen.findByText("What version 2 changed")).toBeDefined();
+  expect(scrolled).toHaveBeenCalledOnce();
+  expect(second.textContent).toBe("Show changes");
+});
+
+it("says beside the button when a version doesn't load", async () => {
+  mockApi({ "GET /api/configuration": CONFIGURATION });
+  render(<VersionsPage />);
+  const [second] = await screen.findAllByRole<HTMLButtonElement>("button", {
+    name: "Show changes",
+  });
+  fireEvent.click(second);
+  const alert = await within(second.closest("td") ?? document.body).findByRole(
+    "alert",
+  );
+  expect(alert.textContent).toBe("It didn't load. Try again.");
+  expect(second.disabled).toBe(false);
 });
 
 it("says version 1 is the agent as it was", async () => {

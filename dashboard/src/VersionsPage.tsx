@@ -12,7 +12,10 @@ import { day, duration, percent } from "./format";
 import { Instructions } from "./Instructions";
 import { grade } from "./measures";
 import { ModelCost, ModelName } from "./ModelFigures";
+import { ShowDetail } from "./ShowDetail";
 import { VersionBadge } from "./StatusBadge";
+import type { Action } from "./useAction";
+import { useDetail } from "./useDetail";
 
 function Scores({ row }: Readonly<{ row: VersionRow }>) {
   const held = row.scores.held_out.measures;
@@ -34,26 +37,8 @@ function Scores({ row }: Readonly<{ row: VersionRow }>) {
   );
 }
 
-function VersionChange({ version }: Readonly<{ version: number }>) {
-  const [detail, setDetail] = useState<VersionDetail | null>(null);
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    api
-      .version(version)
-      .then(setDetail)
-      .catch(() => {
-        setFailed(true);
-      });
-  }, [version]);
-
-  if (failed)
-    return (
-      <p className="error">
-        Version {version} didn&apos;t load. Refresh the page to try again.
-      </p>
-    );
-  if (!detail) return <p className="muted">Loading version {version}.</p>;
+function VersionChange({ detail }: Readonly<{ detail: VersionDetail }>) {
+  const { version } = detail;
   return (
     <section className="panel" aria-label={`Version ${String(version)}`}>
       <h2>What version {version} changed</h2>
@@ -81,8 +66,13 @@ function VersionChange({ version }: Readonly<{ version: number }>) {
 
 function VersionTable({
   versions,
-  onShow,
-}: Readonly<{ versions: VersionRow[]; onShow: (version: number) => void }>) {
+  ...show
+}: Readonly<
+  Pick<Action<number>, "busy" | "failed"> & {
+    versions: VersionRow[];
+    onShow: (version: number) => void;
+  }
+>) {
   return (
     <table aria-label="Versions">
       <thead>
@@ -119,14 +109,9 @@ function VersionTable({
               )}
             </td>
             <td className="num">
-              <button
-                type="button"
-                onClick={() => {
-                  onShow(row.version);
-                }}
-              >
+              <ShowDetail {...show} version={row.version}>
                 Show changes
-              </button>
+              </ShowDetail>
             </td>
           </tr>
         ))}
@@ -155,7 +140,7 @@ export function VersionsPage() {
     null,
   );
   const [failed, setFailed] = useState(false);
-  const [shown, setShown] = useState<number | null>(null);
+  const { detail, busy, failed: unread, panel, show } = useDetail(api.version);
 
   useEffect(() => {
     api
@@ -193,10 +178,19 @@ export function VersionsPage() {
       <section className="panel">
         <h2>Every version</h2>
         <div className="table-wrap">
-          <VersionTable versions={configuration.versions} onShow={setShown} />
+          <VersionTable
+            versions={configuration.versions}
+            busy={busy}
+            failed={unread}
+            onShow={show}
+          />
         </div>
       </section>
-      {shown !== null && <VersionChange key={shown} version={shown} />}
+      {detail && (
+        <div className="detail" ref={panel}>
+          <VersionChange detail={detail} />
+        </div>
+      )}
       {current && <Current version={current} />}
     </>
   );

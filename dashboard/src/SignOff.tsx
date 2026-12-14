@@ -1,16 +1,27 @@
 import { useState } from "react";
 import { api, type Claim } from "./api";
+import { BusyButton } from "./BusyButton";
 import { money } from "./format";
 import { useHandler } from "./handler";
-import { Icon } from "./icons";
+import { useAction } from "./useAction";
 
 const NOTE_LIMIT = 1000;
+
+const PROBLEMS = {
+  sign_off: "The sign-off did not go through",
+  send_back: "The claim was not sent back",
+};
 
 /** A note on what to look at again, which sends the claim back to the agent. */
 function SendBack({
   disabled,
+  busy,
   onSend,
-}: Readonly<{ disabled: boolean; onSend: (note: string) => void }>) {
+}: Readonly<{
+  disabled: boolean;
+  busy: boolean;
+  onSend: (note: string) => void;
+}>) {
   const [note, setNote] = useState("");
   return (
     <details>
@@ -39,10 +50,15 @@ function SendBack({
           />
         </label>
         <div className="actions">
-          <button type="submit" disabled={disabled || note.trim() === ""}>
-            <Icon name="send_back" />
+          <BusyButton
+            type="submit"
+            icon="send_back"
+            busy={busy}
+            working="Sending back"
+            disabled={disabled || note.trim() === ""}
+          >
             Send back
-          </button>
+          </BusyButton>
           <span className="muted small">
             {note.length} of {NOTE_LIMIT} characters
           </span>
@@ -56,23 +72,13 @@ function SendBack({
 export function SignOff({
   claim,
   onAnswered,
-}: Readonly<{ claim: Claim; onAnswered: (claim: Claim) => void }>) {
+}: Readonly<{ claim: Claim; onAnswered: (claim: Claim) => Promise<void> }>) {
   const handler = useHandler();
-  const [error, setError] = useState("");
+  const { busy, failed, send } = useAction<keyof typeof PROBLEMS>();
   const payout = claim.decision?.payout ?? 0;
   const held = claim.decision?.hold_reason ?? null;
   const refused = handler?.approval_refused ?? null;
-  const disabled = !handler || refused !== null;
-
-  const send = (answer: Promise<Claim>, problem: string) => {
-    answer.then(onAnswered).catch((e: unknown) => {
-      setError(
-        e instanceof Error
-          ? `${problem}: ${e.message}`
-          : `${problem}. Please try again.`,
-      );
-    });
-  };
+  const disabled = !handler || refused !== null || busy !== null;
 
   return (
     <section className="signoff" aria-label="Sign-off">
@@ -83,31 +89,32 @@ export function SignOff({
           : "The payout is over the limit the agent may pay alone."}{" "}
         Signing off pays it.
       </p>
-      <button
-        type="button"
+      <BusyButton
         className="primary"
+        icon="sign_off"
+        busy={busy === "sign_off"}
+        working="Signing off"
         disabled={disabled}
         onClick={() => {
-          send(api.signOff(claim.claim_id), "The sign-off did not go through");
+          send("sign_off", () => api.signOff(claim.claim_id).then(onAnswered));
         }}
       >
-        <Icon name="sign_off" />
         Sign off {money(payout)}
         {handler && !refused && ` as ${handler.name}`}
-      </button>
+      </BusyButton>
       <SendBack
         disabled={disabled}
+        busy={busy === "send_back"}
         onSend={(note) => {
-          send(
-            api.sendBack(claim.claim_id, note),
-            "The claim was not sent back",
+          send("send_back", () =>
+            api.sendBack(claim.claim_id, note).then(onAnswered),
           );
         }}
       />
       {refused && <p className="muted">{refused}</p>}
-      {error && (
+      {failed && (
         <p className="error" role="alert">
-          {error}
+          {PROBLEMS[failed.what]}: {failed.reason}
         </p>
       )}
     </section>

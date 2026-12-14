@@ -1,45 +1,25 @@
-import { useEffect, useState } from "react";
 import { api, type Recipe, type RecipeDetail } from "./api";
 import { DiffView } from "./DiffView";
 import { dateTime } from "./format";
 import { Instructions } from "./Instructions";
+import { ShowDetail } from "./ShowDetail";
+import { useDetail } from "./useDetail";
 
-function RecipeChange({ version }: Readonly<{ version: number }>) {
-  const [detail, setDetail] = useState<RecipeDetail | null>(null);
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    api
-      .recipe(version)
-      .then(setDetail)
-      .catch(() => {
-        setFailed(true);
-      });
-  }, [version]);
-
-  if (failed)
-    return (
-      <p className="error">
-        Recipe version {version} didn&apos;t load. Refresh the page to try
-        again.
-      </p>
-    );
-  if (!detail)
-    return <p className="muted">Loading recipe version {version}.</p>;
-  if (version === 1) return <Instructions text={detail.text} />;
+function RecipeChange({ detail }: Readonly<{ detail: RecipeDetail }>) {
+  if (detail.version === 1) return <Instructions text={detail.text} />;
   return (
     <>
       <p>{detail.reason}</p>
       <DiffView
         lines={detail.diff}
-        label={`Changes in recipe version ${String(version)}`}
+        label={`Changes in recipe version ${String(detail.version)}`}
       />
     </>
   );
 }
 
 export function RecipeVersions({ recipes }: Readonly<{ recipes: Recipe[] }>) {
-  const [shown, setShown] = useState<number | null>(null);
+  const { detail, busy, failed, panel, show } = useDetail(api.recipe);
   return (
     <>
       <div className="table-wrap">
@@ -65,21 +45,25 @@ export function RecipeVersions({ recipes }: Readonly<{ recipes: Recipe[] }>) {
                 </td>
                 <td>{recipe.reason}</td>
                 <td className="num">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShown(recipe.version);
-                    }}
+                  <ShowDetail
+                    version={recipe.version}
+                    busy={busy}
+                    failed={failed}
+                    onShow={show}
                   >
                     {recipe.version === 1 ? "Show recipe" : "Show changes"}
-                  </button>
+                  </ShowDetail>
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      {shown !== null && <RecipeChange key={shown} version={shown} />}
+      {detail && (
+        <div className="detail" ref={panel}>
+          <RecipeChange detail={detail} />
+        </div>
+      )}
     </>
   );
 }

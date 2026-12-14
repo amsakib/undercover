@@ -169,6 +169,7 @@ it("asks for the confirmation first, and never reads while it waits", async () =
 
   routes[READ] = conversation(turn({ answer: "It's paid." }));
   fireEvent.click(screen.getByRole("button", { name: "Sign off and pay" }));
+  expect(screen.getByRole("button", { name: "Signing off" })).toBeDefined();
   expect(
     screen.getByRole<HTMLButtonElement>("button", { name: "Cancel" }).disabled,
   ).toBe(true);
@@ -182,6 +183,10 @@ it("asks for the confirmation first, and never reads while it waits", async () =
 it("keeps the card when the answer doesn't go through", async () => {
   await shown({ [READ]: conversation(WAITING) });
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(screen.getByRole("button", { name: "Canceling" })).toBeDefined();
+  expect(
+    screen.getByRole("button", { name: "Sign off and pay" }),
+  ).toHaveProperty("disabled", true);
   await pass();
   expect(screen.getByRole("alert").textContent).toMatch(
     /^Your answer didn't go through: .*404/,
@@ -216,6 +221,7 @@ it("keeps a message that wasn't sent, saying why", async () => {
   );
   type("What needs me?");
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  expect(screen.getByRole("button", { name: "Sending" })).toBeDefined();
   await pass();
   expect(screen.getByRole("alert").textContent).toBe(
     "Your message wasn't sent: Invalid refresh token",

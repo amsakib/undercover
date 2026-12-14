@@ -8,7 +8,15 @@ import {
 import { afterEach, expect, it, vi } from "vitest";
 import type { Claim, Decision, Step } from "./api";
 import { ClaimPage } from "./ClaimPage";
-import { CLAIM, DANA, MARCUS, mockApi, POLICY, renderAs } from "./testApi";
+import {
+  CLAIM,
+  DANA,
+  heldBack,
+  MARCUS,
+  mockApi,
+  POLICY,
+  renderAs,
+} from "./testApi";
 
 afterEach(() => {
   cleanup();
@@ -151,6 +159,43 @@ it("lets Dana sign off a payout over the limit, which pays it", async () => {
   expect(screen.queryByText("Sign-off needed")).toBeNull();
   const post = fetchMock.mock.calls.find(([, init]) => init?.method === "POST");
   expect(post?.[1]?.body).toBe("{}");
+});
+
+it("sends one sign-off however often its button is clicked", async () => {
+  const signedOff = heldBack<Claim>();
+  const fetchMock = mockApi({
+    "GET /api/claims/CLM-1001": OVER_LIMIT,
+    "GET /api/policies/POL-2001": POLICY,
+    "GET /api/claims/CLM-1001/steps": [],
+    "POST /api/claims/CLM-1001/sign-off": signedOff.promise,
+  });
+  renderAs(DANA, <ClaimPage claimId="CLM-1001" />);
+  const button = await screen.findByRole<HTMLButtonElement>("button", {
+    name: /^Sign off/,
+  });
+  fireEvent.change(screen.getByLabelText("Note to the agent"), {
+    target: { value: "Look again" },
+  });
+  act(() => {
+    button.click();
+    button.click();
+  });
+  expect(button.textContent).toBe("Signing off");
+  expect(button.getAttribute("aria-busy")).toBe("true");
+  expect(button.disabled).toBe(true);
+  expect(screen.getByRole("button", { name: "Send back" })).toHaveProperty(
+    "disabled",
+    true,
+  );
+  signedOff.reject(new Error("The database is down"));
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "The sign-off did not go through: The database is down",
+  );
+  expect(button.textContent).toBe("Sign off $1,250.00 as Dana Whitfield");
+  expect(button.disabled).toBe(false);
+  expect(
+    fetchMock.mock.calls.filter(([, init]) => init?.method === "POST"),
+  ).toHaveLength(1);
 });
 
 it("says the approval limit asked for the sign-off", async () => {

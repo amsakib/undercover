@@ -56,6 +56,9 @@ function useSession(): Session {
           setSession({ state: "signed_out", notice: "" });
           return;
         }
+        setSession((before) =>
+          before.state === "signed_out" ? { state: "checking" } : before,
+        );
         api
           .me()
           .then((handler) => {

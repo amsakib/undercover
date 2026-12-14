@@ -93,7 +93,7 @@ export function DispatchStrip({
   run: Run;
   onlyRun: boolean;
   onOnlyRun: (only: boolean) => void;
-  onAsked: () => void;
+  onAsked: () => Promise<void>;
 }>) {
   const running = run.status === "running";
   return (

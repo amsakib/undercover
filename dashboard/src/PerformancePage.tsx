@@ -17,7 +17,9 @@ import { measure, previousRun } from "./measures";
 import "./performance.css";
 import { useStart } from "./useStart";
 
-function StartEvaluation({ onStarted }: Readonly<{ onStarted: () => void }>) {
+function StartEvaluation({
+  onStarted,
+}: Readonly<{ onStarted: () => Promise<void> }>) {
   const start = useStart(api.startEvaluation, onStarted);
   const [evalSet, setEvalSet] = useState<EvalSet>("evaluation");
   const [tiny, setTiny] = useState(false);
@@ -152,21 +154,23 @@ export function PerformancePage() {
   const [runs, setRuns] = useState<EvaluationRun[] | null>(null);
   const [error, setError] = useState(false);
 
-  const load = useCallback(() => {
-    api
-      .evaluations()
-      .then((found) => {
-        setRuns(found);
-        setError(false);
-      })
-      .catch(() => {
-        setError(true);
-      });
-  }, []);
+  const load = useCallback(
+    () =>
+      api
+        .evaluations()
+        .then((found) => {
+          setRuns(found);
+          setError(false);
+        })
+        .catch(() => {
+          setError(true);
+        }),
+    [],
+  );
 
   useEffect(() => {
-    load();
-    const timer = setInterval(load, POLL_MS);
+    void load();
+    const timer = setInterval(() => void load(), POLL_MS);
     return () => {
       clearInterval(timer);
     };

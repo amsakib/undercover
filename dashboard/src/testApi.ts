@@ -98,6 +98,24 @@ export function playDialogs() {
   };
 }
 
+/** jsdom doesn't scroll, so record what is scrolled to. */
+export function playScrolling() {
+  const scrolled = vi.fn();
+  Element.prototype.scrollIntoView = scrolled;
+  return scrolled;
+}
+
+/** An answer held back until the test gives it, or refuses it. */
+export function heldBack<T = unknown>() {
+  let resolve: (answer: T) => void = () => undefined;
+  let reject: (reason: Error) => void = () => undefined;
+  const promise = new Promise<T>((given, refused) => {
+    resolve = given;
+    reject = refused;
+  });
+  return { promise, resolve, reject };
+}
+
 export type Routes = Record<string, unknown>;
 
 export const SETTINGS = {
@@ -108,13 +126,17 @@ export const SETTINGS = {
 
 const DEFAULTS: Routes = { "GET /api/runs/settings": SETTINGS };
 
+/** Answer each request with its route's value. A promise holds the answer back until
+ * it settles, and a refusal is a promise that rejects. */
 export function mockApi(routes: Routes) {
   const fetchMock = vi.fn((input: string, init?: RequestInit) => {
     const key = `${init?.method ?? "GET"} ${input}`;
     const found = key in routes ? routes : DEFAULTS;
     if (!(key in found))
       return Promise.resolve(new Response("{}", { status: 404 }));
-    return Promise.resolve(new Response(JSON.stringify(found[key])));
+    return Promise.resolve(found[key]).then(
+      (answer) => new Response(JSON.stringify(answer)),
+    );
   });
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;

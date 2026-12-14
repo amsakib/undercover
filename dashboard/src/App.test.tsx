@@ -8,7 +8,15 @@ import {
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { App } from "./App";
 import * as auth from "./auth";
-import { CLAIM, DANA, mockApi, POLICY, ROW, windowWidth } from "./testApi";
+import {
+  CLAIM,
+  DANA,
+  heldBack,
+  mockApi,
+  POLICY,
+  ROW,
+  windowWidth,
+} from "./testApi";
 
 vi.mock("./auth", () => ({
   accessToken: vi.fn(() => Promise.resolve("token")),
@@ -91,11 +99,34 @@ it("says what to do when the sign-in fails", async () => {
   );
 });
 
+it("says it's signing in until the sign-in is known", async () => {
+  mockApi({ ...ROUTES, "GET /api/me": undefined });
+  const answer = heldBack<undefined>();
+  vi.mocked(auth.signIn).mockReturnValue(answer.promise);
+  render(<App />);
+  act(() => {
+    changed?.(false);
+  });
+  fireEvent.submit(screen.getByRole("button", { name: "Sign in" }));
+  expect(
+    screen.getByRole<HTMLButtonElement>("button", { name: "Signing in" })
+      .disabled,
+  ).toBe(true);
+  act(() => {
+    changed?.(true);
+  });
+  expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
+  expect((await screen.findByRole("alert")).textContent).toMatch(
+    /aren't set up as a claims handler/,
+  );
+});
+
 it("shows who is signed in, and signs out back to the sign-in page", async () => {
   await signedIn();
   expect(screen.getByText("Dana Whitfield")).toBeDefined();
   fireEvent.click(menu());
   fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+  expect(screen.getByRole("button", { name: "Signing out" })).toBeDefined();
   expect(auth.signOut).toHaveBeenCalled();
   act(() => {
     changed?.(false);

@@ -5,7 +5,7 @@ import { useStart } from "./useStart";
 
 export function StartDispatch({
   onStarted,
-}: Readonly<{ onStarted: () => void }>) {
+}: Readonly<{ onStarted: () => Promise<void> }>) {
   const start = useStart(api.startDispatch, onStarted);
   const [chosen, setChosen] = useState<string | null>(null);
   const { settings } = start.concurrency;

@@ -59,7 +59,7 @@ function OneTurn({
   onAnswer,
 }: Readonly<{
   turn: Turn;
-  answering: boolean;
+  answering: boolean | null;
   onAnswer: (stepId: number, confirmed: boolean) => void;
 }>) {
   const card = turn.confirmation;
@@ -99,7 +99,7 @@ export function Conversation({
 }: Readonly<{
   turns: Turn[];
   sending: string | null;
-  answering: boolean;
+  answering: boolean | null;
   onAnswer: (stepId: number, confirmed: boolean) => void;
 }>) {
   return (

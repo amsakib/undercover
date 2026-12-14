@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -10,10 +11,11 @@ import { afterEach, expect, it, vi } from "vitest";
 import type { Claim, Run } from "./api";
 import { ClaimPage } from "./ClaimPage";
 import { ClaimsPage } from "./ClaimsPage";
-import { CLAIM, mockApi, POLICY, ROW, RUN } from "./testApi";
+import { CLAIM, heldBack, mockApi, POLICY, ROW, RUN } from "./testApi";
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -150,6 +152,68 @@ it("stops or resumes a claim on its row", async () => {
       "/api/claims/CLM-1004/resume",
     ]);
   });
+});
+
+it("keeps saying Stopping until the page has the claim's new status", async () => {
+  const working: Claim = { ...CLAIM, status: "in_progress" };
+  const next = heldBack<Claim>();
+  const { shown } = await claimPage(working, {
+    "POST /api/claims/CLM-1001/stop": working,
+  });
+  const button = screen.getByRole("button", { name: "Stop" });
+  shown["GET /api/claims/CLM-1001"] = next.promise;
+  const labels = new Set<string | null>();
+  const seen = new MutationObserver(() => labels.add(button.textContent));
+  seen.observe(button, { childList: true, subtree: true, characterData: true });
+  fireEvent.click(button);
+  await act(() => new Promise((done) => setTimeout(done, 50)));
+  next.resolve({ ...working, stopping: true });
+  await act(() => new Promise((done) => setTimeout(done, 50)));
+  seen.disconnect();
+  expect([...labels]).toEqual(["Stopping"]);
+});
+
+it("keeps a resume's button until it's answered, and then says why it was refused", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const answer = heldBack();
+  const { panel, shown } = await dispatchPanel(STOPPED, {
+    "POST /api/dispatches/1/resume": answer.promise,
+  });
+  fireEvent.click(panel.getByRole("button", { name: /^Resume dispatch/ }));
+  shown["GET /api/dispatches/latest"] = RUN;
+  await act(() => vi.advanceTimersByTimeAsync(2000));
+  expect(panel.getByText("Current dispatch")).toBeDefined();
+  expect(panel.getByRole("button", { name: "Resuming" })).toBeDefined();
+  expect(panel.queryByRole("button", { name: "Stop dispatch" })).toBeNull();
+  shown["GET /api/dispatches/latest"] = STOPPED;
+  await act(() => vi.advanceTimersByTimeAsync(2000));
+  answer.reject(new Error("The agent's service is not running"));
+  await act(() => vi.advanceTimersByTimeAsync(0));
+  expect(panel.getByText("The agent's service is not running")).toBeDefined();
+  expect(
+    panel.getByRole("button", { name: /^Resume dispatch/ }),
+  ).toHaveProperty("disabled", false);
+});
+
+it("ignores a read that the answer to a stop has overtaken", async () => {
+  const late = heldBack<Claim[]>();
+  const { shown } = await dispatchPanel(RUN, {
+    "GET /api/claims": [{ ...ROW, status: "in_progress" }],
+    "POST /api/claims/CLM-1001/stop": CLAIM,
+  });
+  vi.useFakeTimers();
+  cleanup();
+  render(<ClaimsPage />);
+  await act(() => vi.advanceTimersByTimeAsync(0));
+  shown["GET /api/claims"] = late.promise;
+  await act(() => vi.advanceTimersByTimeAsync(2000));
+  shown["GET /api/claims"] = [{ ...ROW, status: "stopped" }];
+  fireEvent.click(screen.getByRole("button", { name: "Stop" }));
+  await act(() => vi.advanceTimersByTimeAsync(0));
+  expect(screen.getByRole("button", { name: "Resume" })).toBeDefined();
+  late.resolve([{ ...CLAIM, status: "in_progress" }]);
+  await act(() => vi.advanceTimersByTimeAsync(0));
+  expect(screen.getByRole("button", { name: "Resume" })).toBeDefined();
 });
 
 it("stops a claim on its page", async () => {

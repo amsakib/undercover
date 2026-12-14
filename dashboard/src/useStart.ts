@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { api, type RunSettings } from "./api";
+import { useAction } from "./useAction";
 
 export interface Concurrency {
   settings: RunSettings | null;
@@ -7,52 +8,48 @@ export interface Concurrency {
   setValue: (value: number) => void;
 }
 
-/** Starting some of the agent's work from a dialog: its choices, whether it's open,
- * and why the last try failed. */
+/** Starting some of the agent's work from a dialog: its choices, whether it's open or
+ * on its way, and why the last try failed. */
 export interface Start<T> {
   concurrency: Concurrency;
   open: boolean;
   setOpen: (open: boolean) => void;
-  error: string;
+  busy: boolean;
+  problem: string | undefined;
   submit: (body: (concurrency: number) => T) => void;
 }
 
 export function useStart<T>(
   start: (body: T) => Promise<unknown>,
-  onStarted: () => void,
+  onStarted: () => Promise<void>,
 ): Start<T> {
   const [open, setOpen] = useState(false);
-  const [error, setError] = useState("");
   const [settings, setSettings] = useState<RunSettings | null>(null);
   const [chosen, setValue] = useState<number | null>(null);
+  const reading = useAction();
+  const starting = useAction();
   const value = chosen ?? settings?.default_concurrency ?? null;
-
-  const failed = (e: unknown) => {
-    setError(e instanceof Error ? e.message : String(e));
-  };
-
-  useEffect(() => {
-    if (open) api.runSettings().then(setSettings).catch(failed);
-  }, [open]);
 
   const submit = (body: (concurrency: number) => T) => {
     if (value === null) return;
-    start(body(value))
-      .then(() => {
-        setOpen(false);
-        onStarted();
-      })
-      .catch(failed);
+    starting.send("start", async () => {
+      await start(body(value));
+      await onStarted();
+      setOpen(false);
+    });
   };
 
   return {
     concurrency: { settings, value, setValue },
     open,
     setOpen: (show) => {
-      setError("");
+      starting.forget();
       setOpen(show);
+      if (show)
+        reading.send("settings", () => api.runSettings().then(setSettings));
     },
-    error,
+    busy: starting.busy !== null,
+    problem: (starting.failed ?? reading.failed)?.reason,
     submit,
   };
 }

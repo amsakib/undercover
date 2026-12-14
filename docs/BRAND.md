@@ -59,6 +59,8 @@ Panels are rounded, with a thin outline on all four sides: `#D5E0E3` in light mo
 
 Only where work happens, such as a pulsing dot, and never when the computer asks for reduced motion.
 
+A button that waits for the backend shows a spinner in its icon's place and says what is happening, such as "Signing off". A page that loads shows a skeleton: gray blocks in the shape of what is coming.
+
 ## Tone
 
 Plain business English in US spelling. Short labels, no jargon and no exclamation marks. Money is in US dollars, such as $1,250.00, and dates are written as Jul 20, 2026.

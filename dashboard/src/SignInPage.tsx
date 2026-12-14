@@ -1,7 +1,9 @@
 import { useState, type SyntheticEvent } from "react";
 import { signIn } from "./auth";
+import { BusyButton } from "./BusyButton";
 import { Icon, type IconName } from "./icons";
 import "./signin.css";
+import { useAction } from "./useAction";
 
 const PROMISES: [IconName, string][] = [
   ["agent", "Decides routine claims"],
@@ -36,22 +38,15 @@ function Pitch() {
 export function SignInPage({ notice }: Readonly<{ notice: string }>) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState(notice);
-  const [busy, setBusy] = useState(false);
+  const { busy, failed, send } = useAction();
+  const before = busy ? "" : notice;
+  const error = failed
+    ? "That email and password didn't match. Check them and try again, or ask your team lead to reset your password."
+    : before;
 
   const submit = (event: SyntheticEvent) => {
     event.preventDefault();
-    setBusy(true);
-    setError("");
-    signIn(email, password)
-      .catch(() => {
-        setError(
-          "That email and password didn't match. Check them and try again, or ask your team lead to reset your password.",
-        );
-      })
-      .finally(() => {
-        setBusy(false);
-      });
+    send("sign_in", () => signIn(email, password));
   };
 
   return (
@@ -86,9 +81,14 @@ export function SignInPage({ notice }: Readonly<{ notice: string }>) {
             }}
           />
         </label>
-        <button type="submit" className="primary" disabled={busy}>
-          {busy ? "Signing in" : "Sign in"}
-        </button>
+        <BusyButton
+          type="submit"
+          className="primary"
+          busy={busy !== null}
+          working="Signing in"
+        >
+          Sign in
+        </BusyButton>
         {error && (
           <p className="error" role="alert">
             {error}

@@ -1,6 +1,6 @@
 import type { Confirmation } from "../api";
+import { BusyButton } from "../BusyButton";
 import { money } from "../format";
-import { Icon } from "../icons";
 
 export function ConfirmationCard({
   confirmation,
@@ -8,7 +8,8 @@ export function ConfirmationCard({
   onAnswer,
 }: Readonly<{
   confirmation: Confirmation;
-  answering: boolean;
+  /** The answer on its way: whether they confirmed it. */
+  answering: boolean | null;
   onAnswer: (confirmed: boolean) => void;
 }>) {
   const { claim_id, customer, amount, reason } = confirmation;
@@ -29,26 +30,28 @@ export function ConfirmationCard({
         <dd>{reason}</dd>
       </dl>
       <div className="actions">
-        <button
-          type="button"
+        <BusyButton
           className="primary"
-          disabled={answering}
+          icon="sign_off"
+          busy={answering === true}
+          working="Signing off"
+          disabled={answering !== null}
           onClick={() => {
             onAnswer(true);
           }}
         >
-          <Icon name="sign_off" />
           Sign off and pay
-        </button>
-        <button
-          type="button"
-          disabled={answering}
+        </BusyButton>
+        <BusyButton
+          busy={answering === false}
+          working="Canceling"
+          disabled={answering !== null}
           onClick={() => {
             onAnswer(false);
           }}
         >
           Cancel
-        </button>
+        </BusyButton>
       </div>
     </section>
   );

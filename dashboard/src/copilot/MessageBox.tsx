@@ -1,7 +1,9 @@
 import { useState } from "react";
+import { BusyButton } from "../BusyButton";
 
 const PLACEHOLDERS = {
   ready: "Ask the Copilot",
+  sending: "The Copilot is working",
   working: "The Copilot is working",
   waiting: "Please answer the confirmation first",
 };
@@ -48,9 +50,14 @@ export function MessageBox({
           send();
         }}
       />
-      <button type="submit" disabled={off || text.trim() === ""}>
+      <BusyButton
+        type="submit"
+        busy={state === "sending"}
+        working="Sending"
+        disabled={off || text.trim() === ""}
+      >
         Send
-      </button>
+      </BusyButton>
     </form>
   );
 }

@@ -6,6 +6,7 @@ import { ModelName } from "./ModelFigures";
 import { useHandler } from "./handler";
 import { Icon } from "./icons";
 import { roundSteps } from "./roundSteps";
+import { useAction } from "./useAction";
 
 /** Where a round has got to, in its four steps. */
 function Stepper({ round }: Readonly<{ round: Round }>) {
@@ -70,30 +71,40 @@ function Proposal({ round }: Readonly<{ round: Round }>) {
   );
 }
 
-type Asking = "approve" | "reject" | null;
+type Answer = "approve" | "reject";
 
 function Decide({
   round,
+  asking,
+  onAsk,
   onDone,
-}: Readonly<{ round: Round; onDone: () => void }>) {
+}: Readonly<{
+  round: Round;
+  asking: Answer | null;
+  onAsk: (answer: Answer | null) => void;
+  onDone: () => Promise<void>;
+}>) {
   const handler = useHandler();
-  const [asking, setAsking] = useState<Asking>(null);
   const [reason, setReason] = useState("");
-  const [problem, setProblem] = useState("");
+  const { busy, failed, send, forget } = useAction<Answer>();
   const refused = handler?.approval_refused ?? null;
   const what = round.proposal?.kind === "recipe" ? "recipe" : "version";
 
-  const send = (action: Promise<unknown>) => {
-    setAsking(null);
-    action
-      .then(() => {
-        setProblem("");
-        setReason("");
-        onDone();
-      })
-      .catch((error: unknown) => {
-        setProblem(error instanceof Error ? error.message : String(error));
-      });
+  const answer = (given: Answer, request: () => Promise<unknown>) => {
+    send(given, async () => {
+      await request();
+      await onDone();
+      setReason("");
+      onAsk(null);
+    });
+  };
+  const sending = {
+    busy: busy !== null,
+    problem: failed?.reason,
+    onCancel: () => {
+      forget();
+      onAsk(null);
+    },
   };
 
   return (
@@ -104,7 +115,7 @@ function Decide({
           className="primary"
           disabled={refused !== null}
           onClick={() => {
-            setAsking("approve");
+            onAsk("approve");
           }}
         >
           <Icon name="approve" />
@@ -114,7 +125,7 @@ function Decide({
           type="button"
           disabled={refused !== null}
           onClick={() => {
-            setAsking("reject");
+            onAsk("reject");
           }}
         >
           <Icon name="decline" />
@@ -122,20 +133,14 @@ function Decide({
         </button>
         {refused && <span className="muted">{refused}.</span>}
       </div>
-      {problem && (
-        <p className="error" role="alert">
-          {problem}
-        </p>
-      )}
       <ConfirmDialog
+        {...sending}
         open={asking === "approve"}
         title={`Approve this ${what}?`}
         confirm="Approve"
+        working="Approving"
         onConfirm={() => {
-          send(api.approve(round.round_id));
-        }}
-        onCancel={() => {
-          setAsking(null);
+          answer("approve", () => api.approve(round.round_id));
         }}
       >
         {what === "version"
@@ -143,16 +148,15 @@ function Decide({
           : "The next round follows the new recipe."}
       </ConfirmDialog>
       <ConfirmDialog
+        {...sending}
         open={asking === "reject"}
         title={`Reject this ${what}?`}
         confirm="Reject"
+        working="Rejecting"
         danger
         disabled={reason.trim() === ""}
         onConfirm={() => {
-          send(api.reject(round.round_id, reason.trim()));
-        }}
-        onCancel={() => {
-          setAsking(null);
+          answer("reject", () => api.reject(round.round_id, reason.trim()));
         }}
       >
         <label className="field">
@@ -171,10 +175,16 @@ function Decide({
   );
 }
 
+/** The open round. While a handler answers its proposal it shows the round they were
+ * asked about: the backend takes the proposal off the round before it answers. */
 export function RoundPanel({
-  round,
+  round: latest,
   onChange,
-}: Readonly<{ round: Round; onChange: () => void }>) {
+}: Readonly<{ round: Round; onChange: () => Promise<void> }>) {
+  const [asked, setAsked] = useState<{ answer: Answer; round: Round } | null>(
+    null,
+  );
+  const round = asked?.round ?? latest;
   const waiting =
     round.stage === "awaiting_change" || round.stage === "awaiting_recipe";
   return (
@@ -191,7 +201,14 @@ export function RoundPanel({
       {waiting && (
         <>
           <Proposal round={round} />
-          <Decide round={round} onDone={onChange} />
+          <Decide
+            round={round}
+            asking={asked?.answer ?? null}
+            onAsk={(answer) => {
+              setAsked(answer && { answer, round });
+            }}
+            onDone={onChange}
+          />
         </>
       )}
     </section>
