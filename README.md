@@ -15,6 +15,22 @@ UnderCover Travel Insurance is a fictional insurer. Its claims handlers used to 
 - **Improves with approval.** An improver agent proposes changes to the claim agent's configuration. A handler approves each one, and code keeps it or rolls it back based on a held-out set.
 - **Has a Copilot.** A chat sidebar on every page looks things up, starts work and signs off payouts as the signed-in handler, only after they confirm.
 
+## Screenshots
+
+These show the real dashboard and backend on invented sample data, with scripted stand-ins in place of the models and sign-in. The decisions, times and costs are illustrative, not measured results.
+
+**Claims queue:** every claim with its status and decision, and the payouts that need a sign-off.
+
+![Claims page with three payouts held for sign-off and a finished dispatch](docs/screenshots/claims.png)
+
+**One claim:** the decision, its reason and calculation, and the agent's timeline.
+
+![Claim page with an approved payout, its calculation, the policy and the timeline](docs/screenshots/claim.png)
+
+**Copilot:** signs off a payout only after the handler confirms.
+
+![Copilot sidebar asking the handler to confirm a sign-off](docs/screenshots/copilot.png)
+
 ## Architecture
 
 ```mermaid
