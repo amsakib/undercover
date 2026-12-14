@@ -165,9 +165,9 @@ export function ClaimPage({ claimId }: Readonly<{ claimId: string }>) {
           <ClaimPanel claim={claim} />
         </div>
         <div className="column">
+          {policy && <PolicyPanel policy={policy} />}
           <Timeline claim={claim} steps={steps} work={work} />
           <Sources steps={steps} />
-          {policy && <PolicyPanel policy={policy} />}
         </div>
       </div>
     </>

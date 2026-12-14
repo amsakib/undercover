@@ -74,7 +74,7 @@ Start dispatch is the page's one main button. It opens a dialog with today's two
 
 - **The title** is the claim's summary, with the customer, the id, the amount claimed and the dates under it.
 - **On the left:** the decision and its calculation, with sign off and send back in the same panel; then the claim and its documents.
-- **On the right:** the agent's timeline, then its sources, then the policy.
+- **On the right:** the policy, then the agent's timeline, then its sources.
 
 The timeline groups the recorded steps into stages. Nothing is hidden: each stage opens to its tool calls, results and lookups as they were recorded.
 
@@ -230,7 +230,7 @@ Each phase leaves the dashboard working and consistent, so the work can stop aft
 - [x] Every claim status, run status, decision, version status and round status still shows a color and a word
 - [x] Format tests cover a date, a cost of zero, under a cent and over, and a model id with and without a provider
 - [x] A test finds `lucide-react` imported only in `icons.tsx`
-- [ ] `copilot/Icons.tsx` is gone. Nothing uses it any more; a person has to delete it
+- [x] `copilot/Icons.tsx` is gone
 - [x] With reduced motion on, nothing animates
 - [x] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
 
@@ -293,7 +293,7 @@ Each phase leaves the dashboard working and consistent, so the work can stop aft
 - [x] Every page is checked in light and dark, with the Copilot open and closed, at 1440 by 900 and 1280 by 800, through the Playwright MCP server on the end-to-end stand-ins. Done with Playwright scripts in place of the MCP server
 - [x] At 390 pixels wide, no page scrolls sideways
 - [x] `npm run check` passes
-- [ ] **Live, on the free model in `.env`, with no reseed.** You sign in by hand. One dispatch of at most 5 claims: the time counts up on claims in progress, and one claim's timeline fills in while it's worked
+- [x] **Live, on the free model in `.env`, with no reseed.** You sign in by hand. One dispatch of at most 5 claims: the time counts up on claims in progress, and one claim's timeline fills in while it's worked
 - [x] The phase's diff passes a review against `docs/CODE_STANDARDS.md`
 
 One commit at the end of each phase. Nothing is pushed or deployed.
